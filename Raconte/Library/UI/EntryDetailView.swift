@@ -103,7 +103,10 @@ struct EntryDetailView: View {
     /// case `refresh()`'s `model.item(captureID)` lookup returns nil and `item` is
     /// never updated at all. A direct `images(for:)` read stays correct regardless.
     @State private var images: [ImageSidecar] = []
+    /// iOS: "Capture Image…" opens `ImageCapturePickerSheet`. The Mac opens the file chooser
+    /// directly (#210, `showingDirectImagePick`); `ImagePickRoute.captureImage` picks which.
     @State private var showingImagePicker = false
+    @State private var showingDirectImagePick = false
     @State private var showingImageViewer = false
     @State private var viewerIndex = 0
 
@@ -367,7 +370,14 @@ struct EntryDetailView: View {
             Button("Cancel", role: .cancel) {}
         }
         .sheet(isPresented: $showingBackdatePicker) { backdateSheet }
+        #if os(iOS)
         .sheet(isPresented: $showingImagePicker) { imagePickerSheet }
+        #endif
+        // #210: the Mac's "Capture Image…" goes straight to the file chooser; each pick's
+        // framing step and the failure alert present from this screen.
+        .directImagePick(isPresented: $showingDirectImagePick, source: .files) { data, type in
+            await addPickedImage(data: data, type: type)
+        }
         // `fullScreenCover` doesn't exist on macOS — a large `.sheet` is this
         // platform's equivalent "full-screen" presentation for the viewer.
         #if os(iOS)
@@ -668,7 +678,11 @@ struct EntryDetailView: View {
         switch action {
         case .journal: showingJournalPicker = true
         case .backdate: openBackdateSheet()
-        case .addImage: showingImagePicker = true
+        case .addImage:
+            switch ImagePickRoute.captureImage(isMac: ImagePickRoute.isMac) {
+            case .sheet: showingImagePicker = true
+            case .direct: showingDirectImagePick = true
+            }
         case .editTranscript: showingEditor = true
         case .copyTranscript: if let text = transcript.copyText { Clipboard.copy(text) }
         case .markVoices: showingVoiceMarking = true
@@ -878,15 +892,17 @@ struct EntryDetailView: View {
         }
     }
 
+    #if os(iOS)
     private var imagePickerSheet: some View {
         ImageCapturePickerSheet { data, type in
             await addPickedImage(data: data, type: type)
         }
     }
+    #endif
 
     /// The one place that calls `LibraryScreenModel.addImage` — shared by the picker
-    /// sheet's `onPick` (Task 6) and by drag-and-drop / paste (`handleImageProviders`,
-    /// Task 9), so those two newer entry points terminate at exactly the same write path
+    /// sheet's `onPick` (Task 6), the Mac's direct file pick (#210), and drag-and-drop /
+    /// paste (`handleImageProviders`, Task 9), so those two newer entry points terminate at exactly the same write path
     /// the picker sheet already exercises, not a parallel one.
     ///
     /// Adding an image never touches the entry's backdate (#196): the EXIF-prefilled

@@ -4,11 +4,12 @@ Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later s
 the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
 intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
 
-## State (2026-11-26)
+## State (2026-12-05)
 
-- `main` is at build 32. `/Applications/Raconte.app` is build 32; TestFlight is build 30.
+- `main` is at build 33. TestFlight is build 33; `/Applications/Raconte.app` is build 32.
   Builds 31 and 32 were Mac-only (#68 picker sheets, the Mac crop screen's own controls,
-  PR #209).
+  PR #209). Build 33 adds #215 (#44 promotion fallback) and #218 (#170 type hierarchy);
+  the Mac has neither yet.
 - Search (#194) is merged in full (#199, #200, #205) and passed its Mac smoke on build 30.
   The issue is closed; the iPhone look is still owed.
 - Crop: #201, #203 and #206 are closed. A new photo starts on a rectangle 10% inside its
@@ -16,13 +17,14 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
-1. **iPhone smoke of build 30** (owner): search, and the library-pick inset.
+1. **iPhone smoke of build 33** (owner): search, the library-pick inset, and the #170 type
+   hierarchy (issue still open pending this look).
 2. **#210**: on the Mac, Capture Image opens the file chooser directly, not a one-row sheet.
 3. **#195**: the camera stays open for several photos.
 4. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
    into the entry, or a new capture whose images move).
 5. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
-6. **Design sweep:** #170 type hierarchy (+#173), then #55, #86.
+6. **Design sweep:** #170 type hierarchy is merged (PR #218, build 33); #173, then #55, #86.
 7. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).
 8. **Owner-only, any time:** #187 M4 acceptance gate
    (`docs/plans/2026-08-17-m4-sync-implementation-plan.md` Gate B; never run) and #189 part 1

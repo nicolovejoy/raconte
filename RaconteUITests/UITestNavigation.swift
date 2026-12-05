@@ -73,6 +73,27 @@ func firstJournalRow(_ app: XCUIApplication) -> XCUIElement {
     return row
 }
 
+/// The sidebar row for the journal whose spoken label begins with `name`. The label is
+/// "<name>" or "<name>, <date range>", so a prefix match is the only address available.
+/// The identifier prefix is part of the match because the capture screen's own journal
+/// picker button carries the same label. Same reveal step as `firstJournalRow`: one
+/// reveal tap, which is enough from a journal's own screen; from a deeper push the
+/// caller reveals the sidebar first.
+func journalRow(_ app: XCUIApplication, named name: String) -> XCUIElement {
+    let row = app.descendants(matching: .any)
+        .matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier BEGINSWITH 'sidebar.journal.'",
+                              name))
+        .firstMatch
+    if !row.waitForExistence(timeout: 3) {
+        if app.buttons["Show Sidebar"].firstMatch.exists {
+            app.buttons["Show Sidebar"].firstMatch.tap()
+        } else if app.navigationBars.buttons.firstMatch.exists {
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+    return row
+}
+
 /// Wait for the post-stop receipt and open its entry.
 ///
 /// #118 §3 deleted "Record another", so the receipt has two exits: the bar's record

@@ -339,6 +339,81 @@ final class JournalEditorUITests: XCTestCase {
                       "creating from the sidebar did not open the new journal's editor")
     }
 
+    /// #78: every other test here has one journal, so each would still pass if the header
+    /// kept showing the previous journal's name after a switch. Two journals, switched
+    /// both ways and then once more, with the header's label asserted on each landing.
+    /// The first journal is re-selected by its sidebar identifier (exact, and unaffected
+    /// by row order); the second by name through `journalRow(_:named:)`.
+    func testSwitchingBetweenTwoJournalsUpdatesTheHeader() {
+        let app = launchApp()
+        openCapture(app)                    // #108: launch now lands on Home
+        XCTAssertTrue(app.buttons["capture.record"].firstMatch.waitForExistence(timeout: 30),
+                      "capture screen never appeared after openCapture")
+
+        func header() -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: "journal.header").firstMatch
+        }
+
+        let secondName = "Blue rabbit 2027"
+
+        // The first journal, and its header label as the baseline.
+        let firstRow = firstJournalRow(app)
+        XCTAssertTrue(firstRow.waitForExistence(timeout: 15))
+        let firstRowID = firstRow.identifier
+        press(firstRow)
+        XCTAssertTrue(header().waitForExistence(timeout: 15),
+                      "selecting the first journal did not show its header")
+        let firstName = header().label
+        XCTAssertFalse(firstName.isEmpty, "the first journal's header has no label")
+        XCTAssertFalse(firstName.contains(secondName),
+                       "the first journal's header already names the second one: \(firstName)")
+
+        // The second journal, created exactly as the sidebar `+` test does. It lands in
+        // that journal's editor.
+        revealSidebar(app)
+        let plus = app.buttons["sidebar.newJournal"].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 15),
+                      "the sidebar has no New Journal button")
+        press(plus)
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        press(field)
+        field.typeText(secondName)
+        app.buttons["Create"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["journalEditor.name"].firstMatch.waitForExistence(timeout: 15),
+                      "creating from the sidebar did not open the new journal's editor")
+
+        // First switch: from the editor to the second journal's own header.
+        revealSidebar(app)
+        press(journalRow(app, named: secondName))
+        waitUntil(15, "the header never named \(secondName); it said: \(header().label)") {
+            header().label.contains(secondName)
+        }
+        XCTAssertFalse(header().label.contains(firstName),
+                       "switching to \(secondName) left the first journal's name in the header: "
+                       + header().label)
+
+        // Second switch: back to the first journal.
+        revealSidebar(app)
+        openPlace(app, firstRowID)
+        waitUntil(15, "the header never went back to \(firstName); it said: \(header().label)") {
+            header().label.contains(firstName)
+        }
+        XCTAssertFalse(header().label.contains("Blue rabbit"),
+                       "switching back to the first journal left the second one's name in the header: "
+                       + header().label)
+
+        // Third switch: to the second journal again, so both directions are covered.
+        revealSidebar(app)
+        press(journalRow(app, named: secondName))
+        waitUntil(15, "the header never named \(secondName) the second time; it said: \(header().label)") {
+            header().label.contains(secondName)
+        }
+        XCTAssertFalse(header().label.contains(firstName),
+                       "switching to \(secondName) again left the first journal's name in the header: "
+                       + header().label)
+    }
+
     /// Fix-round-1 pin: `ContentView`'s `.onChange(of: library.journals)` must NOT
     /// re-select the current place on every journals mutation. `library.journals`
     /// changes on EVERY rescan — a rename, a cover set, an unrelated journal being

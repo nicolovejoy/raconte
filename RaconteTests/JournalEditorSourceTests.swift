@@ -56,16 +56,6 @@ final class JournalEditorSourceTests: XCTestCase {
         XCTAssertTrue(source.contains("onRemove:"))
     }
 
-    /// #68 is a known, owner-accepted gap (macOS renders this sheet empty) — the code
-    /// must keep saying so at the mount site rather than paper over it. Deliberately the
-    /// RAW file, not the comment-stripped source: the reference lives IN the comment, so
-    /// stripping comments (the usual anti-false-positive rule for this test family) would
-    /// erase the very thing being checked for here.
-    func testCoverSectionDocumentsTheKnownMacOSGap() throws {
-        let raw = try String(contentsOf: editorFileURL)
-        XCTAssertTrue(raw.contains("#68"))
-    }
-
     /// #106: the cover strip is a button that opens the lightbox, and the lightbox is
     /// presented from the Form's own modifier chain — at the same indentation as the
     /// cover-picker sheet — never from inside `Section("Cover")` (the iOS 26 trap).

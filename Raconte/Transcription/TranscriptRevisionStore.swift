@@ -1241,11 +1241,13 @@ actor TranscriptRevisionStore {
     ///
     /// #44: `join` never invents a space the transcriber did not produce, so a word
     /// split across adjacent runs with no whitespace between them (`don` / `'t`) would
-    /// promote as `don 't`. When a result's joined run texts differ from its own text
-    /// (whitespace stretches collapsed to one space, ends trimmed), that result
-    /// contributes ONE `.inherited` span of its trimmed text off its own frame range
-    /// instead of its run spans; other results are unaffected. Measured over 76 live
-    /// transcripts on 2026-12-05: 0 of 1331 results with runs differ, so this is a guard.
+    /// promote as `don 't`. A result's joined run texts and its own text are compared
+    /// with every whitespace stretch collapsed to one space and the ends trimmed. When
+    /// they differ and the result text has words, that result contributes ONE
+    /// `.inherited` span of its trimmed text off its own frame range instead of its run
+    /// spans. An empty result text has nothing to compare, so its run spans stay. Other
+    /// results are unaffected. Measured over 76 live transcripts on 2026-12-05: 0 of
+    /// 1331 results with runs differ, so this is a guard.
     nonisolated static func spans(fromCommitted committed: [TranscriptResult]) -> [TranscriptSpan] {
         committed.flatMap { result -> [TranscriptSpan] in
             guard !result.runs.isEmpty else {
@@ -1265,14 +1267,21 @@ actor TranscriptRevisionStore {
                                       frameStart: nil, frameEnd: nil,
                                       confidence: run.confidence, sourceRevisionID: nil)
             }
-            let expected = result.text.components(separatedBy: .whitespacesAndNewlines)
-                .filter { !$0.isEmpty }.joined(separator: " ")
-            guard TranscriptText.join(runSpans.map(\.text)) != expected else { return runSpans }
+            let expected = Self.collapsingWhitespace(result.text)
+            guard !expected.isEmpty,
+                  Self.collapsingWhitespace(TranscriptText.join(runSpans.map(\.text))) != expected
+            else { return runSpans }
             return [TranscriptSpan(text: result.text.trimmingCharacters(in: .whitespacesAndNewlines),
                                    anchor: .inherited,
                                    frameStart: result.range.start, frameEnd: result.range.end,
                                    confidence: result.confidence, sourceRevisionID: nil)]
         }
+    }
+
+    /// Every whitespace-and-newline stretch collapsed to one space, ends trimmed.
+    private nonisolated static func collapsingWhitespace(_ text: String) -> String {
+        text.components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 

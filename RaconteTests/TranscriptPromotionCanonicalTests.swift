@@ -145,6 +145,84 @@ final class TranscriptPromotionCanonicalTests: XCTestCase {
         XCTAssertEqual(spans.map(\.text), ["hello", "there"])
     }
 
+    /// #44: runs that split a word with no whitespace between them (`don` / `'t`) would
+    /// promote as `don 't`. The result then falls back to one inherited span.
+    func testRunsSplitWithoutWhitespaceFallBackToOneInheritedSpan() {
+        let committed = [result("don't", 0, 4_800, runs: [
+            TranscriptRun(text: "don", captureFrameStart: 0, captureFrameEnd: 2_400, confidence: 0.9),
+            TranscriptRun(text: "'t", captureFrameStart: 2_400, captureFrameEnd: 4_800, confidence: 0.8),
+        ], confidence: 0.7)]
+        let spans = TranscriptRevisionStore.spans(fromCommitted: committed)
+        XCTAssertEqual(spans, [
+            TranscriptSpan(text: "don't", anchor: .inherited, frameStart: 0, frameEnd: 4_800, confidence: 0.7),
+        ])
+        XCTAssertEqual(TranscriptText.join(spans.map(\.text)), "don't")
+    }
+
+    /// The guard against over-triggering: whitespace around and inside the result text
+    /// is ordinary (1255 of 1331 real results), and keeps the per-run spans.
+    func testWhitespaceAroundAndInsideResultTextKeepsPerRunSpans() {
+        let committed = [result(" hello  there\n", 0, 9_600, runs: [
+            TranscriptRun(text: " hello", captureFrameStart: 0, captureFrameEnd: 4_800, confidence: 0.9),
+            TranscriptRun(text: "  there\n", captureFrameStart: 4_800, captureFrameEnd: 9_600, confidence: 0.8),
+        ])]
+        XCTAssertEqual(TranscriptRevisionStore.spans(fromCommitted: committed), [
+            TranscriptSpan(text: "hello", anchor: .exact, frameStart: 0, frameEnd: 4_800, confidence: 0.9),
+            TranscriptSpan(text: "there", anchor: .exact, frameStart: 4_800, frameEnd: 9_600, confidence: 0.8),
+        ])
+    }
+
+    func testOnlyTheMismatchedResultFallsBack() {
+        let committed = [
+            result("hello", 0, 4_800, runs: [
+                TranscriptRun(text: "hello", captureFrameStart: 0, captureFrameEnd: 4_800, confidence: 0.9)]),
+            result(" don't", 4_800, 9_600, runs: [
+                TranscriptRun(text: " don", captureFrameStart: 4_800, captureFrameEnd: 7_200, confidence: nil),
+                TranscriptRun(text: "'t", captureFrameStart: 7_200, captureFrameEnd: 9_600, confidence: nil)]),
+        ]
+        let spans = TranscriptRevisionStore.spans(fromCommitted: committed)
+        XCTAssertEqual(spans.map(\.anchor), [.exact, .inherited])
+        XCTAssertEqual(TranscriptText.join(spans.map(\.text)), "hello don't")
+    }
+
+    /// An empty or whitespace-only result text gives nothing to compare against, so the
+    /// runs' words are kept as per-run spans rather than collapsed into an empty span.
+    func testEmptyResultTextWithRunsKeepsPerRunSpans() {
+        for text in ["", "  \n"] {
+            let committed = [result(text, 0, 9_600, runs: [
+                TranscriptRun(text: "hello", captureFrameStart: 0, captureFrameEnd: 4_800),
+                TranscriptRun(text: "there", captureFrameStart: 4_800, captureFrameEnd: 9_600),
+            ])]
+            XCTAssertEqual(TranscriptRevisionStore.spans(fromCommitted: committed), [
+                TranscriptSpan(text: "hello", anchor: .exact, frameStart: 0, frameEnd: 4_800),
+                TranscriptSpan(text: "there", anchor: .exact, frameStart: 4_800, frameEnd: 9_600),
+            ], "result text \(text.debugDescription)")
+        }
+    }
+
+    /// Whitespace inside one run's own text is compared collapsed, like the result's, so
+    /// intact words keep their run timing.
+    func testSingleRunWithInternalWhitespaceKeepsItsExactSpan() {
+        let committed = [result("hello  there", 0, 9_600, runs: [
+            TranscriptRun(text: "hello  there", captureFrameStart: 0, captureFrameEnd: 9_600),
+        ])]
+        XCTAssertEqual(TranscriptRevisionStore.spans(fromCommitted: committed), [
+            TranscriptSpan(text: "hello  there", anchor: .exact, frameStart: 0, frameEnd: 9_600),
+        ])
+    }
+
+    /// Runs that are all whitespace carry no words, so a non-empty result text falls
+    /// back to one inherited span over the result's range.
+    func testAllWhitespaceRunsWithNonEmptyResultTextFallBackToOneInheritedSpan() {
+        let committed = [result("hello", 0, 9_600, runs: [
+            TranscriptRun(text: " ", captureFrameStart: 0, captureFrameEnd: 4_800),
+            TranscriptRun(text: "\n", captureFrameStart: 4_800, captureFrameEnd: 9_600),
+        ])]
+        XCTAssertEqual(TranscriptRevisionStore.spans(fromCommitted: committed), [
+            TranscriptSpan(text: "hello", anchor: .inherited, frameStart: 0, frameEnd: 9_600),
+        ])
+    }
+
     func testSpansNeverCarryASourceRevisionID() {
         let committed = [result("hello", 0, 4_800, runs: [
             TranscriptRun(text: "hello", captureFrameStart: 0, captureFrameEnd: 4_800),
@@ -182,24 +260,9 @@ final class TranscriptPromotionCanonicalTests: XCTestCase {
         XCTAssertEqual(TranscriptChain.plainText(current), consolidated.committedText)
     }
 
-    /// T7 Task 9.1 — the counter-fixture to the byte-identity test above, and the piece
-    /// this branch's docs claimed but never pinned. The rendering plan's "no-marker
-    /// entries render byte-identically" (`docs/plans/2026-08-08-voice-attributed-
-    /// rendering-plan.md` step 3) holds for the common shape (boundary whitespace on
-    /// every run, as the test above proves) — but §15b.10 already names an accepted,
-    /// UNFIXED exception: "a run pair the analyzer splits *without* intervening
-    /// whitespace (e.g. `don't` → `don`/`'t`) still gains a separator on join." That
-    /// sentence was never backed by a test — only by the pure, PRE-promotion
-    /// `TranscriptAttributionTests.testNoMarkersYieldsOneUnattributedParagraphEqualToCommittedText`
-    /// fixture, which exercises `TranscriptAttribution.attribute(committed:)` directly
-    /// and never goes through promotion at all. This is the same shape carried all the
-    /// way through `spans(fromCommitted:)` + `TranscriptChain.plainText`, so the
-    /// residual is pinned where it actually bites: the post-promotion read every real,
-    /// already-promoted entry takes. Deliberately locks in CURRENT (imperfect) behavior,
-    /// not a regression — if §15b.10's named fix (compare `join(trimmedRunTexts)`
-    /// against `result.text`, fall back to the runless single-span shape when they
-    /// differ) ever lands, this assertion is expected to change alongside it.
-    func testAbuttingRunsWithNoBoundaryWhitespaceGainAnUnspokenSpaceOnPromotion() async throws {
+    /// A run pair the analyzer splits without intervening whitespace (`don`/`'t`) reads
+    /// back after promotion as the consolidated committed text, with no invented space.
+    func testAbuttingRunsWithNoBoundaryWhitespaceReadBackWithoutAnUnspokenSpaceAfterPromotion() async throws {
         try writeFinalAudio()
         try writeLiveTranscript([
             record("don't", 0, 20_000, runs: [
@@ -218,11 +281,8 @@ final class TranscriptPromotionCanonicalTests: XCTestCase {
 
         let chain = TranscriptRevisionStore.loadChain(captureDirectory: captureDirectory)
         let current = try XCTUnwrap(chain?.revisions.first)
-        XCTAssertEqual(TranscriptChain.plainText(current), "don 't",
-                       "known residual (§15b.10): promotion's rejoin inserts a separator " +
-                       "neither run carried — accepted, unfixed, watched for device data")
-        XCTAssertNotEqual(TranscriptChain.plainText(current), consolidated.committedText,
-                          "the byte-identical claim does NOT hold for this shape")
+        XCTAssertEqual(TranscriptChain.plainText(current), "don't")
+        XCTAssertEqual(TranscriptChain.plainText(current), consolidated.committedText)
     }
 
     // MARK: - 4.3 Promotion skip tests

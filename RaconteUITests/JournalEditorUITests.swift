@@ -339,6 +339,88 @@ final class JournalEditorUITests: XCTestCase {
                       "creating from the sidebar did not open the new journal's editor")
     }
 
+    /// #78: every other test here has one journal, so each would still pass if the header
+    /// kept showing the previous journal's name after a switch. Two journals, switched
+    /// first -> second -> first -> second, and after each switch the header's label must
+    /// BEGIN WITH the journal just selected (the label is "<name>" or "<name>, <subtitle>").
+    /// The first journal is re-selected by its sidebar identifier (exact, and unaffected
+    /// by row order); the second by name through `journalRow(_:named:)`.
+    func testSwitchingBetweenTwoJournalsUpdatesTheHeader() {
+        let app = launchApp()
+        openCapture(app)                    // #108: launch now lands on Home
+        XCTAssertTrue(app.buttons["capture.record"].firstMatch.waitForExistence(timeout: 30),
+                      "capture screen never appeared after openCapture")
+
+        func header() -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: "journal.header").firstMatch
+        }
+
+        /// Polls until the header exists and its label begins with `name`. Not `waitUntil`:
+        /// its message is built before polling, and the failure should report the label
+        /// last seen, which only a loop that records it can do.
+        func waitForHeader(beginningWith name: String, _ what: String,
+                           file: StaticString = #filePath, line: UInt = #line) {
+            var lastSeen = "<no header on screen>"
+            let deadline = Date().addingTimeInterval(15)
+            while true {
+                if header().exists {
+                    lastSeen = header().label
+                    if lastSeen.hasPrefix(name) { return }
+                }
+                if Date() > deadline {
+                    XCTFail("\(what): the header never began with \"\(name)\"; last seen: \(lastSeen)",
+                            file: file, line: line)
+                    return
+                }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+            }
+        }
+
+        let secondName = "Blue rabbit 2027"
+
+        // The first journal, and its bare name (the header label up to the first ", ").
+        let firstRow = firstJournalRow(app)
+        XCTAssertTrue(firstRow.waitForExistence(timeout: 15))
+        let firstRowID = firstRow.identifier
+        press(firstRow)
+        XCTAssertTrue(header().waitForExistence(timeout: 15),
+                      "selecting the first journal did not show its header")
+        let firstName = header().label.components(separatedBy: ", ").first ?? ""
+        XCTAssertFalse(firstName.isEmpty, "the first journal's header has no name")
+        XCTAssertNotEqual(firstName, secondName,
+                          "the two journals must have different names for this test to mean anything")
+
+        // The second journal, created exactly as the sidebar `+` test does. It lands in
+        // that journal's editor.
+        revealSidebar(app)
+        let plus = app.buttons["sidebar.newJournal"].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 15),
+                      "the sidebar has no New Journal button")
+        press(plus)
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        press(field)
+        field.typeText(secondName)
+        app.buttons["Create"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["journalEditor.name"].firstMatch.waitForExistence(timeout: 15),
+                      "creating from the sidebar did not open the new journal's editor")
+
+        // First switch: from the editor to the second journal.
+        revealSidebar(app)
+        press(journalRow(app, named: secondName))
+        waitForHeader(beginningWith: secondName, "switch 1 (editor -> second journal)")
+
+        // Second switch: back to the first journal.
+        revealSidebar(app)
+        openPlace(app, firstRowID)
+        waitForHeader(beginningWith: firstName, "switch 2 (second -> first journal)")
+
+        // Third switch: to the second journal again, so both directions are covered.
+        revealSidebar(app)
+        press(journalRow(app, named: secondName))
+        waitForHeader(beginningWith: secondName, "switch 3 (first -> second journal)")
+    }
+
     /// Fix-round-1 pin: `ContentView`'s `.onChange(of: library.journals)` must NOT
     /// re-select the current place on every journals mutation. `library.journals`
     /// changes on EVERY rescan — a rename, a cover set, an unrelated journal being

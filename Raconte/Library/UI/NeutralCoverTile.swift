@@ -15,7 +15,7 @@ struct NeutralCoverTile: View {
     /// (owner ruling 2026-08-29: a mic glyph there reads as "audio icon", not
     /// "no image", and `book.closed` reads as a paper-towel dispenser at small sizes).
     var glyph: String? = nil
-    /// Coverless JOURNAL tiles show a serif monogram instead of a glyph (the design
+    /// Coverless JOURNAL tiles show a sans monogram instead of a glyph (the design
     /// doc's "mic/monogram tile"). Pass the journal's full name; the tile takes the
     /// first character itself.
     var monogram: String? = nil
@@ -39,7 +39,7 @@ struct NeutralCoverTile: View {
                 // .testRecordStopProducesFinishedEntry`'s technique).
                 if let letter = Self.monogramText(monogram) {
                     Text(letter)
-                        .font(.system(size: size * 0.42, design: .serif))
+                        .font(.system(size: size * 0.42))
                         .foregroundStyle(InkTone.inkSecondary.color)
                         .accessibilityHidden(true)
                 } else if let glyph {

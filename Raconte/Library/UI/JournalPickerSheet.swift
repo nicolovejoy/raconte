@@ -70,7 +70,9 @@ struct JournalPickerSheet: View {
                 cover(for: journal)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(journal.name)
-                        .font(TypeRole.body.font)
+                        .font(TypeRole.journalTitle.font)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                         .fontWeight(isCurrent ? .semibold : .regular)
                         .foregroundStyle(InkTone.ink.color)
                     let subtitle = Self.rowSubtitle(dateLine: dateLine(journal.id),

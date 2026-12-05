@@ -1,13 +1,16 @@
 import SwiftUI
 
 /// The launch landing (#108): journals as a bookshelf — face-out covers ranked by
-/// capture activity, the rest as quiet serif spines — and one New entry action.
+/// capture activity, the rest as quiet spines — and one New entry action.
 /// Design doc: docs/plans/2026-08-29-home-bookshelf-design.md.
 struct HomeView: View {
     let library: LibraryScreenModel
     let capture: CaptureScreenModel
     let onOpenJournal: (String) -> Void
     let onNewEntry: () -> Void
+
+    /// The face-out cover's width; its caption is capped to it (#170).
+    private static let faceOutCoverWidth: CGFloat = 104
 
     private var shelf: HomeShelf {
         HomeShelf.make(journals: library.journals,
@@ -70,9 +73,11 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         faceOutCover(for: journal)
                         Text(journal.name)
-                            .font(.system(size: TypeScale.homeFaceOutTitle, weight: .medium))
+                            .font(TypeRole.journalTitle.font)
                             .foregroundStyle(InkTone.ink.color)
-                            .lineLimit(2)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: Self.faceOutCoverWidth, alignment: .leading)
                         if let last = shelf.lastActivity[journal.id] {
                             Text(last, format: .relative(presentation: .named))
                                 .font(.system(size: TypeScale.homeRelativeTime))
@@ -96,12 +101,12 @@ struct HomeView: View {
             image
                 .resizable()
                 .scaledToFill()
-                .frame(width: 104, height: 132)
+                .frame(width: Self.faceOutCoverWidth, height: 132)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         } else {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(InkTone.paperInset.color)
-                .frame(width: 104, height: 132)
+                .frame(width: Self.faceOutCoverWidth, height: 132)
         }
     }
 
@@ -118,8 +123,10 @@ struct HomeView: View {
                                 .fill(InkTone.accent.color.opacity(0.55))
                                 .frame(width: 3, height: 20)
                             Text(journal.name)
-                                .font(.system(size: TypeScale.homeSpineTitle, design: .serif))
+                                .font(TypeRole.journalTitle.font)
                                 .foregroundStyle(InkTone.ink.color)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.system(size: TypeScale.homeChevron))

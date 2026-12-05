@@ -19,7 +19,7 @@ extension View {
     }
 }
 
-/// #210: the library half of `ImageCapturePickerSheet` without the sheet, for the Mac,
+/// #210: the library half of the picker sheets without the sheet, for the Mac,
 /// where that sheet would hold one row. Attach it to the screen's outer view (or its
 /// `Form`), never a `Section`.
 ///

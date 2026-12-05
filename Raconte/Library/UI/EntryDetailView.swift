@@ -900,10 +900,10 @@ struct EntryDetailView: View {
     }
     #endif
 
-    /// The one place that calls `LibraryScreenModel.addImage` — shared by the picker
-    /// sheet's `onPick` (Task 6), the Mac's direct file pick (#210), and drag-and-drop /
-    /// paste (`handleImageProviders`, Task 9), so those two newer entry points terminate at exactly the same write path
-    /// the picker sheet already exercises, not a parallel one.
+    /// The one place that calls `LibraryScreenModel.addImage` — shared by the iOS picker
+    /// sheet's `onPick` (Task 6), the Mac's direct file pick (#210) and drag-and-drop /
+    /// paste (`handleImageProviders`, Task 9), so every way an image arrives ends at this one
+    /// write path.
     ///
     /// Adding an image never touches the entry's backdate (#196): the EXIF-prefilled
     /// backdate sheet that used to open here interrupted every camera shot in a

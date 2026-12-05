@@ -798,12 +798,14 @@ struct LibraryCoverBand: View {
         .accessibilityHint("Edit this journal")
     }
 
-    /// Cover-present state: white serif title over the scrim, no separate affordance —
+    /// Cover-present state: white title over the scrim, no separate affordance —
     /// the whole photograph is already the button.
     private var coverTitleBlock: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(name)
-                .font(.system(size: TypeScale.libraryCoverTitle, weight: .semibold, design: .serif))
+                .font(TypeRole.journalTitle.font.weight(.semibold))
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .foregroundStyle(InkTone.studioInk.color)
             if !subtitle.isEmpty {
                 Text(subtitle)
@@ -820,7 +822,9 @@ struct LibraryCoverBand: View {
     private var coverlessTitleBlock: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(name)
-                .font(.system(size: TypeScale.libraryCoverTitle, weight: .semibold, design: .serif))
+                .font(TypeRole.journalTitle.font.weight(.semibold))
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .foregroundStyle(InkTone.ink.color)
             if !subtitle.isEmpty {
                 Text(subtitle)

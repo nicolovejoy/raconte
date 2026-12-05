@@ -6,18 +6,33 @@ import SwiftUI
 /// points, per platform — never as text-style names, which differ in size across platforms.
 final class TypeScaleTests: XCTestCase {
 
-    /// iOS: smallest text up the most, largest not at all. 13/17/11 were the literals before.
-    /// macOS: everything ×1.3.
+    /// iOS: 14 (+30% over 11). macOS: ×1.3. The face-out and spine titles left this table in
+    /// #170: they are `TypeRole.journalTitle` now.
     func testHomeSizesFollowTheRuling() {
         #if os(macOS)
-        XCTAssertEqual(TypeScale.homeFaceOutTitle, 17)
-        XCTAssertEqual(TypeScale.homeSpineTitle, 22)
         XCTAssertEqual(TypeScale.homeRelativeTime, 14)
         #else
-        XCTAssertEqual(TypeScale.homeFaceOutTitle, 16, "+20% over 13")
-        XCTAssertEqual(TypeScale.homeSpineTitle, 19, "+10% over 17")
         XCTAssertEqual(TypeScale.homeRelativeTime, 14, "+30% over 11")
         #endif
+    }
+
+    /// #170 (owner, 2026-09-08 and 2026-12-05): every journal title is one size and one face, and
+    /// the sidebar's top-level places are one clear step above it. Sizes in points, not style names.
+    func testJournalTitleAndNavigationRoles() {
+        XCTAssertEqual(TypeRole.journalTitle.macOSPointSize, 17)
+        XCTAssertEqual(TypeRole.journalTitle.macOSPointSize, TypeRole.body.macOSPointSize,
+                       "a journal title is the sidebar title size, which was body")
+        XCTAssertEqual(TypeRole.journalTitle.iOSStyle, .body)
+        XCTAssertFalse(TypeRole.journalTitle.isSerif)
+        XCTAssertEqual(TypeRole.navigation.macOSPointSize, 20)
+        XCTAssertEqual(TypeRole.navigation.iOSStyle, .title3)
+        XCTAssertEqual(TypeRole.navigation.iOSStyle.pointSize(on: .iOS), 20)
+        XCTAssertFalse(TypeRole.navigation.isSerif)
+        XCTAssertGreaterThanOrEqual(TypeRole.navigation.macOSPointSize,
+                                    TypeRole.journalTitle.macOSPointSize + 3,
+                                    "navigation is a clear step above the journal title")
+        XCTAssertGreaterThan(TypeRole.navigation.iOSStyle.pointSize(on: .iOS),
+                             TypeRole.journalTitle.iOSStyle.pointSize(on: .iOS))
     }
 
     /// Spec batch 1: a role's macOS size is the iOS rendered size of its style — the same rule
@@ -65,11 +80,9 @@ final class TypeScaleTests: XCTestCase {
         XCTAssertEqual(TypeScale.detailPlayGlyph, 36)
         #if os(macOS)
         XCTAssertEqual(TypeScale.libraryRowMeta, 15)
-        XCTAssertEqual(TypeScale.libraryCoverTitle, 28)
         XCTAssertEqual(TypeScale.homeNewEntryButton, 19)
         #else
         XCTAssertEqual(TypeScale.libraryRowMeta, 13)
-        XCTAssertEqual(TypeScale.libraryCoverTitle, 26)
         XCTAssertEqual(TypeScale.homeNewEntryButton, 17)
         #endif
     }

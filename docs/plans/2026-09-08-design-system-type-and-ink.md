@@ -67,7 +67,7 @@ unless stated):
 - `libraryOutOfSpanGlyph` 14 → macOS 16 (LibraryView 697; #161's glyph, keeps `.semibold`)
 - `trashUnreadableTitle` 16 → macOS 18 (TrashView 172, 181)
 - `libraryJournalTitle` 22 → macOS 24 (LibraryView 390)
-- `libraryCoverTitle` 26 serif → macOS 28 (LibraryView 797, 814)
+- `libraryCoverTitle` 26 serif → macOS 28 (LibraryView 797, 814) — removed in #170; the cover-band title is `TypeRole.journalTitle`
 - `detailPlayGlyph` 36 → unchanged both (EntryDetailView 613; a glyph, not text)
 
 Rule: the constant is the default for every literal above. A site switches to a role instead only
@@ -127,6 +127,32 @@ No `lineLimit(1)` exists on paper screens today (grep, 2026-09-08), so no line-s
 4. Trash with the unreadable block: block text and row metadata larger; block intact.
 5. Entry detail: transcript prose visibly larger than build 18. Play glyph unchanged.
 6. Capture screen: identical to build 18 (ruling 4).
+
+## Journal title and navigation roles (#170, owner 2026-09-08 and 2026-12-05)
+
+Two roles on top of Batch 1. After this the app has two voices: sans for titles, navigation and
+metadata; serif for transcript prose only.
+
+| role | iOS style | iOS pt | macOS pt | used for |
+|---|---|---|---|---|
+| `journalTitle` | `.body` | 17 | 17 | every journal title |
+| `navigation` | `.title3` | 20 | 20 | sidebar top-level places |
+
+- **`journalTitle`**: one size, one typeface (system sans), the sidebar title's. Applied to the
+  sidebar journal rows, Home face-out captions and spine rows, the Library cover-band title
+  (covered and coverless), and the journal picker row. The cover-band title adds `.semibold`
+  at the call site (legibility over the photo scrim); `.weight(.semibold)` states it on both
+  platforms. Every journal title is `.lineLimit(1)` + `.truncationMode(.tail)`; the Home
+  face-out caption is also capped at its cover's width (104 pt). Not journal titles, left
+  alone: the journal name as metadata (entry-row caption, search-result row, entry-detail
+  journal link, entry info sheet).
+- **`navigation`**: Home, Capture, All Entries, Search, Trash, About, Debug in the sidebar. Three
+  points above `journalTitle`, so places read as the spine and journals as their children.
+- **`NeutralCoverTile`**: the initial letter is sans (size unchanged), as a journal-title glyph.
+- **Serif stays** for `TypeRole.reading`, `LiveTranscriptText` and the Home empty-state title.
+  `JournalTitleSourceTests.testSerifLivesOnlyInReadingFiles` pins the list.
+- **Removed** `TypeScale.homeFaceOutTitle`, `homeSpineTitle`, `libraryCoverTitle`: they became
+  the role.
 
 ## Batch 2 — ink text roles and the backdate sheet (#149)
 

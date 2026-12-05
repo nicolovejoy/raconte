@@ -161,7 +161,7 @@ private struct VoiceMarkingParagraphBlock: View {
                     Text(token.text)
                         .font(TypeRole.reading.font)
                         .italic(VoiceDisplay.isItalic(voice: row.voice))
-                        .foregroundStyle(token.isPlaceable ? Color.primary : InkTone.inkDisabled.color)
+                        .foregroundStyle(token.isPlaceable ? InkTone.ink.color : InkTone.inkDisabled.color)
                         .padding(.horizontal, 1)
                         .background((liveRange?.contains(token.id) ?? false)
                                     ? Color.accentColor.opacity(0.25) : Color.clear)

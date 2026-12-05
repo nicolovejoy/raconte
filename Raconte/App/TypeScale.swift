@@ -26,6 +26,13 @@ enum TypeRole: CaseIterable, Sendable {
     case headline
     /// Transcript prose on paper — body, serif.
     case reading
+    /// #170: every journal title, wherever it appears (sidebar, Home, Library header, picker) —
+    /// one size, one typeface (system sans). Same size as `body`; a separate role so the title
+    /// can move without moving About rows and detail prose.
+    case journalTitle
+    /// #170: the sidebar's top-level places (Home, Capture, All Entries, Search, Trash, About) —
+    /// one clear step above `journalTitle`, so places read as the spine and journals as children.
+    case navigation
 
     /// The Apple style this role wears on iOS (and whose iOS size macOS is held to).
     var iOSStyle: CaptureTextSize {
@@ -34,8 +41,9 @@ enum TypeRole: CaseIterable, Sendable {
         case .label: .caption
         case .footnote: .footnote
         case .secondary: .subheadline
-        case .body, .reading: .body
+        case .body, .reading, .journalTitle: .body
         case .headline: .headline
+        case .navigation: .title3
         }
     }
 
@@ -47,7 +55,8 @@ enum TypeRole: CaseIterable, Sendable {
         case .label: 12
         case .footnote: 13
         case .secondary: 15
-        case .body, .reading, .headline: 17
+        case .body, .reading, .headline, .journalTitle: 17
+        case .navigation: 20
         }
     }
 
@@ -69,6 +78,8 @@ enum TypeRole: CaseIterable, Sendable {
         case .body: .body
         case .headline: .headline
         case .reading: .system(.body, design: .serif)
+        case .journalTitle: .body
+        case .navigation: .title3
         }
         #endif
     }
@@ -79,8 +90,6 @@ enum TypeRole: CaseIterable, Sendable {
 /// `detailPlayGlyph` is a glyph, not text, and does not move.
 enum TypeScale {
     #if os(macOS)
-    static let homeFaceOutTitle: CGFloat = 17
-    static let homeSpineTitle: CGFloat = 22
     static let homeRelativeTime: CGFloat = 14
     static let homeChevron: CGFloat = 15
     static let homeNewEntryButton: CGFloat = 19
@@ -90,11 +99,8 @@ enum TypeScale {
     static let libraryOutOfSpanGlyph: CGFloat = 16
     static let trashUnreadableTitle: CGFloat = 18
     static let libraryRecordGlyph: CGFloat = 24
-    static let libraryCoverTitle: CGFloat = 28
     static let selectionBarText: CGFloat = 17
     #else
-    static let homeFaceOutTitle: CGFloat = 16
-    static let homeSpineTitle: CGFloat = 19
     static let homeRelativeTime: CGFloat = 14
     static let homeChevron: CGFloat = 13
     static let homeNewEntryButton: CGFloat = 17
@@ -104,7 +110,6 @@ enum TypeScale {
     static let libraryOutOfSpanGlyph: CGFloat = 14
     static let trashUnreadableTitle: CGFloat = 16
     static let libraryRecordGlyph: CGFloat = 22
-    static let libraryCoverTitle: CGFloat = 26
     static let selectionBarText: CGFloat = 15
     #endif
     static let detailPlayGlyph: CGFloat = 36
@@ -112,8 +117,6 @@ enum TypeScale {
     /// Every named size with its iOS value, for the never-shrinks test. The iOS column is
     /// repeated here on purpose (a second, independent statement of the numbers).
     static let namedSizes: [(name: String, size: CGFloat, iOSSize: CGFloat)] = [
-        ("homeFaceOutTitle", homeFaceOutTitle, 16),
-        ("homeSpineTitle", homeSpineTitle, 19),
         ("homeRelativeTime", homeRelativeTime, 14),
         ("homeChevron", homeChevron, 13),
         ("homeNewEntryButton", homeNewEntryButton, 17),
@@ -123,7 +126,6 @@ enum TypeScale {
         ("libraryOutOfSpanGlyph", libraryOutOfSpanGlyph, 14),
         ("trashUnreadableTitle", trashUnreadableTitle, 16),
         ("libraryRecordGlyph", libraryRecordGlyph, 22),
-        ("libraryCoverTitle", libraryCoverTitle, 26),
         ("selectionBarText", selectionBarText, 15),
         ("detailPlayGlyph", detailPlayGlyph, 36),
     ]

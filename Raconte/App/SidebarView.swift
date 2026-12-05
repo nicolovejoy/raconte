@@ -134,7 +134,9 @@ struct SidebarRowView: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.title)
-                    .font(TypeRole.body.font)
+                    .font(titleFont)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 if let subtitle = row.subtitle {
                     Text(subtitle)
                         .font(TypeRole.label.font)
@@ -143,6 +145,12 @@ struct SidebarRowView: View {
             }
         }
         .padding(.leading, Self.leadingInset(isJournal: row.journalID != nil))
+    }
+
+    /// #170: top-level places are the biggest text in the sidebar; a journal's title is the
+    /// one journal-title size used everywhere.
+    private var titleFont: Font {
+        row.journalID != nil ? TypeRole.journalTitle.font : TypeRole.navigation.font
     }
 
     private static let thumbSize: CGFloat = 28

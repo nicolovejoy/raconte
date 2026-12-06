@@ -30,6 +30,10 @@ final class AppServices {
     /// #194: the Search place's model. Built with no index, because there is none yet at
     /// `init`; where `search` stays nil it stays unconnected and finds nothing.
     let searchScreen: SearchScreenModel
+    /// The find and replace screen's model. Lives here so a pop loses nothing. Constructing
+    /// it reads no file: `corrections.json` is first read when the Search place's Find and
+    /// Replace row appears (`ReplaceScreenModel.arrived()`).
+    let replaceScreen: ReplaceScreenModel
 
     init() {
         let library = LibraryScreenModel.live()
@@ -40,6 +44,11 @@ final class AppServices {
         // types. The same per-device current journal the capture screen files into.
         self.searchScreen = SearchScreenModel(searching: nil, unavailableReason: nil,
                                               library: library, currentJournal: CurrentJournal())
+        // Same container root as the exporter below, so the UI-test harness root is honoured.
+        self.replaceScreen = ReplaceScreenModel(
+            library: library,
+            corrections: CorrectionsStore(fileURL: AppContainer.correctionsURL(
+                containerRoot: AppContainer.containerRoot(capturesRoot: library.capturesRoot))))
         // Built from the library's own stores, never its own copies — see
         // `SyncCoordinator.live(library:)`.
         self.sync = SyncCoordinator.live(library: library)

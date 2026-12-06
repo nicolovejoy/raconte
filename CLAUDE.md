@@ -162,7 +162,7 @@ open /Applications/Raconte.app
   `.dynamicTypeSize` is inert on macOS 26. `TypeRole` (`Raconte/App/TypeScale.swift`) keeps the
   semantic style on iOS and states a literal macOS point size equal to the iOS RENDERED size;
   sizes with no matching style are named `TypeScale` constants per platform.
-  `TypeScaleTests.testPaperScreensCarryNoBareTextStyleOrSizeLiteral` enforces it over the fifteen
+  `TypeScaleTests.testPaperScreensCarryNoBareTextStyleOrSizeLiteral` enforces it over the twenty-one
   paper files; the capture surface (`CaptureLabel`, 7:1 floor) and `Capture/Debug` are exempt. Two
   traps: `.system(size:)` is REGULAR weight, so a role whose style carries a weight (`.headline`)
   must state it in the macOS branch; and the scan sees only EXPLICIT fonts — a `Text` with no

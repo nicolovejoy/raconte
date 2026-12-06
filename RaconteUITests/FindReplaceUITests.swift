@@ -85,12 +85,15 @@ final class FindReplaceUITests: XCTestCase {
         XCTAssertTrue(firstHit.waitForExistence(timeout: 15), "the preview listed no hits")
         XCTAssertEqual(hits.count, 3, "expected three hits across the two entries")
 
+        let apply = app.buttons["replace.apply"].firstMatch
+        XCTAssertTrue(apply.waitForExistence(timeout: 15), "no Replace button under the preview")
+        XCTAssertEqual(apply.label, "Replace 3 in 2 entries")
+
         // Near the trailing edge: a centre tap lands on the row's label and never flips it.
         firstHit.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
 
-        let apply = app.buttons["replace.apply"].firstMatch
         reveal(app, apply)
-        XCTAssertTrue(apply.label.contains("2"), "the Replace button does not count two hits: \(apply.label)")
+        XCTAssertEqual(apply.label, "Replace 2 in 2 entries")
         apply.tap()
 
         let summary = element(app, "replace.summary")

@@ -48,12 +48,13 @@ final class ReplaceScreenModel {
     }
 
     /// Any change drops the preview, so a preview never describes other strings than the
-    /// ones about to be applied.
+    /// ones about to be applied. While a replace runs, a change is kept but the phase stays
+    /// `.applying`; the replace writes the strings it started with.
     var find = "" {
-        didSet { if find != oldValue { invalidatePreview() } }
+        didSet { if find != oldValue, !isApplying { invalidatePreview() } }
     }
     var replacement = "" {
-        didSet { if replacement != oldValue { invalidatePreview() } }
+        didSet { if replacement != oldValue, !isApplying { invalidatePreview() } }
     }
     var remember = true
     private(set) var phase: Phase = .idle
@@ -71,6 +72,9 @@ final class ReplaceScreenModel {
     private var previewGeneration = 0
     /// The same, for the pending-count scan of `arrived()`.
     private var pendingGeneration = 0
+    /// True for the whole of `replace()`. Refuses a second replace, a preview and `use`, so
+    /// two replaces never race on one entry's revision check and draft write.
+    private var isApplying = false
 
     private static let log = Logger(subsystem: "org.pianohouseproject.raconte", category: "replace")
 
@@ -88,7 +92,7 @@ final class ReplaceScreenModel {
     var tickedEntryCount: Int { previews.filter { !$0.tickedHits.isEmpty }.count }
 
     var canReplace: Bool {
-        phase == .previewing && !trimmedReplacement.isEmpty && tickedHitCount > 0
+        !isApplying && phase == .previewing && !trimmedReplacement.isEmpty && tickedHitCount > 0
     }
 
     /// Whitespace around the replacement is never meant; the preview and the write both use
@@ -127,6 +131,7 @@ final class ReplaceScreenModel {
 
     /// Fills both fields and previews.
     func use(_ correction: Correction) async {
+        guard !isApplying else { return }
         find = correction.find
         replacement = correction.replacement
         await preview()
@@ -147,6 +152,7 @@ final class ReplaceScreenModel {
     /// One chain snapshot per replaceable entry; entries with at least one hit, in library
     /// order. A blocked entry is shown, never written.
     func preview() async {
+        guard !isApplying else { return }
         let generation = invalidatePreview()
         let find = self.find
         let replacement = trimmedReplacement
@@ -198,6 +204,8 @@ final class ReplaceScreenModel {
             EntryReplacement(captureID: $0.id, revisionID: $0.revisionID, text: $0.text, hits: $0.tickedHits)
         }
         phase = .applying
+        isApplying = true
+        defer { isApplying = false }
 
         let results = await BulkReplacer.apply(entries, replacement: replacement, store: library, now: clock)
         var summary = Summary(replacedHits: 0, replacedEntries: 0, skipped: [])

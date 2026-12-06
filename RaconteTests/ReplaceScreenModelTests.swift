@@ -190,6 +190,39 @@ final class ReplaceScreenModelTests: XCTestCase {
         XCTAssertEqual(library.written, [a: "Ellen came. Ellen left."])
     }
 
+    /// While a replace is running, a field edit, a preview, `use` and a second replace all
+    /// leave it alone: the phase stays `.applying` and each entry is written once.
+    func testSecondReplaceCannotStartWhileOneIsApplying() async {
+        let library = makeLibrary()
+        let model = await previewed(library)
+        library.holdWrites = true
+
+        let first = Task { await model.replace() }
+        for _ in 0..<1000 where library.heldWrites.isEmpty { await Task.yield() }
+        XCTAssertEqual(library.heldWrites.count, 1, "the first replace is suspended in its first write")
+        XCTAssertEqual(model.phase, .applying)
+
+        model.find = "Elenx"
+        model.find = "Elen"
+        await model.preview()
+        await model.use(Correction(id: ULID.make(), find: "Elen", replacement: "Ellen",
+                                   createdAt: now, lastAppliedAt: nil))
+        XCTAssertEqual(model.phase, .applying)
+        XCTAssertFalse(model.canReplace)
+        let second = Task { await model.replace() }
+        for _ in 0..<100 { await Task.yield() }
+
+        library.releaseWrites()
+        await first.value
+        library.releaseWrites()
+        await second.value
+
+        XCTAssertEqual(library.writeCounts, [a: 1, b: 1])
+        guard case .done = model.phase else {
+            return XCTFail("expected .done, got \(model.phase)")
+        }
+    }
+
     func testBlankReplacementCannotReplace() async {
         let library = makeLibrary()
         let model = await previewed(library, replacement: "   ")
@@ -231,8 +264,25 @@ final class ReplaceLibraryFake: ReplaceLibrary {
 
     func openDraft(for captureID: String) async -> TranscriptDraft? { drafts[captureID] }
 
+    /// Writes per capture id, so an overlapping second replace shows up as a 2.
+    private(set) var writeCounts: [String: Int] = [:]
+    /// While true, every `writeDraft` suspends until `releaseWrites()`.
+    var holdWrites = false
+    private(set) var heldWrites: [CheckedContinuation<Void, Never>] = []
+
+    func releaseWrites() {
+        holdWrites = false
+        let held = heldWrites
+        heldWrites = []
+        held.forEach { $0.resume() }
+    }
+
     func writeDraft(captureID: String, text: String, now: Date) async throws {
+        if holdWrites {
+            await withCheckedContinuation { heldWrites.append($0) }
+        }
         written[captureID] = text
+        writeCounts[captureID, default: 0] += 1
     }
 
     @discardableResult

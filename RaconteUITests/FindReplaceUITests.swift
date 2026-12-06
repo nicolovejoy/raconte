@@ -73,6 +73,31 @@ final class FindReplaceUITests: XCTestCase {
         preview.tap()
     }
 
+    /// Straight back on Search, with no visit to the library in between, the replacement is
+    /// findable: the replace refreshed the search index itself. The chip starts on the current
+    /// journal and the seeded entries are unfiled, so All journals is picked first, as
+    /// `SearchUITests` does. The field is closed again afterwards, since an active field hides
+    /// the navigation bar `openPlace` needs.
+    private func searchFindsTheReplacement(_ app: XCUIApplication) {
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "the Search place has no search field")
+        let chip = app.buttons["search.chip.journal"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 15), "no journal chip")
+        chip.tap()
+        let all = app.buttons["search.chip.journal.all"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 15), "the journal chip's menu lacks All journals")
+        all.tap()
+
+        field.tap()
+        field.typeText("Ellen")
+        let result = app.buttons["search.result.\(firstCaptureID)"]
+        XCTAssertTrue(result.waitForExistence(timeout: 15),
+                      "searching the replacement does not find the replaced entry")
+
+        let close = app.buttons["close"].firstMatch
+        if close.waitForExistence(timeout: 5) { close.tap() }
+    }
+
     func testPreviewUntickReplaceAndRemember() {
         let app = launchApp()
         openFindReplace(app)
@@ -101,6 +126,7 @@ final class FindReplaceUITests: XCTestCase {
         XCTAssertTrue(summary.label.contains("Replaced 2 in 2 entries"), "summary reads: \(summary.label)")
 
         backToSearch(app)
+        searchFindsTheReplacement(app)
         openPlace(app, "sidebar.allEntries")
         let row = app.descendants(matching: .any).matching(identifier: "library.entryLink")
             .matching(NSPredicate(format: "label CONTAINS 'came by'")).firstMatch

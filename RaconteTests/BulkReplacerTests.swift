@@ -117,6 +117,37 @@ final class BulkReplacerTests: XCTestCase {
         XCTAssertEqual(store.writeCalls, [.write(secondID, expected), .close(secondID, .bulkReplace)])
     }
 
+    /// The write is the guarded one, carrying the revision the text was previewed from.
+    func testWriteIsGuardedByThePreviewedRevision() async {
+        let store = fakeStore()
+        _ = await run(store, [entry(firstID), entry(secondID)])
+
+        XCTAssertEqual(store.expectedParents, [firstID: previewRevisionID, secondID: previewRevisionID])
+        XCTAssertEqual(store.unguardedWrites, 0)
+    }
+
+    /// Something landed after the snapshot: the store's own check refuses, nothing is closed.
+    func testStoreRefusalForAChangedRevisionIsSkippedChanged() async {
+        let store = fakeStore()
+        store.writeErrors[firstID] = TranscriptRevisionStoreError.currentRevisionChanged(
+            expected: previewRevisionID, found: ULID.make())
+        let results = await run(store, [entry(firstID), entry(secondID)])
+
+        XCTAssertEqual(results.map(\.outcome), [.skippedChanged, .replaced(count: 2)])
+        XCTAssertEqual(store.writeCalls, [.write(firstID, expected),
+                                          .write(secondID, expected), .close(secondID, .bulkReplace)])
+    }
+
+    func testStoreRefusalForAnOpenDraftIsSkippedBeingEdited() async {
+        let store = fakeStore()
+        store.writeErrors[firstID] = TranscriptRevisionStoreError.draftInProgress
+        let results = await run(store, [entry(firstID), entry(secondID)])
+
+        XCTAssertEqual(results.map(\.outcome), [.skippedBeingEdited, .replaced(count: 2)])
+        XCTAssertEqual(store.writeCalls, [.write(firstID, expected),
+                                          .write(secondID, expected), .close(secondID, .bulkReplace)])
+    }
+
     /// Only the ticked hits change: one of two ticked leaves the other occurrence alone.
     func testOnlyTickedHitsAreReplaced() async {
         let store = fakeStore()
@@ -134,7 +165,7 @@ struct BulkReplaceFakeError: LocalizedError {
 }
 
 /// Answers per capture id; records every write-side call in order.
-final class BulkReplaceFakeStore: TranscriptEditorStore {
+final class BulkReplaceFakeStore: BulkReplaceStore {
     enum Call: Equatable {
         case write(String, String)
         case close(String, DraftCloseReason)
@@ -154,8 +185,18 @@ final class BulkReplaceFakeStore: TranscriptEditorStore {
 
     func openDraft(for captureID: String) async -> TranscriptDraft? { drafts[captureID] }
 
+    /// The editor's unguarded write. Bulk replace must never call it.
+    private(set) var unguardedWrites = 0
+    /// The `expectedParentID` each guarded write carried, by capture id.
+    private(set) var expectedParents: [String: String] = [:]
+
     func writeDraft(captureID: String, text: String, now: Date) async throws {
+        unguardedWrites += 1
+    }
+
+    func writeDraft(captureID: String, text: String, now: Date, expectedParentID: String) async throws {
         writeCalls.append(.write(captureID, text))
+        expectedParents[captureID] = expectedParentID
         if let error = writeErrors[captureID] { throw error }
     }
 

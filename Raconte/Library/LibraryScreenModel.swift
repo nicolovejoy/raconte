@@ -1534,6 +1534,14 @@ final class LibraryScreenModel {
         try await revisionStore.writeDraft(captureID: captureID, text: text, now: now)
     }
 
+    /// Find and replace's guarded write: refuses when a draft exists or the current revision
+    /// is no longer `expectedParentID`. Does not rescan, for the same reason as above; the
+    /// replace rescans once when it is done.
+    func writeDraft(captureID: String, text: String, now: Date, expectedParentID: String) async throws {
+        try await revisionStore.writeDraft(captureID: captureID, text: text, now: now,
+                                           expectedParentID: expectedParentID)
+    }
+
     /// Thin passthrough. Returns the minted revision id, or `nil` when the draft matched
     /// `current` and was simply deleted (design §2.5) — the editor treats both as success;
     /// only a THROW means nothing was saved.

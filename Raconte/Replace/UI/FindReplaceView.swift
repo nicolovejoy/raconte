@@ -160,6 +160,8 @@ struct FindReplaceView: View {
             }
             // Borderless, so a tap on the switch beside it does not also open the entry.
             .buttonStyle(.borderless)
+            // No opening an entry, and its editor, while a scan or a replace is running.
+            .disabled(busy)
             .accessibilityIdentifier("replace.entry.\(preview.id)")
             Spacer()
             Toggle(isOn: Binding(get: { preview.unticked.isEmpty },
@@ -232,7 +234,7 @@ struct FindReplaceView: View {
                         .font(TypeRole.footnote.font)
                         .foregroundStyle(InkTone.warning.color)
                 }
-                Text("Each entry keeps its earlier text in its revision history.")
+                Text("Each entry keeps its earlier text in its revision history. To undo, replace the other way round.")
                     .font(TypeRole.footnote.font)
                     .foregroundStyle(InkTone.inkSecondary.color)
             }

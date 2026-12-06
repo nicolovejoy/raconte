@@ -220,6 +220,10 @@ final class RevisionHistoryModel {
             // exist. Done is the only thing that clears this from the editor.
             return "There are unsaved edits open for this entry. Open it in the editor and tap Done to "
                 + "finish them, then try reverting again."
+        case .currentRevisionChanged:
+            // Never thrown by `revert`: only a `writeDraft` with an `expectedParentID`
+            // throws it. Exhaustive rather than `default:`.
+            return "That revision could not be found. The history may have changed — try reopening it."
         }
     }
 }

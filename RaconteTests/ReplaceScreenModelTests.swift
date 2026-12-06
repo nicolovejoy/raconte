@@ -223,6 +223,72 @@ final class ReplaceScreenModelTests: XCTestCase {
         }
     }
 
+    /// The search index and the library rows are refreshed only by a rescan; a replace that
+    /// changed something asks for exactly one, and one that changed nothing asks for none.
+    func testReplaceRescansOnceWhenSomethingWasReplaced() async {
+        let library = makeLibrary()
+        let model = await previewed(library)
+        XCTAssertEqual(library.rescanCount, 0)
+
+        await model.replace()
+
+        XCTAssertEqual(library.written.count, 2, "the replace itself ran")
+        XCTAssertEqual(library.rescanCount, 1)
+    }
+
+    func testReplaceWithNothingReplacedDoesNotRescan() async {
+        let library = makeLibrary()
+        let model = await previewed(library)
+        library.put(a, text: "Elen came back.")
+        library.put(b, text: "I met Elen twice.")
+
+        await model.replace()
+
+        guard case .done(let summary) = model.phase else {
+            return XCTFail("expected .done, got \(model.phase)")
+        }
+        XCTAssertEqual(summary.replacedEntries, 0)
+        XCTAssertEqual(library.rescanCount, 0)
+    }
+
+    /// With no remembered corrections there is nothing to count, so arriving reads no chain.
+    /// A count left over from a correction since forgotten is cleared.
+    func testArrivedWithNoCorrectionsScansNothing() async throws {
+        let library = makeLibrary()
+        let store = CorrectionsStore(fileURL: correctionsURL)
+        let elen = try await store.remember(find: "Elen", replacement: "Ellen", now: now)
+        let model = makeModel(library, store: store)
+        await model.arrived()
+        XCTAssertEqual(model.pendingTotal, 3)
+
+        try await store.forget(id: elen.id)
+        let callsBefore = library.snapshotCalls
+        await model.arrived()
+
+        XCTAssertEqual(library.snapshotCalls, callsBefore, "no chain read with no corrections")
+        XCTAssertEqual(model.corrections, [])
+        XCTAssertEqual(model.pending, [:])
+        XCTAssertEqual(model.pendingTotal, 0)
+
+        // A first arrival with no corrections file at all reads no chain either.
+        let freshLibrary = makeLibrary()
+        let freshModel = makeModel(freshLibrary,
+                                   store: CorrectionsStore(fileURL: dir.appendingPathComponent("none.json")))
+        await freshModel.arrived()
+        XCTAssertEqual(freshLibrary.snapshotCalls, 0)
+    }
+
+    func testArrivedWithOneCorrectionScansEveryEntry() async throws {
+        let library = makeLibrary()
+        let store = CorrectionsStore(fileURL: correctionsURL)
+        try await store.remember(find: "Elen", replacement: "Ellen", now: now)
+        let model = makeModel(library, store: store)
+
+        await model.arrived()
+
+        XCTAssertEqual(library.snapshotCalls, library.replaceableEntries.count)
+    }
+
     func testBlankReplacementCannotReplace() async {
         let library = makeLibrary()
         let model = await previewed(library, replacement: "   ")
@@ -254,7 +320,18 @@ final class ReplaceLibraryFake: ReplaceLibrary {
             detachedMachineRevisions: [], orderedChain: [], chainByteSize: 0)
     }
 
+    /// Every `chainSnapshot` call, so a test can tell a scan happened.
+    private(set) var snapshotCalls = 0
+    /// Every `rescan()` call.
+    private(set) var rescanCount = 0
+
+    func rescan() async -> Bool {
+        rescanCount += 1
+        return true
+    }
+
     func chainSnapshot(for captureID: String) async -> EntryChainSnapshot {
+        snapshotCalls += 1
         var snapshot = snapshots[captureID]!
         snapshot.openDraft = drafts[captureID]
         return snapshot
@@ -275,6 +352,10 @@ final class ReplaceLibraryFake: ReplaceLibrary {
         let held = heldWrites
         heldWrites = []
         held.forEach { $0.resume() }
+    }
+
+    func writeDraft(captureID: String, text: String, now: Date, expectedParentID: String) async throws {
+        try await writeDraft(captureID: captureID, text: text, now: now)
     }
 
     func writeDraft(captureID: String, text: String, now: Date) async throws {

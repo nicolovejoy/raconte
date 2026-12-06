@@ -4,9 +4,13 @@ import os
 
 /// What the find and replace screen reads and writes through. `LibraryScreenModel` conforms.
 @MainActor
-protocol ReplaceLibrary: TranscriptEditorStore {
+protocol ReplaceLibrary: BulkReplaceStore {
     /// Every entry not in the trash, in the library's order.
     var replaceableEntries: [EntryListItem] { get }
+    /// Re-reads the library, which also brings the search index up to date. A replace asks
+    /// for one after it changed anything, since the draft path it writes through does not.
+    @discardableResult
+    func rescan() async -> Bool
 }
 
 /// The model behind the find and replace screen: a preview of every whole-word hit across
@@ -104,12 +108,17 @@ final class ReplaceScreenModel {
     // MARK: - Corrections
 
     /// Loads the corrections and recounts what each would still change, in one scan of the
-    /// library. Only entries that are editable with no open draft count.
+    /// library. Only entries that are editable with no open draft count. With no corrections
+    /// there is nothing to count, and no chain is read.
     func arrived() async {
         pendingGeneration &+= 1
         let generation = pendingGeneration
         let loaded = await store.all()
         corrections = loaded
+        guard !loaded.isEmpty else {
+            if generation == pendingGeneration { pending = [:] }
+            return
+        }
 
         var counts: [String: Pending] = [:]
         for item in library.replaceableEntries {
@@ -195,7 +204,8 @@ final class ReplaceScreenModel {
     // MARK: - Replace
 
     /// Writes the ticked hits of every unblocked preview, remembers the correction when
-    /// `remember` is on and anything was replaced, recounts, and ends in `.done`.
+    /// `remember` is on and anything was replaced, rescans the library when anything was
+    /// replaced, recounts, and ends in `.done`.
     func replace() async {
         guard canReplace else { return }
         let find = self.find
@@ -227,6 +237,9 @@ final class ReplaceScreenModel {
             }
         }
 
+        if summary.replacedEntries > 0 {
+            await library.rescan()
+        }
         await arrived()
         invalidatePreview()
         phase = .done(summary)

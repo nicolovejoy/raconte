@@ -46,7 +46,14 @@ enum TranscriptRevisionStoreError: Error, Equatable {
     /// discipline every other write guard here already holds to. The owner finishes or
     /// discards the draft first (`EntryChainSnapshot.openDraft` is documented as
     /// "Task 8's 'unsaved' marker" precisely for this collision).
+    ///
+    /// Also thrown by `writeDraft` when called with `expectedParentID` and a draft file
+    /// already exists: find and replace never writes over the editor's unsaved text.
     case draftInProgress
+    /// `writeDraft`'s `expectedParentID` precondition: the chain's current revision is no
+    /// longer the one the caller read its text from (an edit or an inbound sync landed in
+    /// between). Nothing was written.
+    case currentRevisionChanged(expected: String, found: String?)
 }
 
 /// The two numbers §2.5 invents for the draft lifecycle, injectable so tests don't wait
@@ -853,15 +860,31 @@ actor TranscriptRevisionStore {
     /// every write — filed as #50 rather than improvised here: a body-free readability
     /// check is a design change to the chain's format/contract (needs its own
     /// fingerprinting scheme in `head.json`), not a drop-in optimization.
-    func writeDraft(captureID: String, text: String, now: Date,
+    ///
+    /// **`expectedParentID` (find and replace).** `nil`, the default, means no
+    /// precondition: the transcript editor's behaviour is unchanged. Non-nil means the
+    /// caller built `text` from that revision, so the write refuses with `.draftInProgress`
+    /// when a draft file already exists and with `.currentRevisionChanged` when the chain's
+    /// current revision is a different one. Both checks run inside this synchronous actor
+    /// method, so nothing can land between the check and the write.
+    func writeDraft(captureID: String, text: String, now: Date, expectedParentID: String? = nil,
                     currentTextComparisonRan: (@Sendable () -> Void)? = nil) throws {
         let captureDirectory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot, captureID: captureID)
         try guardWritable(captureDirectory: captureDirectory)
+
+        if expectedParentID != nil,
+           FileManager.default.fileExists(atPath: SegmentLayout.transcriptDraftURL(captureDirectory: captureDirectory).path) {
+            throw TranscriptRevisionStoreError.draftInProgress
+        }
 
         // Critical 2 / §15b.15: refuse rather than silently splice against a chain
         // missing its true tip. Unconditional — see doc comment above.
         let ordered = try Self.readableOrderedRevisions(captureDirectory: captureDirectory)
         let current = TranscriptChain.current(ordered)
+
+        if let expectedParentID, current?.id != expectedParentID {
+            throw TranscriptRevisionStoreError.currentRevisionChanged(expected: expectedParentID, found: current?.id)
+        }
 
         let transcriptDirectory = SegmentLayout.transcriptDirectory(captureDirectory: captureDirectory)
         let transcriptDirectoryExists = FileManager.default.fileExists(atPath: transcriptDirectory.path)

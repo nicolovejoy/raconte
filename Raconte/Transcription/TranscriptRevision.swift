@@ -85,9 +85,9 @@ enum SpanAnchor: Sendable, Equatable {
 }
 
 /// Why a draft stopped accepting further writes (design §4.2). Unrecognized raw
-/// values decode to `.unknown`.
+/// values decode to `.unknown`. `bulkReplace` is find and replace's one-shot draft.
 enum DraftCloseReason: String, Sendable, Equatable {
-    case sessionEnd, hourCap, machineArrival, recovered, unknown
+    case sessionEnd, hourCap, machineArrival, recovered, bulkReplace, unknown
 }
 
 /// One attributed run of text within a `TranscriptRevision` (design §4.2).

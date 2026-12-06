@@ -14,6 +14,8 @@ import SwiftUI
 struct SearchView: View {
     @Bindable var model: SearchScreenModel
     let library: LibraryScreenModel
+    /// Find and Replace's model, for the first row's "N to review" count.
+    let replace: ReplaceScreenModel
     let router: AppRouter
 
     @FocusState private var fieldFocused: Bool
@@ -27,6 +29,7 @@ struct SearchView: View {
 
     var body: some View {
         List {
+            findReplaceRow
             if let reason = model.unavailableReason {
                 unavailableRow(reason)
             } else {
@@ -90,6 +93,30 @@ struct SearchView: View {
         .sheet(isPresented: $editingCustomDates) {
             SearchCustomDatesSheet(initial: model.dateFilter) { model.dateFilter = $0 }
         }
+    }
+
+    /// Always the first row, query or not. `.contain`, so the count keeps its own identifier
+    /// inside the link (a link otherwise merges its label into one element).
+    private var findReplaceRow: some View {
+        NavigationLink(value: LibraryDestination.findReplace) {
+            HStack {
+                Text("Find and Replace")
+                    .font(TypeRole.body.font)
+                    .foregroundStyle(InkTone.ink.color)
+                Spacer()
+                if replace.pendingTotal > 0 {
+                    Text("\(replace.pendingTotal) to review")
+                        .font(TypeRole.secondary.font)
+                        .foregroundStyle(InkTone.accent.color)
+                        .accessibilityIdentifier("search.replace.pending")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("search.replace")
+        .listRowBackground(InkTone.paper.color)
+        // Loads the remembered corrections and recounts them; the first read of the file.
+        .task { await replace.arrived() }
     }
 
     /// The highlight is the terms the listed rows answered, not the field's text: between a

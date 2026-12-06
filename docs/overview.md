@@ -240,7 +240,27 @@ Full-text search over transcripts, in its own place in the sidebar.
 
 Details: [search design](plans/2026-10-08-search-design.md)
 
-## 10. Sync
+## 10. Find and replace
+
+Spelling fixes across every transcript at once, reached from the first row of
+the Search place.
+
+- Type a word and its replacement, press Preview, and tick the places to change.
+  It matches whole words, ignoring case. Text that already reads as the
+  replacement is not offered.
+- **Nothing is applied automatically.** A remembered correction is only offered:
+  the Search row shows how many places each one would change, and you still
+  preview and apply it yourself.
+- An entry changes through the ordinary edit path: one human revision per entry.
+  The earlier text stays in that entry's revision history, but history can
+  restore only the machine transcript. For an entry that already had hand edits,
+  the way back is the reverse replace, through the same preview. Trash is not
+  searched; entries being edited or read-only are skipped and listed.
+- "Remember this correction" saves the pair to `corrections.json` at the
+  container root. It is created only by that explicit save. The list is
+  device-local and does not sync.
+
+## 11. Sync
 
 **Each device tells iCloud what it wrote. Immutable things upload once. The
 chain means edits never conflict.** Every device holds the whole archive, audio
@@ -266,7 +286,7 @@ included.
 Details: [M4 sync design](plans/2026-08-17-m4-sync-design.md) (§10 lists the
 as-built deviations)
 
-## 11. Export
+## 12. Export
 
 **iCloud is transport. The export package is longevity.** About → Archive →
 **Export archive…** writes one directory per entry: audio, sidecar, markers,
@@ -289,7 +309,7 @@ Built and in daily use on iPhone and Mac: capture, live on-device
 transcription, journals, backdates, library, trash, markers and voice rendering,
 the revision chain and its editor, Mark voices, history and revert, the sidebar
 of places and Home, iCloud sync, quarantine, export and verify, photos with crop
-and rotate, and search.
+and rotate, search, and find and replace (not yet in a build).
 
 The current build is **32** (Mac). TestFlight is at 30.
 [builds.md](builds.md) lists what each build carries; About → App → Build reads

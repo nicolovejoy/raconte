@@ -288,6 +288,8 @@ final class LibraryScreenModel {
             // #81 Task 6: a complete entry whose entry.json is present but unreadable,
             // for the Trash screen's repair UI test. No-op unless asked for.
             UITestUnreadableEntrySeed.seedIfRequested(capturesRoot: capturesRoot)
+            // Two entries with chosen text for the find and replace UI test.
+            UITestReplaceSeed.seedIfRequested(capturesRoot: capturesRoot)
             // #83: the swipe-to-trash undo window is 2 s in production, which a UI test
             // cannot trust a loaded CI runner to act inside (four AX snapshots per half).
             // The test sets a longer one here; every other path keeps the default.
@@ -1532,6 +1534,14 @@ final class LibraryScreenModel {
         try await revisionStore.writeDraft(captureID: captureID, text: text, now: now)
     }
 
+    /// Find and replace's guarded write: refuses when a draft exists or the current revision
+    /// is no longer `expectedParentID`. Does not rescan, for the same reason as above; the
+    /// replace rescans once when it is done.
+    func writeDraft(captureID: String, text: String, now: Date, expectedParentID: String) async throws {
+        try await revisionStore.writeDraft(captureID: captureID, text: text, now: now,
+                                           expectedParentID: expectedParentID)
+    }
+
     /// Thin passthrough. Returns the minted revision id, or `nil` when the draft matched
     /// `current` and was simply deleted (design §2.5) — the editor treats both as success;
     /// only a THROW means nothing was saved.
@@ -1555,6 +1565,12 @@ final class LibraryScreenModel {
 /// The editor writes through this model, never straight to `TranscriptRevisionStore` — one
 /// store instance per file, app-wide (see `entryMetadataStore`'s own note).
 extension LibraryScreenModel: TranscriptEditorStore {}
+
+/// Find and replace reads and writes through this model too. `allEntries` already leaves
+/// out trashed entries.
+extension LibraryScreenModel: ReplaceLibrary {
+    var replaceableEntries: [EntryListItem] { allEntries }
+}
 
 /// The mark-voices screen writes through this model, never straight to
 /// `MarkerCorrectionWriter`/`EntryTranscript.voiceMarkingLayout` — one store instance

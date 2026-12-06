@@ -22,7 +22,9 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 1. **iPhone smoke of build 33** (owner): search, the library-pick inset, and the #170 type
    hierarchy (issue still open pending this look).
 2. **Find and replace smoke** (owner, #219): on a build from the branch, Search, then Find and
-   Replace; preview a word, apply it to one entry, then revert it from that entry's history.
+   Replace; preview a word, apply it to one entry never edited by hand, then revert it to the
+   machine transcript from that entry's history. For an entry with hand edits the way back is
+   the reverse replace; history cannot restore an earlier hand edit.
 3. **#210**: on the Mac, Capture Image opens the file chooser directly, not a one-row sheet.
 4. **#195**: the camera stays open for several photos.
 5. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record

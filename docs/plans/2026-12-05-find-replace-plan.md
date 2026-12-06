@@ -18,7 +18,7 @@
 - A hit that already sits inside an exact (case-sensitive) occurrence of the replacement is not a hit. That one rule makes "ellen" to "Ellen" skip text that already reads "Ellen", and stops "Mary" to "Mary Ann" from matching again after it has run.
 - The text searched is `EntryChainSnapshot.currentText`. Only entries whose `editability` is `.editable` and that have no open draft can be changed. Trashed entries are not scanned. Other read-only entries with hits are listed as "cannot be changed".
 - An entry whose current revision changed between preview and Replace is skipped and reported, never overwritten.
-- Each changed entry gets one `userEdit` revision closed with the new reason `bulkReplace`. Undo is per entry, through the existing revision history. There is no bulk undo.
+- Each changed entry gets one `userEdit` revision closed with the new reason `bulkReplace`. The earlier text stays in the entry's revision history. History can restore the machine transcript only; for an entry that had hand edits, the way back is the reverse replace, through the same preview. There is no bulk undo.
 - Remembered corrections live in `corrections.json` at the container root. Local to the device. Not synced.
 - Entry point: a "Find and Replace" row at the top of the Search screen, pushed onto the detail path. No new sidebar place.
 - Out of scope: recognizer biasing (#38), syncing the corrections list, bulk undo, regular expressions, a notification outside the Search screen.
@@ -336,7 +336,7 @@ Remembered corrections
 - The Search row reads "Find and Replace"; when `pendingTotal > 0` it carries trailing text "N to review" (`search.replace.pending`). Search calls `await model.arrived()` from a `.task` on that row.
 - Each hit row is a `Toggle` showing `before`, the match struck through, the replacement in the accent ink, then `after`. It carries an accessibility label reading "Replace <match> with <replacement>: <before><match><after>".
 - Tapping an entry header pushes `.entry(captureID, highlight: SearchHighlight(terms: …))` with the find text's lowercased words.
-- After Replace, the preview is replaced by the summary (`replace.summary`): "Replaced 3 in 2 entries." and, when anything was skipped, one line per reason with a count: "Changed since the preview", "Being edited", "Cannot be changed", "Could not be saved". Then "Each entry keeps its earlier text in its revision history."
+- After Replace, the preview is replaced by the summary (`replace.summary`): "Replaced 3 in 2 entries." and, when anything was skipped, one line per reason with a count: "Changed since the preview", "Being edited", "Cannot be changed", "Could not be saved". Then "Each entry keeps its earlier text in its revision history. To undo, replace the other way round."
 - A remembered correction row: tap runs `use`; swipe to delete (and a context-menu Delete on the Mac) runs `forget`.
 - The screen holds nothing unsaved that a pop could lose: the model lives on `AppServices`, and Replace is one explicit action.
 - No `Image` inside a `Menu` label. `Toggle`s in UI tests are tapped near the trailing edge (`coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5))`).

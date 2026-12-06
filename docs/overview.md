@@ -251,9 +251,11 @@ the Search place.
 - **Nothing is applied automatically.** A remembered correction is only offered:
   the Search row shows how many places each one would change, and you still
   preview and apply it yourself.
-- An entry changes through the ordinary edit path: one human revision per entry,
-  revertible from that entry's history like any edit. Trash is not searched;
-  entries being edited or read-only are skipped and listed.
+- An entry changes through the ordinary edit path: one human revision per entry.
+  The earlier text stays in that entry's revision history, but history can
+  restore only the machine transcript. For an entry that already had hand edits,
+  the way back is the reverse replace, through the same preview. Trash is not
+  searched; entries being edited or read-only are skipped and listed.
 - "Remember this correction" saves the pair to `corrections.json` at the
   container root. It is created only by that explicit save. The list is
   device-local and does not sync.

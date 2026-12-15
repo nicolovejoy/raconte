@@ -25,6 +25,17 @@ final class CameraErrorRelayTests: XCTestCase {
         XCTAssertTrue(relay.coverDismissed(), "the parked failure is raised once the cover is down")
     }
 
+    /// #195: a run of shots has several verdicts under one framing cover. A failure mid-run
+    /// is parked, however many arrive, and raised once when the last cover comes down.
+    func testAFailureMidRunIsRaisedOnceWhenTheLastCoverComesDown() {
+        var relay = CameraErrorRelay()
+        relay.cameraPresented()
+        XCTAssertFalse(relay.addFailed(), "the cover is up, so the first failure is parked")
+        XCTAssertFalse(relay.addFailed(), "a second failure under the same cover is parked too")
+        XCTAssertTrue(relay.coverDismissed(), "raised once, when the cover is down")
+        XCTAssertFalse(relay.coverDismissed(), "and not again on a further dismissal")
+    }
+
     func testARaisedFailureIsNotRaisedAgainOnTheNextDismissal() {
         var relay = CameraErrorRelay()
         relay.cameraPresented()

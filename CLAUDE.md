@@ -15,6 +15,8 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - Crop: #201, #203 and #206 are closed. A new photo starts on a rectangle 10% inside its
   edges.
 - The repo is public. No license is granted (README, "Rights").
+- The multi-shot camera (#195) is on `feat/195-multi-shot-camera`, awaiting an owner device look. It
+  is in no build.
 - Find and replace (#219) is on branch `feat/219-find-replace`, awaiting the owner smoke. It is
   not in any build.
 
@@ -26,13 +28,12 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
    machine transcript from that entry's history. For an entry with hand edits the way back is
    the reverse replace; history cannot restore an earlier hand edit.
 3. **#210**: on the Mac, Capture Image opens the file chooser directly, not a one-row sheet.
-4. **#195**: the camera stays open for several photos.
-5. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
+4. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
    into the entry, or a new capture whose images move).
-6. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
-7. **Design sweep:** #170 type hierarchy is merged (PR #218, build 33); #173, then #55, #86.
-8. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).
-9. **Owner-only, any time:** #187 M4 acceptance gate
+5. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
+6. **Design sweep:** #170 type hierarchy is merged (PR #218, build 33); #173, then #55, #86.
+7. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).
+8. **Owner-only, any time:** #187 M4 acceptance gate
    (`docs/plans/2026-08-17-m4-sync-implementation-plan.md` Gate B; never run) and #189 part 1
    (one capture with live transcription on an OS 27 device).
 

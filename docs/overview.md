@@ -195,6 +195,9 @@ dimensions) and a generated thumbnail. A photo can be rotated and cropped; a new
 one starts on a rectangle 10% inside its edges. Images sync and export with the
 entry.
 
+On iPhone and iPad the camera stays open for several photos, and each is cropped
+after Done.
+
 An entry that began as a photo has no way to gain a transcript afterwards
 (#107).
 
@@ -318,17 +321,16 @@ the number back.
 Next, in order:
 
 1. **#210**: on the Mac, Capture Image opens the file chooser directly.
-2. **#195**: the camera stays open for several photos.
-3. **#107**: add text to an entry that began as a photo. It needs a design
+2. **#107**: add text to an entry that began as a photo. It needs a design
    ruling first.
-4. **T8**, the final pass (§5), with #44, #51 and #2. Spec, then plan, then
+3. **T8**, the final pass (§5), with #44, #51 and #2. Spec, then plan, then
    build. Biasing so "LN" stops transcribing as "ellen" (#38) goes with it.
-5. **Design sweep**: #170 type hierarchy with #173, then #55 and #86.
-6. **The unified editor** (#60, #59): one editor showing paragraph and voice
+4. **Design sweep**: #170 type hierarchy with #173, then #55 and #86.
+5. **The unified editor** (#60, #59): one editor showing paragraph and voice
    structure, replacing Mark voices. It comes after T8.
-7. **Migration**: bring in the 36 entries from the old web app, then take it
+6. **Migration**: bring in the 36 entries from the old web app, then take it
    down ([data model and migration](plans/2026-07-29-data-model-and-migration.md)).
-8. **#208**: Edit transcript and Mark voices need work; not yet diagnosed.
+7. **#208**: Edit transcript and Mark voices need work; not yet diagnosed.
 
 Owner-only, at any time: the M4 acceptance gate (#187), which has never been
 run. Move the app container aside, relaunch, let sync settle, then export,

@@ -114,6 +114,27 @@ final class PendingFramingQueueTests: XCTestCase {
         XCTAssertFalse(queue.libraryBatchIsOver)
     }
 
+    /// #195: the multi-shot camera enqueues a whole run at once. A run of three, one of which
+    /// fails, is still no library batch: the sheet must neither dismiss nor close one.
+    func testACameraOnlyRunOfThreeNeverReadsAsALibraryBatch() throws {
+        var queue = PendingFramingQueue()
+        queue.enqueue(contentsOf: [item(1, origin: .camera), item(2, origin: .camera), item(3, origin: .camera)])
+        XCTAssertFalse(queue.libraryBatchIsOver, "queued")
+        let first = try XCTUnwrap(queue.beginResolving())
+        XCTAssertFalse(queue.libraryBatchIsOver, "first in flight")
+        queue.finishResolving(first, landed: true)
+        XCTAssertFalse(queue.libraryBatchIsOver, "first done")
+        let second = try XCTUnwrap(queue.beginResolving())
+        XCTAssertFalse(queue.libraryBatchIsOver, "second in flight")
+        queue.finishResolving(second, landed: false)
+        XCTAssertFalse(queue.libraryBatchIsOver, "second failed")
+        let third = try XCTUnwrap(queue.beginResolving())
+        XCTAssertFalse(queue.libraryBatchIsOver, "third in flight")
+        queue.finishResolving(third, landed: true)
+        XCTAssertFalse(queue.libraryBatchIsOver, "third done")
+        XCTAssertTrue(queue.isEmpty)
+    }
+
     /// A camera failure inside an open library batch must not be swallowed by an all-clear close.
     func testCameraFailureInsideAnOpenLibraryBatchFailsTheBatch() throws {
         var queue = PendingFramingQueue()

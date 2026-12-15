@@ -15,18 +15,24 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - Crop: #201, #203 and #206 are closed. A new photo starts on a rectangle 10% inside its
   edges.
 - The repo is public. No license is granted (README, "Rights").
+- Find and replace (#219) is on branch `feat/219-find-replace`, awaiting the owner smoke. It is
+  not in any build.
 
 **Next steps:**
 1. **iPhone smoke of build 33** (owner): search, the library-pick inset, and the #170 type
    hierarchy (issue still open pending this look).
-2. **#210**: on the Mac, Capture Image opens the file chooser directly, not a one-row sheet.
-3. **#195**: the camera stays open for several photos.
-4. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
+2. **Find and replace smoke** (owner, #219): on a build from the branch, Search, then Find and
+   Replace; preview a word, apply it to one entry never edited by hand, then revert it to the
+   machine transcript from that entry's history. For an entry with hand edits the way back is
+   the reverse replace; history cannot restore an earlier hand edit.
+3. **#210**: on the Mac, Capture Image opens the file chooser directly, not a one-row sheet.
+4. **#195**: the camera stays open for several photos.
+5. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
    into the entry, or a new capture whose images move).
-5. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
-6. **Design sweep:** #170 type hierarchy is merged (PR #218, build 33); #173, then #55, #86.
-7. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).
-8. **Owner-only, any time:** #187 M4 acceptance gate
+6. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
+7. **Design sweep:** #170 type hierarchy is merged (PR #218, build 33); #173, then #55, #86.
+8. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).
+9. **Owner-only, any time:** #187 M4 acceptance gate
    (`docs/plans/2026-08-17-m4-sync-implementation-plan.md` Gate B; never run) and #189 part 1
    (one capture with live transcription on an OS 27 device).
 
@@ -162,7 +168,7 @@ open /Applications/Raconte.app
   `.dynamicTypeSize` is inert on macOS 26. `TypeRole` (`Raconte/App/TypeScale.swift`) keeps the
   semantic style on iOS and states a literal macOS point size equal to the iOS RENDERED size;
   sizes with no matching style are named `TypeScale` constants per platform.
-  `TypeScaleTests.testPaperScreensCarryNoBareTextStyleOrSizeLiteral` enforces it over the fifteen
+  `TypeScaleTests.testPaperScreensCarryNoBareTextStyleOrSizeLiteral` enforces it over the twenty-one
   paper files; the capture surface (`CaptureLabel`, 7:1 floor) and `Capture/Debug` are exempt. Two
   traps: `.system(size:)` is REGULAR weight, so a role whose style carries a weight (`.headline`)
   must state it in the macOS branch; and the scan sees only EXPLICIT fonts — a `Text` with no

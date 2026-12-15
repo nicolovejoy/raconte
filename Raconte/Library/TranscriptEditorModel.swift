@@ -579,13 +579,17 @@ final class TranscriptEditorModel {
             // doesn't inherit a wrong message by accident.
             return "That revision could not be found in this entry’s history."
         case .draftInProgress:
-            // Never actually thrown by writeDraft/closeDraft either (same reasoning as
-            // .revisionNotFound above — `revert` is the only caller).
+            // Never thrown to the editor: `revert` throws it, and `writeDraft` only with an
+            // `expectedParentID`, which the editor never passes (find and replace does).
             // Gate B Minor 1: never offer "discard" — design §2.5 has no discard, and the
             // editor deliberately has no cancel (ruling Q1). The two things that actually
             // close a draft are Done and the 90 s idle close, so those are what this says.
             return "There are unsaved edits open for this entry. Open it in the editor and tap "
                 + "Done to finish them first."
+        case .currentRevisionChanged:
+            // Never thrown to the editor: only a `writeDraft` with an `expectedParentID`
+            // throws it, and the editor never passes one. Exhaustive rather than `default:`.
+            return "This entry changed while you were editing. Close it and open it again."
         }
     }
 

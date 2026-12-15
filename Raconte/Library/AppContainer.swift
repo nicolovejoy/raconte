@@ -17,6 +17,7 @@ import Foundation
 ///       sync/                  sync bookkeeping cache, disposable (M4 T2)
 ///       sync/staging/<ULID>/   new-entry ingest assembly area, disposable (M4 T7)
 ///       search/index.sqlite    full-text index, disposable, excluded from backup (#194)
+///       corrections.json       remembered find-and-replace corrections (#219)
 enum AppContainer {
     static let directoryName = "Raconte"
     static let capturesDirectoryName = "captures"
@@ -67,6 +68,8 @@ enum AppContainer {
     /// excluded from backup, so the database must live in a directory of its own.
     static let searchDirectoryName = "search"
     static let searchIndexFileName = "index.sqlite"
+    /// Remembered find-and-replace corrections: one small JSON file beside `captures/`.
+    static let correctionsFileName = "corrections.json"
 
     /// Application Support/Raconte, created on demand. Falls back to the temporary
     /// directory if Application Support is unavailable, matching the pre-existing
@@ -125,6 +128,10 @@ enum AppContainer {
 
     static func searchIndexURL(containerRoot: URL) -> URL {
         searchRoot(containerRoot: containerRoot).appendingPathComponent(searchIndexFileName)
+    }
+
+    static func correctionsURL(containerRoot: URL) -> URL {
+        containerRoot.appendingPathComponent(correctionsFileName)
     }
 
     static func syncRoot(containerRoot: URL) -> URL {

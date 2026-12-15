@@ -12,6 +12,8 @@ enum LibraryDestination: Hashable {
     case entry(String, highlight: SearchHighlight? = nil)
     /// The journal editor (Task 6), pushed from `LibraryCoverBand.onEdit`. Journal id.
     case journalEditor(String)
+    /// The find and replace screen, pushed from the Search place's first row.
+    case findReplace
 }
 
 /// The library screen (M3 T4, phone mockup; nav T5 dropped the journal filter chips and

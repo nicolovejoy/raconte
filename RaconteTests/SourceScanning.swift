@@ -45,6 +45,7 @@ let paperScreenFiles = [
     "Raconte/App/ExportConfirmationSheet.swift",
     "Raconte/Search/UI/SearchView.swift",
     "Raconte/Search/UI/SearchResultRow.swift",
+    "Raconte/Replace/UI/FindReplaceView.swift",
 ]
 
 /// Repo root, derived from this file's location (RaconteTests/ → repo).

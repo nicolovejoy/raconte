@@ -66,6 +66,41 @@ enum UITestEntrySeed {
     }
 }
 
+/// Two entries with chosen transcripts, for the find and replace UI test. Same shape as
+/// `UITestEntrySeed` (one canonical revision, no audio), so both are editable. Their ids
+/// share a timestamp, so the library lists `firstCaptureID` first (captureID descending).
+///
+/// Env-gated (`RACONTE_UITEST_SEED_REPLACE_ENTRIES`) and idempotent.
+enum UITestReplaceSeed {
+    static let firstCaptureID = "01KYX77KK5QM15915EZBVXTQZH"
+    static let secondCaptureID = "01KYX77KK5QM15915EZBVXTQZG"
+    static let firstText = "Elen came by. Elen stayed."
+    static let secondText = "A note for Elen."
+
+    static func seedIfRequested(capturesRoot: URL) {
+        guard ProcessInfo.processInfo.environment["RACONTE_UITEST_SEED_REPLACE_ENTRIES"] != nil else { return }
+        seed(capturesRoot: capturesRoot, captureID: firstCaptureID,
+             revisionID: "01KYX77KK5QM15915EZBVXTQZK", text: firstText)
+        seed(capturesRoot: capturesRoot, captureID: secondCaptureID,
+             revisionID: "01KYX77KK5QM15915EZBVXTQZJ", text: secondText)
+    }
+
+    private static func seed(capturesRoot: URL, captureID: String, revisionID: String, text: String) {
+        let captureDirectory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot,
+                                                              captureID: captureID)
+        let url = SegmentLayout.canonicalTranscriptURL(captureDirectory: captureDirectory, revision: 0)
+        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+
+        let revision = TranscriptRevision(id: revisionID, source: .machineLive, createdAt: Date(),
+                                          spans: [TranscriptSpan(text: text, anchor: .none)])
+        try? FileManager.default.createDirectory(
+            at: SegmentLayout.transcriptDirectory(captureDirectory: captureDirectory),
+            withIntermediateDirectories: true)
+        guard let data = try? CaptureCoding.encoder().encode(revision) else { return }
+        try? data.write(to: url)
+    }
+}
+
 /// A pre-made blank entry (mirrors `BlankEntryMinter`'s finalized-from-creation manifest)
 /// WITH one real, ImageIO-decodable image already attached — image capture plan Task 7,
 /// for the library-row-thumbnail and remove-round-trip UI tests. Seeded on disk directly,

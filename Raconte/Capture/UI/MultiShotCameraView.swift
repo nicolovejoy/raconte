@@ -150,8 +150,11 @@ struct MultiShotCameraView: View {
 
     // MARK: Actions
 
+    /// `pendingShots > 0` holds the shutter until the last shot is in the roll, not just
+    /// captured: otherwise a shot past the cap is taken and then silently dropped, and two
+    /// concurrent thumbnails can land out of order.
     private var isShutterDisabled: Bool {
-        controller.isCapturing || roll.isFull || controller.state != .running
+        controller.isCapturing || pendingShots > 0 || roll.isFull || controller.state != .running
     }
 
     private func takePhoto() async {

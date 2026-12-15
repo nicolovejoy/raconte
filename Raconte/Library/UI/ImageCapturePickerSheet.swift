@@ -6,10 +6,11 @@ import UIKit
 
 /// The "Capture Image…" affordance on the entry detail screen (image capture plan
 /// Task 6). Directly modeled on `JournalCoverPickerSheet` — same sheet shape, same
-/// `PhotosPicker` machinery, with a camera that stays open (`MultiShotCameraView`) — but unlike that single-cover sheet this
-/// one only ever ADDS: an entry's images are managed individually afterward (tap a
-/// thumbnail in the strip, remove from the full-screen viewer), so there is no "current
-/// image"/"remove" affordance in here to mirror the cover sheet's.
+/// `PhotosPicker` machinery, with a camera that stays open (`MultiShotCameraView`) — but
+/// unlike that single-cover sheet this one only ever ADDS: an entry's images are managed
+/// individually afterward (tap a thumbnail in the strip, remove from the full-screen
+/// viewer), so there is no "current image"/"remove" affordance in here to mirror the cover
+/// sheet's.
 ///
 /// `onPick` carries a `UTType` alongside the bytes (design doc, "Per-platform capture
 /// sources") — one extra parameter versus `JournalCoverPickerSheet.onPick: (Data) async
@@ -34,7 +35,7 @@ import UIKit
 /// #121: every shot or picked item runs through `ImageFramingView` first
 /// (`framingQueue`, head-first); Use hands the framed JPEG to `onPick`, Cancel hands the
 /// original. A library batch dismisses when its LAST item resolves, as before; each camera
-/// shot still feeds the #134 tally. Library picks, like the camera shot, are enqueued only
+/// shot still feeds the #134 tally. Library picks, like the camera shots, are enqueued only
 /// once their picker reports dismissed (`loadedPicks`, flushed from `showingPhotosPicker`
 /// going false — whether PhotosUI writes `isPresented` false at the end of
 /// its dismissal is unverified; the owner smoke gates it, and the fallback is an inline

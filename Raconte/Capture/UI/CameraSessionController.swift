@@ -15,6 +15,9 @@ import Synchronization
 
     private(set) var state: State = .starting
     private(set) var isCapturing = false
+    /// The configured back camera, once there is one. `MultiShotCameraView`'s preview builds
+    /// its own rotation coordinator from it, so the preview layer stays in the view.
+    private(set) var device: AVCaptureDevice?
 
     /// `nonisolated(unsafe)`, not plain `nonisolated`: `AVCaptureSession` is not `Sendable`,
     /// and Swift 6 refuses `nonisolated` on it. AVFoundation documents the session as safe to
@@ -108,12 +111,29 @@ import Synchronization
             }
         }
 
-        return await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
+        // A capture that never reports back (a call or an app switch landing mid-capture)
+        // would hold the shutter and Close disabled on a full-screen cover with no way out.
+        // The watchdog resumes with nil after `captureTimeout`; the delegate's lock makes
+        // whichever of the two comes first the only resume, and a late callback a no-op.
+        var watchdog: Task<Void, Never>?
+        let data = await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
             let delegate = PhotoCaptureDelegate(continuation: continuation)
             inFlightDelegate = delegate
+            watchdog = Task {
+                do {
+                    try await Task.sleep(for: Self.captureTimeout)
+                } catch {
+                    return
+                }
+                delegate.finish(returning: nil)
+            }
             photoOutput.capturePhoto(with: settings, delegate: delegate)
         }
+        watchdog?.cancel()
+        return data
     }
+
+    private static let captureTimeout: Duration = .seconds(10)
 
     /// Adds the back wide camera and the photo output. False when there is no back camera
     /// or either cannot be added.
@@ -132,14 +152,18 @@ import Synchronization
         guard session.canAddOutput(photoOutput) else { return false }
         session.addOutput(photoOutput)
 
+        // Capture angle only, which follows gravity and needs no layer; the preview's own
+        // coordinator (in `MultiShotCameraView`) is the one built with the preview layer.
         rotationCoordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        self.device = device
         return true
     }
 }
 
 /// One capture's delegate, bridged to `async`. `didFinishCaptureFor` always comes last,
-/// error or not, so the continuation is resumed there and only there, exactly once; the
-/// photo's data, if any, was stored by `didFinishProcessingPhoto` before it.
+/// error or not, so the continuation is resumed there with the photo's data, if any, that
+/// `didFinishProcessingPhoto` stored before it — unless the controller's watchdog resumed it
+/// first with nil. Either way it is resumed exactly once.
 private final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate, Sendable {
     private struct Pending {
         var continuation: CheckedContinuation<Data?, Never>?
@@ -162,8 +186,15 @@ private final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegat
     func photoOutput(_ output: AVCapturePhotoOutput,
                      didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings,
                      error: Error?) {
-        let (continuation, data) = pending.withLock { state in
-            let taken = (state.continuation, state.data)
+        let data = pending.withLock { $0.data }
+        finish(returning: data)
+    }
+
+    /// Resumes the continuation if nothing has yet: called by `didFinishCaptureFor` with the
+    /// photo, or by the controller's watchdog with nil. The second caller finds it gone.
+    func finish(returning data: Data?) {
+        let continuation = pending.withLock { state in
+            let taken = state.continuation
             state.continuation = nil
             return taken
         }

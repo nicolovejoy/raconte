@@ -27,13 +27,15 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
    Replace; preview a word, apply it to one entry never edited by hand, then revert it to the
    machine transcript from that entry's history. For an entry with hand edits the way back is
    the reverse replace; history cannot restore an earlier hand edit.
-3. **#210**: on the Mac, Capture Image opens the file chooser directly, not a one-row sheet.
-4. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
+3. **Multi-shot camera device look** (owner, #195): on an iPhone and an iPad, the steps in
+   "Owner device look" of `docs/plans/2026-12-14-multi-shot-camera-plan.md`.
+4. **#210**: on the Mac, Capture Image opens the file chooser directly, not a one-row sheet.
+5. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
    into the entry, or a new capture whose images move).
-5. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
-6. **Design sweep:** #170 type hierarchy is merged (PR #218, build 33); #173, then #55, #86.
-7. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).
-8. **Owner-only, any time:** #187 M4 acceptance gate
+6. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
+7. **Design sweep:** #170 type hierarchy is merged (PR #218, build 33); #173, then #55, #86.
+8. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).
+9. **Owner-only, any time:** #187 M4 acceptance gate
    (`docs/plans/2026-08-17-m4-sync-implementation-plan.md` Gate B; never run) and #189 part 1
    (one capture with live transcription on an OS 27 device).
 

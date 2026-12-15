@@ -42,7 +42,9 @@ struct MultiShotCameraView: View {
 
     private var cameraLayout: some View {
         VStack(spacing: 0) {
-            CameraPreview(session: controller.session)
+            CameraPreview(session: controller.session,
+                          device: controller.device,
+                          isRunning: controller.state == .running)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             bottomBar
         }
@@ -183,8 +185,16 @@ struct MultiShotCameraView: View {
 }
 
 /// The live preview: a view whose backing layer is an `AVCaptureVideoPreviewLayer`.
+///
+/// It owns its own rotation coordinator, built with the real preview layer, and keeps the
+/// preview connection's `videoRotationAngle` on `videoRotationAngleForHorizonLevelPreview`
+/// (KVO, delivered on the main queue) — so a landscape or upside-down iPad shows the view
+/// upright. `isRunning` is passed only so SwiftUI calls `updateUIView` again once the
+/// session runs, and the angle is re-applied then.
 private struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
+    let device: AVCaptureDevice?
+    let isRunning: Bool
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
@@ -194,7 +204,14 @@ private struct CameraPreview: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: PreviewView, context: Context) {}
+    func updateUIView(_ uiView: PreviewView, context: Context) {
+        uiView.follow(device)
+        uiView.applyPreviewAngle()
+    }
+
+    static func dismantleUIView(_ uiView: PreviewView, coordinator: ()) {
+        uiView.stopFollowing()
+    }
 
     final class PreviewView: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
@@ -202,6 +219,36 @@ private struct CameraPreview: UIViewRepresentable {
         var previewLayer: AVCaptureVideoPreviewLayer {
             // `layerClass` guarantees the type.
             layer as! AVCaptureVideoPreviewLayer
+        }
+
+        private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
+        private var rotationObservation: NSKeyValueObservation?
+
+        /// Builds the coordinator for `device` once, and observes its preview angle.
+        func follow(_ device: AVCaptureDevice?) {
+            guard let device, rotationCoordinator?.device !== device else { return }
+            stopFollowing()
+            let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: previewLayer)
+            rotationCoordinator = coordinator
+            rotationObservation = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview,
+                                                      options: [.initial, .new]) { [weak self] _, _ in
+                // The header promises main-queue delivery; `.initial` fires here, on main.
+                MainActor.assumeIsolated { self?.applyPreviewAngle() }
+            }
+        }
+
+        func stopFollowing() {
+            rotationObservation?.invalidate()
+            rotationObservation = nil
+            rotationCoordinator = nil
+        }
+
+        func applyPreviewAngle() {
+            guard let rotationCoordinator, let connection = previewLayer.connection else { return }
+            let angle = rotationCoordinator.videoRotationAngleForHorizonLevelPreview
+            if connection.isVideoRotationAngleSupported(angle), connection.videoRotationAngle != angle {
+                connection.videoRotationAngle = angle
+            }
         }
     }
 }

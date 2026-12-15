@@ -43,6 +43,12 @@ journaling. It replaces an older web app, now frozen, whose 36 entries migrate i
 **Audio is ground truth; the transcript is a derived, replaceable
 interpretation** — that principle drives every design choice.
 
+**Before the old web app goes away, tell prompt-lab.** prompt-lab runs an UptimeRobot monitor
+on https://recountly.org/ that pages the owner's phone. Before the Vercel deployment is removed
+or the domain is allowed to lapse, post a note first so the monitor can be deleted:
+`~/.claude/bin/handoff.sh append raconte-prompt-lab.md "<text>"`. (Asked by prompt-lab,
+2026-12-11.)
+
 Plan of record: `docs/native-rebuild-plan.md` (architecture, milestones, migration,
 web teardown). Detailed designs in `docs/plans/`:
 - `2026-07-29-m1-capture-design.md` — Milestone 1: indestructible capture (segment

@@ -14,13 +14,13 @@ import SwiftUI
 struct SearchView: View {
     @Bindable var model: SearchScreenModel
     let library: LibraryScreenModel
-    /// Find and Replace's model, for the first row's "N to review" count.
-    let replace: ReplaceScreenModel
     let router: AppRouter
 
     @FocusState private var fieldFocused: Bool
     @State private var editingCustomDates = false
     @State private var showsIndexing = false
+    /// Non-nil while the Fix a Name sheet is up; made fresh each time it opens.
+    @State private var fixName: FixNameModel?
 
     /// How long a reconcile must have been running before "Indexing…" shows. The launch scan
     /// and every sync landing run a short one, and a footer bound straight to
@@ -29,7 +29,6 @@ struct SearchView: View {
 
     var body: some View {
         List {
-            findReplaceRow
             if let reason = model.unavailableReason {
                 unavailableRow(reason)
             } else {
@@ -93,30 +92,7 @@ struct SearchView: View {
         .sheet(isPresented: $editingCustomDates) {
             SearchCustomDatesSheet(initial: model.dateFilter) { model.dateFilter = $0 }
         }
-    }
-
-    /// Always the first row, query or not. `.contain`, so the count keeps its own identifier
-    /// inside the link (a link otherwise merges its label into one element).
-    private var findReplaceRow: some View {
-        NavigationLink(value: LibraryDestination.findReplace) {
-            HStack {
-                Text("Find and Replace")
-                    .font(TypeRole.body.font)
-                    .foregroundStyle(InkTone.ink.color)
-                Spacer()
-                if replace.pendingTotal > 0 {
-                    Text("\(replace.pendingTotal) to review")
-                        .font(TypeRole.secondary.font)
-                        .foregroundStyle(InkTone.accent.color)
-                        .accessibilityIdentifier("search.replace.pending")
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("search.replace")
-        .listRowBackground(InkTone.paper.color)
-        // Loads the remembered corrections and recounts them; the first read of the file.
-        .task { await replace.arrived() }
+        .sheet(item: $fixName) { FixNameSheet(model: $0) }
     }
 
     /// The highlight is the terms the listed rows answered, not the field's text: between a
@@ -181,6 +157,16 @@ struct SearchView: View {
             .accessibilityIdentifier("search.chip.date")
 
             Spacer(minLength: 0)
+
+            // Here and not in the toolbar: iOS hides the navigation bar while the search
+            // field is active, which is when a misspelling has just been typed.
+            Button {
+                fixName = FixNameModel(library: library, wrong: SearchQuery(text: model.text).unquoted)
+            } label: {
+                chipLabel("Fix a Name…")
+            }
+            .fixedSize()
+            .accessibilityIdentifier("search.fixName")
         }
         .menuStyle(.button)
         .buttonStyle(.bordered)

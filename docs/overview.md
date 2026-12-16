@@ -243,25 +243,20 @@ Full-text search over transcripts, in its own place in the sidebar.
 
 Details: [search design](plans/2026-10-08-search-design.md)
 
-## 10. Find and replace
+## 10. Fix a Name
 
-Spelling fixes across every transcript at once, reached from the first row of
-the Search place.
+One misspelled name, corrected in every transcript at once. Search has a "Fix a
+Name…" button; the sheet starts from the word just searched.
 
-- Type a word and its replacement, press Preview, and tick the places to change.
-  It matches whole words, ignoring case. Text that already reads as the
-  replacement is not offered.
-- **Nothing is applied automatically.** A remembered correction is only offered:
-  the Search row shows how many places each one would change, and you still
-  preview and apply it yourself.
+- Type the wrong and the right spelling, press Preview, read every place that
+  will change, then Replace. It matches whole words, ignoring case, in every
+  journal. There is nothing to tick: if one place should not change, cancel and
+  edit that entry by hand.
 - An entry changes through the ordinary edit path: one human revision per entry.
   The earlier text stays in that entry's revision history, but history can
   restore only the machine transcript. For an entry that already had hand edits,
-  the way back is the reverse replace, through the same preview. Trash is not
-  searched; entries being edited or read-only are skipped and listed.
-- "Remember this correction" saves the pair to `corrections.json` at the
-  container root. It is created only by that explicit save. The list is
-  device-local and does not sync.
+  the way back is the reverse fix. Trash is not searched; entries being edited
+  or read-only are left alone and counted.
 
 ## 11. Sync
 
@@ -312,7 +307,7 @@ Built and in daily use on iPhone and Mac: capture, live on-device
 transcription, journals, backdates, library, trash, markers and voice rendering,
 the revision chain and its editor, Mark voices, history and revert, the sidebar
 of places and Home, iCloud sync, quarantine, export and verify, photos with crop
-and rotate, search, and find and replace.
+and rotate, search, and fixing a name everywhere.
 
 The current build is **35** (Mac). TestFlight is at 33.
 [builds.md](builds.md) lists what each build carries; About → App → Build reads

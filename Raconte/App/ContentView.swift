@@ -58,10 +58,6 @@ struct ContentView: View {
                             }
                         case .journalEditor(let journalID):
                             JournalEditorView(model: services.library, journalID: journalID)
-                        case .findReplace:
-                            FindReplaceView(model: services.replaceScreen, router: services.router)
-                                .tint(InkTone.accent.color)
-                                .background(InkTone.paper.color)
                         }
                     }
             }
@@ -243,7 +239,7 @@ struct ContentView: View {
                 .background(InkTone.paper.color)
         case .search:
             SearchView(model: services.searchScreen, library: services.library,
-                       replace: services.replaceScreen, router: services.router)
+                       router: services.router)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .about:

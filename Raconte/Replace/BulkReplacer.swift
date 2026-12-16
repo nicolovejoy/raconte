@@ -1,13 +1,13 @@
 import Foundation
 
-/// One entry's part of a find and replace, as previewed.
+/// One entry's part of a Fix a Name replace, as previewed.
 struct EntryReplacement: Sendable, Equatable {
     let captureID: String
     /// `currentRevisionID` when previewed. A different one at apply time skips the entry.
     let revisionID: String
     /// `currentText` when previewed; the text `hits` were computed from.
     let text: String
-    /// Only the ticked hits.
+    /// Every hit in `text`.
     let hits: [ReplacementHit]
 }
 
@@ -26,7 +26,7 @@ struct ReplaceResult: Sendable, Equatable {
     let outcome: ReplaceOutcome
 }
 
-/// The editor's store plus the guarded draft write find and replace needs. The editor
+/// The editor's store plus the guarded draft write Fix a Name needs. The editor
 /// keeps calling the unguarded `writeDraft(captureID:text:now:)`.
 protocol BulkReplaceStore: TranscriptEditorStore {
     /// Writes the draft only if no draft exists and the chain's current revision is
@@ -35,11 +35,11 @@ protocol BulkReplaceStore: TranscriptEditorStore {
     func writeDraft(captureID: String, text: String, now: Date, expectedParentID: String) async throws
 }
 
-/// The write path of find and replace: one ordinary edit revision per entry, through the
+/// The write path of Fix a Name: one ordinary edit revision per entry, through the
 /// same draft path the transcript editor uses, closed with `.bulkReplace`.
 @MainActor
 enum BulkReplacer {
-    /// Sequential, in order. An entry with no ticked hits is left out of the result. One
+    /// Sequential, in order. An entry with no hits is left out of the result. One
     /// entry's failure never stops the rest.
     static func apply(_ entries: [EntryReplacement], replacement: String,
                       store: any BulkReplaceStore, now: () -> Date) async -> [ReplaceResult] {

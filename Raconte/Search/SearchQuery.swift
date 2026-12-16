@@ -21,6 +21,11 @@ struct SearchQuery: Sendable, Equatable {
         return String(inner)
     }
 
+    /// The typed text without surrounding space or quote marks: what Fix a Name starts from.
+    var unquoted: String {
+        quotedPhrase ?? text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Built from `terms`, not the raw text: GRDB's ASCII tokenizer keeps non-ASCII
     /// punctuation such as `…` as a token, so the raw text would yield `…*`, not nil.
     var pattern: FTS5Pattern? {

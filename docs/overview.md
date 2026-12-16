@@ -312,23 +312,22 @@ Built and in daily use on iPhone and Mac: capture, live on-device
 transcription, journals, backdates, library, trash, markers and voice rendering,
 the revision chain and its editor, Mark voices, history and revert, the sidebar
 of places and Home, iCloud sync, quarantine, export and verify, photos with crop
-and rotate, search, and find and replace (not yet in a build).
+and rotate, search, and find and replace.
 
-The current build is **32** (Mac). TestFlight is at 30.
+The current build is **35** (Mac). TestFlight is at 33.
 [builds.md](builds.md) lists what each build carries; About → App → Build reads
 the number back.
 
 Next, in order:
 
-1. **#210**: on the Mac, Capture Image opens the file chooser directly.
-2. **#107**: add text to an entry that began as a photo. It needs a design
+1. **#107**: add text to an entry that began as a photo. It needs a design
    ruling first.
-3. **T8**, the final pass (§5), with #44, #51 and #2. Spec, then plan, then
+2. **T8**, the final pass (§5), with #44, #51 and #2. Spec, then plan, then
    build. Biasing so "LN" stops transcribing as "ellen" (#38) goes with it.
-4. **Design sweep**: #170 type hierarchy with #173, then #55 and #86.
-5. **The unified editor** (#60, #59): one editor showing paragraph and voice
+3. **Design sweep**: #170 type hierarchy with #173, then #55 and #86.
+4. **The unified editor** (#60, #59): one editor showing paragraph and voice
    structure, replacing Mark voices. It comes after T8.
-6. **Migration**: bring in the 36 entries from the old web app, then take it
+5. **Migration**: bring in the 36 entries from the old web app, then take it
    down ([data model and migration](plans/2026-07-29-data-model-and-migration.md)).
 7. **#208**: Edit transcript and Mark voices need work; not yet diagnosed.
 

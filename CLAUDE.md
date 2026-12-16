@@ -4,32 +4,26 @@ Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later s
 the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
 intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
 
-## State (2026-12-05)
+## State (2026-12-15)
 
-- `main` is at build 33. TestFlight is build 33; `/Applications/Raconte.app` is build 32.
-  Builds 31 and 32 were Mac-only (#68 picker sheets, the Mac crop screen's own controls,
-  PR #209). Build 33 adds #215 (#44 promotion fallback) and #218 (#170 type hierarchy);
-  the Mac has neither yet.
-- Search (#194) is merged in full (#199, #200, #205) and passed its Mac smoke on build 30.
-  The issue is closed; the iPhone look is still owed.
+- `main` and `/Applications/Raconte.app` are at build 35. TestFlight is build 33.
+- Merged and in build 35, each awaiting an owner smoke: find and replace (#219, PR #221), the
+  Mac's direct file chooser (#210, PR #214) and the multi-shot camera (#195, PR #223; iOS only,
+  so it needs a TestFlight upload). Deferred follow-ups: #220 and #222.
+- The iPhone smoke of build 33 passed (2026-12-05): search, the library-pick inset, the #170
+  type hierarchy. #170 is still open on GitHub.
 - Crop: #201, #203 and #206 are closed. A new photo starts on a rectangle 10% inside its
   edges.
 - The repo is public. No license is granted (README, "Rights").
-- The multi-shot camera (#195) is on `feat/195-multi-shot-camera`, awaiting an owner device look. It
-  is in no build.
-- Find and replace (#219) is on branch `feat/219-find-replace`, awaiting the owner smoke. It is
-  not in any build.
 
 **Next steps:**
-1. **iPhone smoke of build 33** (owner): search, the library-pick inset, and the #170 type
-   hierarchy (issue still open pending this look).
-2. **Find and replace smoke** (owner, #219): on a build from the branch, Search, then Find and
-   Replace; preview a word, apply it to one entry never edited by hand, then revert it to the
-   machine transcript from that entry's history. For an entry with hand edits the way back is
-   the reverse replace; history cannot restore an earlier hand edit.
-3. **Multi-shot camera device look** (owner, #195): on an iPhone and an iPad, the steps in
-   "Owner device look" of `docs/plans/2026-12-14-multi-shot-camera-plan.md`.
-4. **#210**: on the Mac, Capture Image opens the file chooser directly, not a one-row sheet.
+1. **Find and replace smoke** (owner, #219, Mac build 35): Search, then Find and Replace;
+   preview a word, apply it to one entry never edited by hand, then revert it to the machine
+   transcript from that entry's history. For an entry with hand edits the way back is the
+   reverse replace; history cannot restore an earlier hand edit.
+2. **Mac file chooser smoke** (owner, #210, Mac build 35): the 8 steps in PR #214's body.
+3. **TestFlight upload of `main`**, not done yet; the camera look depends on it.
+4. **Multi-shot camera device look** (owner, #195): the 8 steps in PR #223's body.
 5. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
    into the entry, or a new capture whose images move).
 6. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.

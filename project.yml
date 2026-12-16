@@ -51,7 +51,7 @@ targets:
         CFBundleDisplayName: Raconte
         UILaunchScreen: {}
         NSMicrophoneUsageDescription: Raconte records your spoken journal entries.
-        NSCameraUsageDescription: Take a cover photo for a journal.
+        NSCameraUsageDescription: Take photos for your journals and entries.
         # ⚠️ Info.plist is GENERATED from this list — any key edited only in
         # Raconte/Info.plist is silently deleted by the next `xcodegen generate`.
         # That bit us twice in one day (2026-08-24): the TestFlight build number

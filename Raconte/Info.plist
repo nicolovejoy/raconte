@@ -25,7 +25,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.lifestyle</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a cover photo for a journal.</string>
+	<string>Take photos for your journals and entries.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Raconte records your spoken journal entries.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

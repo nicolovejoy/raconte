@@ -6,10 +6,11 @@ import UIKit
 
 /// The "Capture Image…" affordance on the entry detail screen (image capture plan
 /// Task 6). Directly modeled on `JournalCoverPickerSheet` — same sheet shape, same
-/// `PhotosPicker` + `CameraCapture` machinery — but unlike that single-cover sheet this
-/// one only ever ADDS: an entry's images are managed individually afterward (tap a
-/// thumbnail in the strip, remove from the full-screen viewer), so there is no "current
-/// image"/"remove" affordance in here to mirror the cover sheet's.
+/// `PhotosPicker` machinery, with a camera that stays open (`MultiShotCameraView`) — but
+/// unlike that single-cover sheet this one only ever ADDS: an entry's images are managed
+/// individually afterward (tap a thumbnail in the strip, remove from the full-screen
+/// viewer), so there is no "current image"/"remove" affordance in here to mirror the cover
+/// sheet's.
 ///
 /// `onPick` carries a `UTType` alongside the bytes (design doc, "Per-platform capture
 /// sources") — one extra parameter versus `JournalCoverPickerSheet.onPick: (Data) async
@@ -24,15 +25,17 @@ import UIKit
 /// scope). A partial failure mid-batch still adds everything that succeeded; the sheet
 /// surfaces one alert and stays up rather than losing track of which items landed.
 ///
-/// A camera shot that lands does NOT dismiss (#134): the sheet comes back with a tally
-/// ("2 photos added"), the camera row re-titled "Take Another…" and the toolbar button
-/// turned into "Done", so a run of page photos is one trip. `ImageCaptureBatch` holds the
-/// rules; `ImageCaptureBatchTests` pins them, since the simulator has no camera.
+/// A camera shot that lands does NOT dismiss (#134, #195): the camera stays open for as many
+/// photos as the owner takes (`MultiShotCameraView`), and Done hands them all back. The sheet
+/// then returns, once the shots have been cropped, with a tally ("2 photos added"), the
+/// camera row re-titled "Take Another…" and the toolbar button turned into "Done", so a run
+/// of page photos is one trip. `ImageCaptureBatch` holds the rules; `ImageCaptureBatchTests`
+/// pins them, since the simulator has no camera.
 ///
-/// #121: every landed shot or picked item runs through `ImageFramingView` first
+/// #121: every shot or picked item runs through `ImageFramingView` first
 /// (`framingQueue`, head-first); Use hands the framed JPEG to `onPick`, Cancel hands the
-/// original. A library batch dismisses when its LAST item resolves, as before; a camera shot
-/// still feeds the #134 tally. Library picks, like the camera shot, are enqueued only
+/// original. A library batch dismisses when its LAST item resolves, as before; each camera
+/// shot still feeds the #134 tally. Library picks, like the camera shots, are enqueued only
 /// once their picker reports dismissed (`loadedPicks`, flushed from `showingPhotosPicker`
 /// going false — whether PhotosUI writes `isPresented` false at the end of
 /// its dismissal is unverified; the owner smoke gates it, and the fallback is an inline
@@ -61,9 +64,10 @@ struct ImageCapturePickerSheet: View {
     @State private var loadedPicks: [PendingFramingItem] = []
     @State private var showingPhotosPicker = false
     @State private var showingCamera = false
-    /// #121: a landed shot waits here until the camera cover is fully down, then joins the
-    /// framing queue from `onDismiss` — never two covers in one transaction.
-    @State private var pendingShot: Data?
+    /// #121, #195: the camera's shots wait here, oldest first, until the camera cover is
+    /// fully down, then join the framing queue from `onDismiss` — never two covers in one
+    /// transaction.
+    @State private var pendingShots: [Data] = []
 
     var body: some View {
         NavigationStack {
@@ -120,13 +124,14 @@ struct ImageCapturePickerSheet: View {
             Task { await enqueuePhotosPickerItems(items) }
         }
         .fullScreenCover(isPresented: $showingCamera, onDismiss: {
-            if let shot = pendingShot {
-                pendingShot = nil
-                framingQueue.enqueue(PendingFramingItem(id: UUID(), data: shot, type: .jpeg, origin: .camera))
-            }
+            let shots = pendingShots
+            pendingShots = []
+            framingQueue.enqueue(contentsOf: shots.map {
+                PendingFramingItem(id: UUID(), data: $0, type: .jpeg, origin: .camera)
+            })
         }) {
-            CameraCapture { data in
-                pendingShot = data
+            MultiShotCameraView { shots in
+                pendingShots = shots
                 showingCamera = false
             }
             .ignoresSafeArea()

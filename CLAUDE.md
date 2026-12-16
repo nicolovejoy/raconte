@@ -15,6 +15,8 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - Crop: #201, #203 and #206 are closed. A new photo starts on a rectangle 10% inside its
   edges.
 - The repo is public. No license is granted (README, "Rights").
+- The multi-shot camera (#195) is on `feat/195-multi-shot-camera`, awaiting an owner device look. It
+  is in no build.
 - Find and replace (#219) is on branch `feat/219-find-replace`, awaiting the owner smoke. It is
   not in any build.
 
@@ -25,8 +27,9 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
    Replace; preview a word, apply it to one entry never edited by hand, then revert it to the
    machine transcript from that entry's history. For an entry with hand edits the way back is
    the reverse replace; history cannot restore an earlier hand edit.
-3. **#210**: on the Mac, Capture Image opens the file chooser directly, not a one-row sheet.
-4. **#195**: the camera stays open for several photos.
+3. **Multi-shot camera device look** (owner, #195): on an iPhone and an iPad, the steps in
+   "Owner device look" of `docs/plans/2026-12-14-multi-shot-camera-plan.md`.
+4. **#210**: on the Mac, Capture Image opens the file chooser directly, not a one-row sheet.
 5. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
    into the entry, or a new capture whose images move).
 6. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.

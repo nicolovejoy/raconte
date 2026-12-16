@@ -48,7 +48,7 @@ enum TranscriptRevisionStoreError: Error, Equatable {
     /// "Task 8's 'unsaved' marker" precisely for this collision).
     ///
     /// Also thrown by `writeDraft` when called with `expectedParentID` and a draft file
-    /// already exists: find and replace never writes over the editor's unsaved text.
+    /// already exists: Fix a Name never writes over the editor's unsaved text.
     case draftInProgress
     /// `writeDraft`'s `expectedParentID` precondition: the chain's current revision is no
     /// longer the one the caller read its text from (an edit or an inbound sync landed in
@@ -861,7 +861,7 @@ actor TranscriptRevisionStore {
     /// check is a design change to the chain's format/contract (needs its own
     /// fingerprinting scheme in `head.json`), not a drop-in optimization.
     ///
-    /// **`expectedParentID` (find and replace).** `nil`, the default, means no
+    /// **`expectedParentID` (Fix a Name).** `nil`, the default, means no
     /// precondition: the transcript editor's behaviour is unchanged. Non-nil means the
     /// caller built `text` from that revision, so the write refuses with `.draftInProgress`
     /// when a draft file already exists and with `.currentRevisionChanged` when the chain's

@@ -109,7 +109,7 @@ final class BulkReplacerTests: XCTestCase {
         XCTAssertEqual(results.map(\.outcome), [.failed("Close refused."), .replaced(count: 2)])
     }
 
-    func testEntryWithNoTickedHitsIsLeftOut() async {
+    func testEntryWithNoHitsIsLeftOut() async {
         let store = fakeStore()
         let results = await run(store, [entry(firstID, hits: []), entry(secondID)])
 
@@ -148,8 +148,8 @@ final class BulkReplacerTests: XCTestCase {
                                           .write(secondID, expected), .close(secondID, .bulkReplace)])
     }
 
-    /// Only the ticked hits change: one of two ticked leaves the other occurrence alone.
-    func testOnlyTickedHitsAreReplaced() async {
+    /// Only the given hits change: one of two given leaves the other occurrence alone.
+    func testOnlyGivenHitsAreReplaced() async {
         let store = fakeStore()
         let all = ReplacementFinder.hits(in: text, find: "Elen", replacement: "Ellen")
         let results = await run(store, [entry(firstID, hits: [all[1]]), entry(secondID)])

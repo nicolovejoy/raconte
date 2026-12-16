@@ -1,5 +1,7 @@
 # Find and Replace Across Transcripts (#219) Implementation Plan
 
+> **Superseded 2026-12-15** (owner, after the build 36 smoke). The separate screen, the ticks and the remembered corrections are gone. What ships is Fix a Name: a sheet over Search with a read-only preview and one Replace for the whole library. The matcher and the guarded write below are still current.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Fix a recurring mis-transcription across every entry in one pass, with a per-hit preview first, and remember the correction so later transcripts are offered the same fix.

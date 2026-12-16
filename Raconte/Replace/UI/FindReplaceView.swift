@@ -41,6 +41,9 @@ struct FindReplaceView: View {
                 correctionsSection
             }
         }
+        // Stated, because the macOS default is columns: centred, and it never scrolls, so a
+        // long preview runs off both ends of the window. Grouped is already the iOS default.
+        .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .background(InkTone.paper.color)
         .navigationTitle("Find and Replace")
@@ -76,6 +79,12 @@ struct FindReplaceView: View {
                 .autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
+                #else
+                // A macOS form draws the field's title beside it, doubling the label, and a
+                // grouped one draws no border.
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.leading)
                 #endif
                 .focused($fieldFocused)
                 .onSubmit(runPreview)

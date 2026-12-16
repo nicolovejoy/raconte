@@ -291,7 +291,7 @@ open /Applications/Raconte.app
 - Backdates are sticky: editable with explicit overrides, never clearable by one tap.
   Owner wants metadata edits auditable eventually (fold into T6 revision design).
 
-<!-- SHARED-CONVENTIONS:BEGIN v=633863b706bb — auto-managed, do not edit here; source: prompt-lab/workflow/claude-md-shared.md (edit + re-sync) -->
+<!-- SHARED-CONVENTIONS:BEGIN v=ca40cc916ccf — auto-managed, do not edit here; source: prompt-lab/workflow/claude-md-shared.md (edit + re-sync) -->
 ## Shared conventions
 
 <!-- These are Nico's cross-repo output rules. They're materialized into each repo's
@@ -302,7 +302,7 @@ Reasons and incidents: `prompt-lab/docs/shared-conventions-detail.md`.
 
 - **Bare URLs.** Print the full `https://…` or `http://localhost:…` URL. Never a page name alone, never a markdown `[label](url)` link.
 
-- **Number multiple questions** (1., 2., 3.). A single question needs no number.
+- **Number multiple questions** (1., 2., 3.). A single question needs no number. Ask no more than 3 to 5 at a time when they are complicated.
 
 - **Never ask Nico to recall a past event.** Look it up (history DB, git, logs), then propose something concrete. This overrides the brainstorming skill's "walk me through the last time" questions.
 

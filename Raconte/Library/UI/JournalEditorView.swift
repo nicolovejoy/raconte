@@ -30,6 +30,8 @@ struct JournalEditorView: View {
     @State private var voiceLabelsFailed = false
     @State private var spanFailed = false
     @State private var showingCoverPicker = false
+    /// #210: the Mac with no cover skips the one-row sheet and opens the photo picker.
+    @State private var showingDirectCoverPick = false
     @State private var showingCoverLightbox = false
     @State private var showingDeleteConfirmation = false
     @State private var deleteFailed = false
@@ -87,14 +89,14 @@ struct JournalEditorView: View {
                         .accessibilityLabel("View cover")
                         .accessibilityIdentifier("journalEditor.cover.preview")
                         .listRowInsets(EdgeInsets())
-                        Button("Replace…") { showingCoverPicker = true }
+                        Button("Replace…") { openCoverPicker(hasCover: true) }
                             .accessibilityIdentifier("journalEditor.cover.replace")
                         Button("Remove", role: .destructive) {
                             Task { await model.removeJournalCover(journalID) }
                         }
                         .accessibilityIdentifier("journalEditor.cover.remove")
                     } else {
-                        Button("Add a cover photo…") { showingCoverPicker = true }
+                        Button("Add a cover photo…") { openCoverPicker(hasCover: false) }
                             .accessibilityIdentifier("journalEditor.cover.add")
                     }
                 }
@@ -200,10 +202,6 @@ struct JournalEditorView: View {
             .alert("Couldn’t delete this journal", isPresented: $deleteFailed) {
                 Button("OK", role: .cancel) {}
             }
-            // #68: this sheet renders EMPTY on macOS — the PhotosPicker row is absent,
-            // so the Mac currently has no way to set a cover at all now that the
-            // capture-screen route is gone. Accepted by the owner (spec ruling 9) and
-            // tracked separately; do not paper over it here.
             .sheet(isPresented: $showingCoverPicker) {
                 // Reset the inherited foreground — the sheet draws on system material,
                 // the same treatment the capture screen gave it before Task 1 removed
@@ -211,16 +209,12 @@ struct JournalEditorView: View {
                 JournalCoverPickerSheet(
                     journalName: journal.name,
                     currentCover: model.journalCovers[journalID],
-                    onPick: { data in
-                        do {
-                            try await model.setJournalCover(journalID, imageData: data)
-                            return true
-                        } catch {
-                            return false
-                        }
-                    },
+                    onPick: setCover,
                     onRemove: { await model.removeJournalCover(journalID) })
                     .foregroundStyle(Color.primary)
+            }
+            .directImagePick(isPresented: $showingDirectCoverPick, source: .photoLibrary) { data, _ in
+                await setCover(data)
             }
             // #106: presented from the Form, never from `Section("Cover")` — a `.sheet`
             // on a Section silently never presents on iOS 26.
@@ -249,6 +243,25 @@ struct JournalEditorView: View {
             return "\(count) recorded so far."
         }
         return "\(count) recorded so far, covering \(derived.formatted())."
+    }
+
+    /// "Add a cover photo…" and "Replace…": the sheet, or on the Mac with no cover the
+    /// photo picker directly (#210).
+    private func openCoverPicker(hasCover: Bool) {
+        switch ImagePickRoute.journalCover(isMac: ImagePickRoute.isMac, hasCover: hasCover) {
+        case .sheet: showingCoverPicker = true
+        case .direct: showingDirectCoverPick = true
+        }
+    }
+
+    /// Both cover paths' `onPick`. False when the bytes did not take.
+    private func setCover(_ data: Data) async -> Bool {
+        do {
+            try await model.setJournalCover(journalID, imageData: data)
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func commitName() {

@@ -1,9 +1,8 @@
+#if os(iOS)
 import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
-#if os(iOS)
 import UIKit
-#endif
 
 /// The "Capture Image…" affordance on the entry detail screen (image capture plan
 /// Task 6). Directly modeled on `JournalCoverPickerSheet` — same sheet shape, same
@@ -17,7 +16,10 @@ import UIKit
 /// -> Bool` — so `ImageStore.addImage`'s `sourceUTType` gets the real declared type
 /// instead of relying on `ImageIO` to sniff it from the bytes alone.
 ///
-/// Multi-select (`PhotosPicker`, macOS multi-file `fileImporter`) makes one `onPick` call per
+/// iOS only (#210): on the Mac the one source is files, so "Capture Image…" opens the file
+/// chooser directly through `directImagePick` instead of this sheet.
+///
+/// Multi-select (`PhotosPicker`) makes one `onPick` call per
 /// item (each is framed in turn, so adds may overlap), with no batch-progress UI (design doc, decision — v1
 /// scope). A partial failure mid-batch still adds everything that succeeded; the sheet
 /// surfaces one alert and stays up rather than losing track of which items landed.
@@ -30,9 +32,9 @@ import UIKit
 /// #121: every landed shot or picked item runs through `ImageFramingView` first
 /// (`framingQueue`, head-first); Use hands the framed JPEG to `onPick`, Cancel hands the
 /// original. A library batch dismisses when its LAST item resolves, as before; a camera shot
-/// still feeds the #134 tally. Library and file picks, like the camera shot, are enqueued only
-/// once their picker reports dismissed (`loadedPicks`, flushed from `showingPhotosPicker` /
-/// `showingFileImporter` going false — whether PhotosUI writes `isPresented` false at the end of
+/// still feeds the #134 tally. Library picks, like the camera shot, are enqueued only
+/// once their picker reports dismissed (`loadedPicks`, flushed from `showingPhotosPicker`
+/// going false — whether PhotosUI writes `isPresented` false at the end of
 /// its dismissal is unverified; the owner smoke gates it, and the fallback is an inline
 /// PhotosPicker in a `.sheet(onDismiss:)`): a framing cover requested while the picker is still
 /// animating out can be dropped (#182), stranding the head with no cover up.
@@ -45,9 +47,9 @@ struct ImageCapturePickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var photosPickerItems: [PhotosPickerItem] = []
     @State private var pickError = false
-    /// #134: how many camera shots have landed this presentation. The library picker and
-    /// the file importer add whole batches in one trip and dismiss afterwards as before;
-    /// only the camera loops through here.
+    /// #134: how many camera shots have landed this presentation. The library picker adds
+    /// whole batches in one trip and dismisses afterwards as before; only the camera loops
+    /// through here.
     @State private var batch = ImageCaptureBatch()
     /// #121: items waiting for the framing step. The head is what `ImageFramingView` shows;
     /// Use/Cancel pops it, resolves it through `onPick`, and the next head (if any) presents.
@@ -55,22 +57,17 @@ struct ImageCapturePickerSheet: View {
     /// Raises `pickError` for a failed verdict once the FRAMING cover is down (#182): every
     /// failure now surfaces after a framing cover, and an alert set while it dismisses drops.
     @State private var framingError = CameraErrorRelay()
-    /// Loaded library/file picks held until the picker is down; see `flushLoadedPicks`.
+    /// Loaded library picks held until the picker is down; see `flushLoadedPicks`.
     @State private var loadedPicks: [PendingFramingItem] = []
-    #if os(iOS)
     @State private var showingPhotosPicker = false
     @State private var showingCamera = false
     /// #121: a landed shot waits here until the camera cover is fully down, then joins the
     /// framing queue from `onDismiss` — never two covers in one transaction.
     @State private var pendingShot: Data?
-    #else
-    @State private var showingFileImporter = false
-    #endif
 
     var body: some View {
         NavigationStack {
             List {
-                #if os(iOS)
                 // Guarded: `.camera` on a device without one (any simulator) is an
                 // exception at presentation time, not a graceful empty picker.
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
@@ -85,10 +82,6 @@ struct ImageCapturePickerSheet: View {
                 }
                 Button("Choose from Library…") { showingPhotosPicker = true }
                     .accessibilityIdentifier("imageCapture.choosePhoto")
-                #else
-                Button("Choose from Files…") { showingFileImporter = true }
-                    .accessibilityIdentifier("imageCapture.chooseFile")
-                #endif
             }
             .navigationTitle("Capture Image")
             .toolbar {
@@ -101,11 +94,6 @@ struct ImageCapturePickerSheet: View {
                 Button("OK", role: .cancel) {}
             }
         }
-        #if os(macOS)
-        // An unsized macOS sheet collapses to its intrinsic height, and a List has none: the
-        // title and Cancel showed with no rows at all (#68; owner smoke of build 30).
-        .frame(minWidth: 400, minHeight: 240)
-        #endif
         .framingPresentation(item: $framingQueue.headBinding) { item, framing in
             Task { await resolveHead(item, framing: framing) }
         } onCancel: { item in
@@ -118,10 +106,9 @@ struct ImageCapturePickerSheet: View {
         .onChange(of: framingQueue.head?.id) { old, new in
             if old == nil, new != nil { framingError.cameraPresented() }
         }
-        .onChange(of: pickerIsShowing) { _, shown in
+        .onChange(of: showingPhotosPicker) { _, shown in
             if !shown { flushLoadedPicks() }
         }
-        #if os(iOS)
         .photosPicker(isPresented: $showingPhotosPicker, selection: $photosPickerItems, matching: .images)
         .onChange(of: photosPickerItems) { _, newValue in
             guard !newValue.isEmpty else { return }
@@ -144,31 +131,12 @@ struct ImageCapturePickerSheet: View {
             }
             .ignoresSafeArea()
         }
-        #else
-        .fileImporter(isPresented: $showingFileImporter, allowedContentTypes: [.image],
-                     allowsMultipleSelection: true) { result in
-            switch result {
-            case .failure:
-                pickError = true
-            case .success(let urls):
-                Task { await enqueueFileImporterURLs(urls) }
-            }
-        }
-        #endif
-    }
-
-    private var pickerIsShowing: Bool {
-        #if os(iOS)
-        showingPhotosPicker
-        #else
-        showingFileImporter
-        #endif
     }
 
     /// Moves loaded picks into the framing queue. Whichever of "picker down" and "loads
     /// finished" comes last calls this; it is a no-op while the picker is still up.
     private func flushLoadedPicks() {
-        guard !pickerIsShowing, !loadedPicks.isEmpty else { return }
+        guard !showingPhotosPicker, !loadedPicks.isEmpty else { return }
         let items = loadedPicks
         loadedPicks = []
         framingQueue.enqueue(contentsOf: items)
@@ -200,7 +168,6 @@ struct ImageCapturePickerSheet: View {
         }
     }
 
-    #if os(iOS)
     private func enqueuePhotosPickerItems(_ items: [PhotosPickerItem]) async {
         var loaded: [PendingFramingItem] = []
         var anyFailed = false
@@ -220,35 +187,5 @@ struct ImageCapturePickerSheet: View {
         loadedPicks.append(contentsOf: loaded)
         flushLoadedPicks()
     }
-    #else
-    private func enqueueFileImporterURLs(_ urls: [URL]) async {
-        var loaded: [PendingFramingItem] = []
-        var anyFailed = false
-        for url in urls {
-            // `fileImporter` results are security-scoped in a sandboxed app — access
-            // must be bracketed around the read, same as any other out-of-container URL.
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url) else {
-                anyFailed = true
-                continue
-            }
-            loaded.append(PendingFramingItem(id: UUID(), data: data, type: Self.contentType(of: url), origin: .library))
-        }
-        if loaded.isEmpty {
-            if anyFailed, framingError.addFailed() { pickError = true }
-            return
-        }
-        if anyFailed { framingQueue.recordLibraryLoadFailure() }
-        loadedPicks.append(contentsOf: loaded)
-        flushLoadedPicks()
-    }
-
-    private static func contentType(of url: URL) -> UTType {
-        if let values = try? url.resourceValues(forKeys: [.contentTypeKey]), let type = values.contentType {
-            return type
-        }
-        return UTType(filenameExtension: url.pathExtension) ?? .image
-    }
-    #endif
 }
+#endif

@@ -580,7 +580,7 @@ final class TranscriptEditorModel {
             return "That revision could not be found in this entry’s history."
         case .draftInProgress:
             // Never thrown to the editor: `revert` throws it, and `writeDraft` only with an
-            // `expectedParentID`, which the editor never passes (find and replace does).
+            // `expectedParentID`, which the editor never passes (Fix a Name does).
             // Gate B Minor 1: never offer "discard" — design §2.5 has no discard, and the
             // editor deliberately has no cancel (ruling Q1). The two things that actually
             // close a draft are Done and the 90 s idle close, so those are what this says.

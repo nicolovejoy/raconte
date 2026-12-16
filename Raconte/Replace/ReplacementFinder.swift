@@ -14,7 +14,7 @@ struct ReplacementHit: Sendable, Equatable, Identifiable {
     let after: String
 }
 
-/// Pure whole-word matcher behind find and replace. Case-insensitive,
+/// Pure whole-word matcher behind Fix a Name. Case-insensitive,
 /// diacritic-sensitive. Text that already reads as the replacement is not a hit,
 /// so applying a replacement that contains the find string twice is a no-op.
 enum ReplacementFinder {

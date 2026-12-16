@@ -66,7 +66,7 @@ enum UITestEntrySeed {
     }
 }
 
-/// Two entries with chosen transcripts, for the find and replace UI test. Same shape as
+/// Two entries with chosen transcripts, for the Fix a Name UI test. Same shape as
 /// `UITestEntrySeed` (one canonical revision, no audio), so both are editable. Their ids
 /// share a timestamp, so the library lists `firstCaptureID` first (captureID descending).
 ///

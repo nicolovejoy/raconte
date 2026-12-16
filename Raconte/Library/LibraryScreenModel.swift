@@ -288,7 +288,7 @@ final class LibraryScreenModel {
             // #81 Task 6: a complete entry whose entry.json is present but unreadable,
             // for the Trash screen's repair UI test. No-op unless asked for.
             UITestUnreadableEntrySeed.seedIfRequested(capturesRoot: capturesRoot)
-            // Two entries with chosen text for the find and replace UI test.
+            // Two entries with chosen text for the Fix a Name UI test.
             UITestReplaceSeed.seedIfRequested(capturesRoot: capturesRoot)
             // #83: the swipe-to-trash undo window is 2 s in production, which a UI test
             // cannot trust a loaded CI runner to act inside (four AX snapshots per half).
@@ -1534,7 +1534,7 @@ final class LibraryScreenModel {
         try await revisionStore.writeDraft(captureID: captureID, text: text, now: now)
     }
 
-    /// Find and replace's guarded write: refuses when a draft exists or the current revision
+    /// Fix a Name's guarded write: refuses when a draft exists or the current revision
     /// is no longer `expectedParentID`. Does not rescan, for the same reason as above; the
     /// replace rescans once when it is done.
     func writeDraft(captureID: String, text: String, now: Date, expectedParentID: String) async throws {
@@ -1566,7 +1566,7 @@ final class LibraryScreenModel {
 /// store instance per file, app-wide (see `entryMetadataStore`'s own note).
 extension LibraryScreenModel: TranscriptEditorStore {}
 
-/// Find and replace reads and writes through this model too. `allEntries` already leaves
+/// Fix a Name reads and writes through this model too. `allEntries` already leaves
 /// out trashed entries.
 extension LibraryScreenModel: ReplaceLibrary {
     var replaceableEntries: [EntryListItem] { allEntries }

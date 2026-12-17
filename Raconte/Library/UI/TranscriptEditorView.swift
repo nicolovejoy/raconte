@@ -18,6 +18,10 @@ import SwiftUI
 /// stack in v1 — the system text view's own undo is whatever it is.
 struct TranscriptEditorView: View {
     @Bindable var model: TranscriptEditorModel
+    let library: LibraryScreenModel
+    let captureID: String
+    /// The entry's photos, shown beside the text when there is room (`EditorPhotoRule`).
+    let images: [ImageSidecar]
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -25,6 +29,9 @@ struct TranscriptEditorView: View {
 
     /// `done()` refused. The screen stays, and says why.
     @State private var saveFailed = false
+
+    /// The editing area's own width: a window or iPad split can be narrow on a wide device.
+    @State private var editingWidth: CGFloat = 0
 
     var body: some View {
         Group {
@@ -93,7 +100,27 @@ struct TranscriptEditorView: View {
 
     // MARK: - Editing
 
+    private var showsPhotos: Bool {
+        EditorPhotoRule.showsPhotos(editorWidth: editingWidth, photoCount: images.count,
+                                    isPhone: EditorPhotoRule.isPhone)
+    }
+
+    /// The stack is always here and only the photos come and go, so the text view keeps its
+    /// identity — cursor, undo and focus — when a resize crosses the limit. An `if/else`
+    /// around two layouts would rebuild it.
     private var editingBody: some View {
+        HStack(spacing: 0) {
+            if showsPhotos {
+                EditorPhotoColumn(library: library, captureID: captureID, images: images)
+                    .frame(maxWidth: .infinity)
+            }
+            textColumn
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { editingWidth = $0 }
+    }
+
+    private var textColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
             if model.resumedFromDraft {
                 notice("Picking up where you left off — this is your unsaved edit, "

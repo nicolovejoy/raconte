@@ -264,7 +264,7 @@ struct EntryDetailView: View {
             }
         }
         .navigationDestination(isPresented: $showingEditor) {
-            TranscriptEditorView(model: editorModel)
+            TranscriptEditorView(model: editorModel, library: model, captureID: captureID, images: images)
         }
         // The editor writes through the store directly and deliberately does NOT rescan on
         // every debounce fire; the library rows catch up once, here, when it closes.

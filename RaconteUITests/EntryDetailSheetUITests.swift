@@ -54,6 +54,18 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(editorDone.waitForExistence(timeout: 10), "transcript editor never appeared")
     }
 
+    func testToolbarEditReachesTheEditorDirectly() {
+        let app = launchApp()
+        openFirstEntry(app)
+
+        let edit = app.buttons["detail.toolbarEdit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "no Edit button on the entry")
+        edit.tap()
+
+        let editorDone = app.buttons["editor.done"].firstMatch
+        XCTAssertTrue(editorDone.waitForExistence(timeout: 10), "transcript editor never appeared")
+    }
+
     func testTrashRowReachesTheConfirmationDialog() {
         let app = launchApp()
         openFirstEntry(app)

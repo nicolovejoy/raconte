@@ -221,6 +221,15 @@ struct EntryDetailView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .principal) { navigationTitleView }
+            // One tap from reading to editing: the find-and-edit path out of Search (#219).
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showingEditor = true
+                } label: {
+                    Label("Edit Transcript", systemImage: "pencil")
+                }
+                .accessibilityIdentifier("detail.toolbarEdit")
+            }
             // Task 5 (#55): the `⋯` sheet — placed before the paging chevrons so it
             // reads leading-to-trailing as "more about this entry, then page".
             ToolbarItem(placement: .primaryAction) {

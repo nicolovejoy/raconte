@@ -31,6 +31,7 @@ struct EditorPhotoColumn: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
             .padding(16)
         }
+        .overlay { if aspects == nil { ProgressView() } }
         .accessibilityIdentifier("editor.photos")
         .task(id: images.map(\.id)) { await loadAspects() }
     }

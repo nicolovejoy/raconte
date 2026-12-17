@@ -60,7 +60,46 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
         XCTAssertFalse(showsPhotos(view))
     }
 
+    /// Reads the colour actually drawn in the column: a page that stays blank, spins or says
+    /// it can't be read fails here. Scrolls to the second page and back, since a page gives up
+    /// its bitmap when it leaves.
+    func testPagesAreDrawnInOrderAndComeBackAfterScrollingAway() async throws {
+        let images = try writeImages(2)
+        let view = try await host(images: images, width: 1200)
+        try await waitUntil("the first page was never drawn") { self.drawsPage(0, in: view) }
+
+        let column = try XCTUnwrap(photoScrollView(in: view))
+        let document = try XCTUnwrap(column.documentView)
+        let end = document.frame.height - column.contentView.bounds.height
+        XCTAssertGreaterThan(end, 400, "two pages should be taller than the window")
+        scroll(column, to: end)
+        try await waitUntil("the second page was never drawn") { self.drawsPage(1, in: view) }
+
+        scroll(column, to: 0)
+        try await waitUntil("the first page did not come back") { self.drawsPage(0, in: view) }
+    }
+
     // MARK: - Helpers
+
+    private func pageRed(_ index: Int) -> UInt8 { UInt8(60 + index * 120) }
+
+    private func scroll(_ column: NSScrollView, to y: CGFloat) {
+        column.contentView.scroll(to: NSPoint(x: 0, y: y))
+        column.reflectScrolledClipView(column.contentView)
+    }
+
+    /// The middle of the photo column is the page's own flat colour.
+    private func drawsPage(_ index: Int, in view: NSView) -> Bool {
+        guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        guard let color = bitmap.colorAt(x: bitmap.pixelsWide / 4, y: bitmap.pixelsHigh / 2)?
+            .usingColorSpace(.sRGB) else { return false }
+        // Wide, because the display's colour profile shifts the values (90 was drawn as 118).
+        // The pages are 120 apart in red, so one can never pass for the other.
+        func near(_ value: CGFloat, _ wanted: UInt8) -> Bool { abs(value * 255 - CGFloat(wanted)) < 50 }
+        return near(color.redComponent, pageRed(index)) && near(color.greenComponent, 90)
+            && near(color.blueComponent, 160)
+    }
 
     private func host(images: [ImageSidecar], width: CGFloat) async throws -> NSView {
         let library = LibraryScreenModel(
@@ -88,7 +127,7 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return try (0..<count).map { index in
             let data = ImageThumbnailerTests.makeJPEG(width: 600, height: 800,
-                                                      color: (UInt8(60 + index * 120), 90, 160))
+                                                      color: (pageRed(index), 90, 160))
             let sidecar = ImageSidecar(id: ULID.make(), originalExtension: "jpg", mime: "image/jpeg",
                                        bytes: data.count, sha256: ImageStore.sha256Hex(data),
                                        width: 600, height: 800, capturedAt: nil, addedAt: Date())
@@ -114,7 +153,11 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
 
     /// The photo column is the one scroll view that does not hold the text.
     private func showsPhotos(_ view: NSView) -> Bool {
-        scrollViews(in: view).contains { textView(in: $0) == nil && $0.frame.width > 100 }
+        photoScrollView(in: view) != nil
+    }
+
+    private func photoScrollView(in view: NSView) -> NSScrollView? {
+        scrollViews(in: view).first { textView(in: $0) == nil && $0.frame.width > 100 }
     }
 
     private func scrollViews(in view: NSView) -> [NSScrollView] {

@@ -6,13 +6,14 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 
 ## State (2026-12-18)
 
-- `main` and `/Applications/Raconte.app` are at build 39. TestFlight is build 33.
+- `main` is at build 40, uploaded to TestFlight 2026-12-18 (Apple-side processing not
+  confirmed). `/Applications/Raconte.app` is build 39, the same code.
 - On `main`, owner-smoked on the Mac: Fix a Name (PR #225, replaces the find and replace
   screen), the entry screen's Edit button (PR #226), the photos beside the transcript editor
   (PR #227; plan `docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 1) and the entry
   screen's photos beside the text on wide screens (PR #228, merged 2026-12-18).
 - On `main`, not yet smoked: the Mac's direct file chooser (#210, PR #214) and the multi-shot
-  camera (#195, PR #223; iOS only, so it needs a TestFlight upload). Deferred follow-ups:
+  camera (#195, PR #223; iOS only, in TestFlight build 40). Deferred follow-ups:
   #220 and #222.
 - #219 and #170 are closed. Crop: #201, #203 and #206 are closed.
 - CI: `JournalCaptureContextTests.testResumeWithBackdateOffDoesNotEraseAPreviouslyStoredBackdate`
@@ -23,9 +24,9 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 
 **Next steps:**
 1. **Mac file chooser smoke** (owner, #210, Mac build 39): the 8 steps in PR #214's body.
-2. **TestFlight upload of `main`**, not done yet. The camera look and the first iPad look at
-   both photo columns depend on it.
-3. **Multi-shot camera device look** (owner, #195): the 8 steps in PR #223's body.
+2. **iPad look at both photo columns** (owner, TestFlight build 40): the editor and the entry
+   screen, never yet seen on an iPad.
+3. **Multi-shot camera device look** (owner, #195, TestFlight build 40): the 8 steps in PR #223's body.
 4. **Photo columns keep their place:** each screen's photo scroll starts at page 1, so the
    pencil and Done jump back to the first photo. Not built; owner has not asked yet.
 5. **Editor part 2:** old text beside the edit. Decide after using part 1 (same plan doc).

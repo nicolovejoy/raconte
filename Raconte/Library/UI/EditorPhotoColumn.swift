@@ -1,11 +1,16 @@
 import SwiftUI
 
-/// The entry's photos, one vertical scroll, beside the transcript editor. For reading the
-/// written page while typing: no tap, zoom, crop or remove.
+/// The entry's photos, one vertical scroll, beside the text. In the transcript editor it is
+/// for reading the written page while typing: no tap, zoom, crop or remove. The entry screen
+/// passes `onOpen`, and a tap opens that page in the full-screen viewer.
 struct EditorPhotoColumn: View {
     let library: LibraryScreenModel
     let captureID: String
     let images: [ImageSidecar]
+    /// The first part of the accessibility identifiers, so each screen's column has its own.
+    var scope = "editor"
+    /// Called with the page's index when a page is tapped. Nil: pages are not buttons.
+    var onOpen: ((Int) -> Void)?
 
     /// Width over height, as displayed, by image id. Read from the thumbnails before any page
     /// is drawn, so every page has its final height and the scroll does not jump.
@@ -23,7 +28,8 @@ struct EditorPhotoColumn: View {
                         EditorPhotoPage(library: library, captureID: captureID, imageID: sidecar.id,
                                         label: "Image \(index + 1) of \(images.count)",
                                         aspect: aspects[sidecar.id] ?? Self.fallbackAspect,
-                                        columnWidth: pageWidth)
+                                        columnWidth: pageWidth, scope: scope,
+                                        onOpen: onOpen.map { open in { open(index) } })
                     }
                 }
             }
@@ -32,7 +38,7 @@ struct EditorPhotoColumn: View {
             .padding(16)
         }
         .overlay { if aspects == nil { ProgressView() } }
-        .accessibilityIdentifier("editor.photos")
+        .accessibilityIdentifier("\(scope).photos")
         .task(id: images.map(\.id)) { await loadAspects() }
     }
 
@@ -55,6 +61,8 @@ private struct EditorPhotoPage: View {
     let label: String
     let aspect: CGFloat
     let columnWidth: CGFloat
+    let scope: String
+    let onOpen: (() -> Void)?
 
     @Environment(\.displayScale) private var displayScale
     @State private var bitmap: CGImage?
@@ -87,8 +95,10 @@ private struct EditorPhotoPage: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(unreadable ? "\(label). This photo can’t be read." : label)
-            .accessibilityAddTraits(.isImage)
-            .accessibilityIdentifier("editor.photo.\(imageID)")
+            .accessibilityAddTraits(onOpen == nil ? .isImage : [.isImage, .isButton])
+            .accessibilityIdentifier("\(scope).photo.\(imageID)")
+            .contentShape(Rectangle())
+            .onTapGesture { onOpen?() }
             .task(id: request) { await load(request) }
             // The lazy stack can keep a page's state after it scrolls away; the bitmap is the
             // part worth giving back. `.task` runs again when the page returns.

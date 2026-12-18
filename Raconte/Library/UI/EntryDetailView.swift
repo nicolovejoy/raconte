@@ -112,6 +112,9 @@ struct EntryDetailView: View {
     /// The reading area's own width, for `EditorPhotoRule`: the same measure the editor uses,
     /// so the photos are the same size on both screens.
     @State private var readingWidth: CGFloat = 0
+    /// Where the photo column is scrolled to. The transcript editor's column shares it, so
+    /// the pencil and Done leave the photos where they were.
+    @State private var photoPlace: PhotoColumnPlace?
 
     /// image capture plan Task 9. `.onDrop`'s highlight while a drag hovers this
     /// screen — cosmetic only, no logic depends on it.
@@ -267,7 +270,8 @@ struct EntryDetailView: View {
             }
         }
         .navigationDestination(isPresented: $showingEditor) {
-            TranscriptEditorView(model: editorModel, library: model, captureID: captureID, images: images)
+            TranscriptEditorView(model: editorModel, library: model, captureID: captureID, images: images,
+                                 photoPlace: $photoPlace)
         }
         // The editor writes through the store directly and deliberately does NOT rescan on
         // every debounce fire; the library rows catch up once, here, when it closes.
@@ -448,7 +452,7 @@ struct EntryDetailView: View {
         HStack(spacing: 0) {
             if showsPhotoColumn {
                 EditorPhotoColumn(library: model, captureID: captureID, images: images,
-                                  scope: "entryDetail") { index in
+                                  scope: "entryDetail", place: $photoPlace) { index in
                     viewerIndex = index
                     showingImageViewer = true
                 }

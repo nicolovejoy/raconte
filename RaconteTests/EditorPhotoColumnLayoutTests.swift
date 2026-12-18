@@ -79,7 +79,76 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
         try await waitUntil("the first page did not come back") { self.drawsPage(0, in: view) }
     }
 
+    func testThePhotosOpenWhereTheEntryScreenLeftThem() async throws {
+        let images = try writeImages(2)
+        place.value = PhotoColumnPlace(imageID: images[1].id, share: 0)
+        let view = try await host(images: images, width: 1200)
+        try await waitUntil("the column never went to the second page") {
+            self.isAt(images[1], share: 0, images: images, in: view)
+        }
+        try await waitUntil("the second page was never drawn") { self.drawsPage(1, in: view) }
+        // Opening must not write the column's own start over the place. The share moves by
+        // a pixel's rounding.
+        XCTAssertEqual(place.value?.imageID, images[1].id)
+        XCTAssertEqual(place.value?.share ?? 1, 0, accuracy: 0.01)
+    }
+
+    func testScrollingWritesThePlaceAndAChangedPlaceMovesTheColumn() async throws {
+        let images = try writeImages(2)
+        let view = try await host(images: images, width: 1200)
+        try await waitUntil("the first page was never drawn") { self.drawsPage(0, in: view) }
+        let column = try XCTUnwrap(photoScrollView(in: view))
+
+        let heights = pageHeights(images, in: column)
+        let wanted = PhotoColumnPlace(imageID: images[1].id, share: 0.05)
+        let offset = try XCTUnwrap(PhotoColumnGeometry.offset(of: wanted, ids: images.map(\.id),
+                                                              heights: heights))
+        scroll(column, to: offset - column.contentInsets.top)
+        try await waitUntil("scrolling never wrote the place") {
+            self.place.value?.imageID == images[1].id
+        }
+        XCTAssertEqual(place.value?.share ?? 0, 0.05, accuracy: 0.01)
+
+        // What the other screen's column does when it is scrolled.
+        place.value = PhotoColumnPlace(imageID: images[0].id, share: 0.5)
+        try await waitUntil("a changed place never moved the column") {
+            self.isAt(images[0], share: 0.5, images: images, in: view)
+        }
+    }
+
     // MARK: - Helpers
+
+    @Observable final class PlaceBox { var value: PhotoColumnPlace? }
+    private let place = PlaceBox()
+
+    private struct Hosted: View {
+        let model: TranscriptEditorModel
+        let library: LibraryScreenModel
+        let captureID: String
+        let images: [ImageSidecar]
+        @Bindable var place: PlaceBox
+
+        var body: some View {
+            TranscriptEditorView(model: model, library: library, captureID: captureID,
+                                 images: images, photoPlace: $place.value)
+        }
+    }
+
+    /// Every test page is 600 by 800.
+    private func pageHeights(_ images: [ImageSidecar], in column: NSScrollView) -> [CGFloat] {
+        let width = column.frame.width - 2 * PhotoColumnGeometry.padding
+        return images.map { _ in width / 0.75 }
+    }
+
+    private func isAt(_ image: ImageSidecar, share: CGFloat, images: [ImageSidecar],
+                      in view: NSView) -> Bool {
+        guard let column = photoScrollView(in: view),
+              let wanted = PhotoColumnGeometry.offset(
+                of: PhotoColumnPlace(imageID: image.id, share: share), ids: images.map(\.id),
+                heights: pageHeights(images, in: column)) else { return false }
+        let offset = column.contentView.bounds.origin.y + column.contentInsets.top
+        return abs(offset - wanted) < 2
+    }
 
     private func pageRed(_ index: Int) -> UInt8 { UInt8(60 + index * 120) }
 
@@ -107,8 +176,8 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
             journalsContainerRoot: containerRoot)
         let model = TranscriptEditorModel(captureID: captureID,
                                           store: FakeEditorStore.editable(currentText: words))
-        let view = NSHostingView(rootView: TranscriptEditorView(
-            model: model, library: library, captureID: captureID, images: images)
+        let view = NSHostingView(rootView: Hosted(
+            model: model, library: library, captureID: captureID, images: images, place: place)
             .environment(\.colorScheme, .light))
         view.sizingOptions = []
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 700),

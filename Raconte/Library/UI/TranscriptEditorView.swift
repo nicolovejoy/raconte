@@ -22,6 +22,8 @@ struct TranscriptEditorView: View {
     let captureID: String
     /// The entry's photos, shown beside the text when there is room (`EditorPhotoRule`).
     let images: [ImageSidecar]
+    /// Where the photos are scrolled to, shared with the entry screen underneath.
+    @Binding var photoPlace: PhotoColumnPlace?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -111,7 +113,8 @@ struct TranscriptEditorView: View {
     private var editingBody: some View {
         HStack(spacing: 0) {
             if showsPhotos {
-                EditorPhotoColumn(library: library, captureID: captureID, images: images)
+                EditorPhotoColumn(library: library, captureID: captureID, images: images,
+                                  place: $photoPlace)
                     .frame(maxWidth: .infinity)
             }
             textColumn

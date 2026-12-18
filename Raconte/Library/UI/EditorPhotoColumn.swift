@@ -9,6 +9,8 @@ struct EditorPhotoColumn: View {
     let images: [ImageSidecar]
     /// The first part of the accessibility identifiers, so each screen's column has its own.
     var scope = "editor"
+    /// Where the column is scrolled to, shared with the other screen's column.
+    @Binding var place: PhotoColumnPlace?
     /// Called with the page's index when a page is tapped. Nil: pages are not buttons.
     var onOpen: ((Int) -> Void)?
 
@@ -16,13 +18,29 @@ struct EditorPhotoColumn: View {
     /// is drawn, so every page has its final height and the scroll does not jump.
     @State private var aspects: [String: CGFloat]?
     @State private var pageWidth: CGFloat = 0
+    @State private var position = ScrollPosition()
+    /// The scroll offset, 0 at rest at the top, and the inset it is measured under.
+    @State private var scroll = Scroll(offset: 0, topInset: 0)
+    /// False until the column has been put at `place`, so its own start at the top is not
+    /// written over the place it was handed.
+    @State private var placed = false
+
+    private struct Scroll: Equatable { let offset: CGFloat; let topInset: CGFloat }
 
     /// For a photo whose shape cannot be read: an ordinary portrait page.
     private static let fallbackAspect: CGFloat = 3.0 / 4.0
 
+    private var ids: [String] { images.map(\.id) }
+
+    /// Each page's height, once the shapes and the width are known.
+    private var heights: [CGFloat]? {
+        guard let aspects, pageWidth > 0 else { return nil }
+        return images.map { pageWidth / (aspects[$0.id] ?? Self.fallbackAspect) }
+    }
+
     var body: some View {
         ScrollView(.vertical) {
-            LazyVStack(spacing: 12) {
+            LazyVStack(spacing: PhotoColumnGeometry.spacing) {
                 if let aspects, pageWidth > 0 {
                     ForEach(Array(images.enumerated()), id: \.element.id) { index, sidecar in
                         EditorPhotoPage(library: library, captureID: captureID, imageID: sidecar.id,
@@ -35,11 +53,34 @@ struct EditorPhotoColumn: View {
             }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
-            .padding(16)
+            .padding(PhotoColumnGeometry.padding)
         }
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: Scroll.self) {
+            Scroll(offset: $0.contentOffset.y + $0.contentInsets.top, topInset: $0.contentInsets.top)
+        } action: { _, new in
+            scroll = new
+            guard placed, let heights else { return }
+            let found = PhotoColumnGeometry.place(at: new.offset, ids: ids, heights: heights)
+            if found != place { place = found }
+        }
+        // The other column scrolled; the pages got their heights; the width changed; this
+        // column came back from under the editor.
+        .onChange(of: place) { moveToPlace() }
+        .onChange(of: heights) { moveToPlace() }
+        .onAppear { moveToPlace() }
         .overlay { if aspects == nil { ProgressView() } }
         .accessibilityIdentifier("\(scope).photos")
-        .task(id: images.map(\.id)) { await loadAspects() }
+        .task(id: ids) { await loadAspects() }
+    }
+
+    private func moveToPlace() {
+        guard let heights else { return }
+        defer { placed = true }
+        guard let place,
+              let target = PhotoColumnGeometry.offset(of: place, ids: ids, heights: heights),
+              abs(target - scroll.offset) >= 0.5 else { return }
+        position.scrollTo(y: target - scroll.topInset)
     }
 
     private func loadAspects() async {

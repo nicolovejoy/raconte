@@ -4,34 +4,42 @@ Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later s
 the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
 intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
 
-## State (2026-12-15)
+## State (2026-12-17)
 
-- `main` and `/Applications/Raconte.app` are at build 35. TestFlight is build 33.
-- Merged and in build 35, each awaiting an owner smoke: find and replace (#219, PR #221), the
-  Mac's direct file chooser (#210, PR #214) and the multi-shot camera (#195, PR #223; iOS only,
-  so it needs a TestFlight upload). Deferred follow-ups: #220 and #222.
-- The iPhone smoke of build 33 passed (2026-12-05): search, the library-pick inset, the #170
-  type hierarchy. #170 is still open on GitHub.
-- Crop: #201, #203 and #206 are closed. A new photo starts on a rectangle 10% inside its
-  edges.
+- `main` is at build 38. `/Applications/Raconte.app` is build 39, from the open PR #228.
+  TestFlight is build 33.
+- On `main`, owner-smoked on the Mac: Fix a Name (PR #225, replaces the find and replace
+  screen), the entry screen's Edit button (PR #226) and the photos beside the transcript
+  editor (PR #227; plan `docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 1).
+- Open: PR #228, the entry screen shows its photos beside the text on wide screens. Awaiting
+  the owner's Mac smoke of build 39 and his go to merge.
+- On `main`, not yet smoked: the Mac's direct file chooser (#210, PR #214) and the multi-shot
+  camera (#195, PR #223; iOS only, so it needs a TestFlight upload). Deferred follow-ups:
+  #220 and #222.
+- #219 and #170 are closed. Crop: #201, #203 and #206 are closed.
+- CI: `JournalCaptureContextTests.testResumeWithBackdateOffDoesNotEraseAPreviouslyStoredBackdate`
+  failed once on CI with a `CancellationError` (PR #227's first run) and passed on the re-run
+  and locally. Intermittent, cause unknown. GitHub's macOS runners also cancel a job unrun
+  when none is free; re-run it.
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
-1. **Find and replace smoke** (owner, #219, Mac build 35): Search, then Find and Replace;
-   preview a word, apply it to one entry never edited by hand, then revert it to the machine
-   transcript from that entry's history. For an entry with hand edits the way back is the
-   reverse replace; history cannot restore an earlier hand edit.
-2. **Mac file chooser smoke** (owner, #210, Mac build 35): the 8 steps in PR #214's body.
-3. **TestFlight upload of `main`**, not done yet; the camera look depends on it.
+1. **Entry photo column smoke** (owner, Mac build 39): the 5 steps in PR #228's body, then merge.
+2. **Mac file chooser smoke** (owner, #210): the 8 steps in PR #214's body.
+3. **TestFlight upload of `main`**, not done yet. The camera look and the first iPad look at
+   both photo columns depend on it.
 4. **Multi-shot camera device look** (owner, #195): the 8 steps in PR #223's body.
-5. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
+5. **Photo columns keep their place:** each screen's photo scroll starts at page 1, so the
+   pencil and Done jump back to the first photo. Not built; owner has not asked yet.
+6. **Editor part 2:** old text beside the edit. Decide after using part 1 (same plan doc).
+7. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
    into the entry, or a new capture whose images move).
-6. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
-7. **Design sweep:** #170 type hierarchy is merged (PR #218, build 33); #173, then #55, #86.
-8. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).
-9. **Owner-only, any time:** #187 M4 acceptance gate
-   (`docs/plans/2026-08-17-m4-sync-implementation-plan.md` Gate B; never run) and #189 part 1
-   (one capture with live transcription on an OS 27 device).
+8. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
+9. **Design sweep:** #173, then #55, #86.
+10. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).
+11. **Owner-only, any time:** #187 M4 acceptance gate
+    (`docs/plans/2026-08-17-m4-sync-implementation-plan.md` Gate B; never run) and #189 part 1
+    (one capture with live transcription on an OS 27 device).
 
 ## What Raconte is
 

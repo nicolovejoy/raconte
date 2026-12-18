@@ -109,6 +109,9 @@ struct EntryDetailView: View {
     @State private var showingDirectImagePick = false
     @State private var showingImageViewer = false
     @State private var viewerIndex = 0
+    /// The reading area's own width, for `EditorPhotoRule`: the same measure the editor uses,
+    /// so the photos are the same size on both screens.
+    @State private var readingWidth: CGFloat = 0
 
     /// image capture plan Task 9. `.onDrop`'s highlight while a drag hovers this
     /// screen — cosmetic only, no logic depends on it.
@@ -439,6 +442,30 @@ struct EntryDetailView: View {
     /// The scrolling column. Out of `body` so the `ScrollViewReader` around it stays
     /// within the type-checker's budget.
     private var scrollContent: some View {
+        // The same split as the transcript editor, so Done does not move or resize the
+        // photos. The stack is always here and only the photos come and go, so the reading
+        // scroll keeps its place when a resize crosses the limit.
+        HStack(spacing: 0) {
+            if showsPhotoColumn {
+                EditorPhotoColumn(library: model, captureID: captureID, images: images,
+                                  scope: "entryDetail") { index in
+                    viewerIndex = index
+                    showingImageViewer = true
+                }
+                .frame(maxWidth: .infinity)
+            }
+            readingScroll
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { readingWidth = $0 }
+    }
+
+    private var showsPhotoColumn: Bool {
+        EditorPhotoRule.showsPhotos(editorWidth: readingWidth, photoCount: images.count,
+                                    isPhone: EditorPhotoRule.isPhone)
+    }
+
+    private var readingScroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 // #148: which journal this is. Coming from All Entries, search or a
@@ -809,7 +836,11 @@ struct EntryDetailView: View {
     /// left to keep an empty section around for; an entry with no images now shows
     /// nothing here at all, and images become the primary, first content the moment
     /// there are any.
-    static func imagesStripVisible(imageCount: Int) -> Bool { imageCount > 0 }
+    ///
+    /// The strip steps aside when the photos have their own column beside the text.
+    static func imagesStripVisible(imageCount: Int, photoColumnShown: Bool) -> Bool {
+        imageCount > 0 && !photoColumnShown
+    }
 
     /// #107: whether the transcript area should invite the owner to speak, rather than
     /// show the plain "This entry was not transcribed." string — an image-only entry
@@ -877,7 +908,7 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private var imagesSection: some View {
-        if Self.imagesStripVisible(imageCount: images.count) {
+        if Self.imagesStripVisible(imageCount: images.count, photoColumnShown: showsPhotoColumn) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(Array(images.enumerated()), id: \.element.id) { index, sidecar in

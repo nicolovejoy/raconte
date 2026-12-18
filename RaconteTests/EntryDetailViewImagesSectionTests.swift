@@ -22,12 +22,17 @@ final class EntryDetailViewImagesSectionTests: XCTestCase {
     /// empty-state text, no in-body "Capture Image…" button. `imagesStripVisible` is the
     /// pure decision the view is a thin `if` over.
     func testImagesStripVisibleWithImages() {
-        XCTAssertTrue(EntryDetailView.imagesStripVisible(imageCount: 1))
-        XCTAssertTrue(EntryDetailView.imagesStripVisible(imageCount: 3))
+        XCTAssertTrue(EntryDetailView.imagesStripVisible(imageCount: 1, photoColumnShown: false))
+        XCTAssertTrue(EntryDetailView.imagesStripVisible(imageCount: 3, photoColumnShown: false))
     }
 
     func testImagesStripHiddenWithNoImages() {
-        XCTAssertFalse(EntryDetailView.imagesStripVisible(imageCount: 0))
+        XCTAssertFalse(EntryDetailView.imagesStripVisible(imageCount: 0, photoColumnShown: false))
+    }
+
+    /// Wide Mac and iPad windows show the photos in their own column, not twice.
+    func testImagesStripStepsAsideForThePhotoColumn() {
+        XCTAssertFalse(EntryDetailView.imagesStripVisible(imageCount: 3, photoColumnShown: true))
     }
 
     // MARK: - #107: image-first invitation to speak, not type

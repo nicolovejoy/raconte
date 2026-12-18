@@ -99,7 +99,6 @@ private struct EditorPhotoPage: View {
             .accessibilityIdentifier("\(scope).photo.\(imageID)")
             .contentShape(Rectangle())
             .onTapGesture { onOpen?() }
-            .allowsHitTesting(onOpen != nil)
             .task(id: request) { await load(request) }
             // The lazy stack can keep a page's state after it scrolls away; the bitmap is the
             // part worth giving back. `.task` runs again when the page returns.

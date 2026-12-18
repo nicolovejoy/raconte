@@ -39,7 +39,7 @@ final class EntryDetailPhotoColumnLayoutTests: XCTestCase {
 
         window.setContentSize(NSSize(width: 700, height: 700))
         try await waitUntil("the photo column never left at 700 points") {
-            self.photoColumn(in: view) == nil
+            self.tallScrollViews(in: view).count == 1
         }
 
         window.setContentSize(NSSize(width: 1200, height: 700))
@@ -50,8 +50,11 @@ final class EntryDetailPhotoColumnLayoutTests: XCTestCase {
 
     func testAnEntryWithNoPhotosKeepsOneColumnWhenWide() async throws {
         let view = host(width: 1200)
+        try await waitUntil("the entry screen never drew its reading scroll") {
+            self.tallScrollViews(in: view).count == 1
+        }
         try await Task.sleep(for: .milliseconds(500))
-        XCTAssertNil(photoColumn(in: view))
+        XCTAssertEqual(tallScrollViews(in: view).count, 1, "only the reading scroll")
     }
 
     // MARK: - Helpers
@@ -102,9 +105,13 @@ final class EntryDetailPhotoColumnLayoutTests: XCTestCase {
     /// The column is a vertical scroll about half the window wide. The reading scroll is the
     /// other one; the thumbnail strip is 80 points tall and never this tall.
     private func photoColumn(in view: NSView) -> NSScrollView? {
-        let tall = scrollViews(in: view).filter { $0.frame.height > 300 && $0.frame.width > 100 }
+        let tall = tallScrollViews(in: view)
         guard tall.count == 2 else { return nil }
         return tall.min { $0.convert($0.bounds, to: view).minX < $1.convert($1.bounds, to: view).minX }
+    }
+
+    private func tallScrollViews(in view: NSView) -> [NSScrollView] {
+        scrollViews(in: view).filter { $0.frame.height > 300 && $0.frame.width > 100 }
     }
 
     private func scrollViews(in view: NSView) -> [NSScrollView] {

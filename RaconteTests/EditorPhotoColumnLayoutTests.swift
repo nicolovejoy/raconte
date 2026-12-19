@@ -141,9 +141,10 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
         }
     }
 
-    /// Every test page is 600 by 800.
+    /// Every test page is 600 by 800. The clip view's width, not the scroll view's: CI's Mac
+    /// always shows its scroll bars, and they take 17 points from the column.
     private func pageHeights(_ images: [ImageSidecar], in column: NSScrollView) -> [CGFloat] {
-        let width = column.frame.width - 2 * PhotoColumnGeometry.padding
+        let width = column.contentView.bounds.width - 2 * PhotoColumnGeometry.padding
         return images.map { _ in width / 0.75 }
     }
 

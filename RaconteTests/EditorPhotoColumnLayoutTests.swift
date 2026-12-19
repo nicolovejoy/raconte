@@ -79,44 +79,47 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
         try await waitUntil("the first page did not come back") { self.drawsPage(0, in: view) }
     }
 
+    // The two tests below never compare the scroll view's own offset with a wanted one: where
+    // its zero is differs between macOS versions (about 25 points on CI's). They compare the
+    // place the column wrote, and how far the scroll view moved. Three pages, so the second
+    // can reach the top edge; 900 points, since CI's screen is narrower than 1200.
+
     func testThePhotosOpenWhereTheEntryScreenLeftThem() async throws {
-        // Three pages, so the second can reach the top edge: the column cannot scroll its
-        // last page higher than the end. 900 points, since CI's screen is narrower than 1200.
         let images = try writeImages(3)
-        place.value = PhotoColumnPlace(imageID: images[1].id, share: 0)
+        let second = PhotoColumnPlace(imageID: images[1].id, share: 0)
+        place.value = second
         let view = try await host(images: images, width: 900)
-        try await waitUntil("the column never went to the second page") {
-            self.isAt(images[1], share: 0, images: images, in: view)
-        }
+        // At rest the middle of the column is the first page.
         try await waitUntil("the second page was never drawn") { self.drawsPage(1, in: view) }
-        // Opening must not write the column's own start over the place. The share moves by
-        // a pixel's rounding.
-        XCTAssertEqual(place.value?.imageID, images[1].id)
-        XCTAssertEqual(place.value?.share ?? 1, 0, accuracy: 0.01)
+        // Opening must not write the column's own start over the place.
+        try await waitUntil("the place was written over") { self.wrote(second, images, in: view) }
+
+        let column = try XCTUnwrap(photoScrollView(in: view))
+        let atSecond = column.contentView.bounds.origin.y
+        place.value = PhotoColumnPlace(imageID: images[0].id, share: 0)
+        let onePage = pageHeights(images, in: column)[0] + PhotoColumnGeometry.spacing
+        try await waitUntil("the column was not one page below the first") {
+            abs(atSecond - column.contentView.bounds.origin.y - onePage) < 2
+        }
     }
 
     func testScrollingWritesThePlaceAndAChangedPlaceMovesTheColumn() async throws {
-        // Three pages, so the second can reach the top edge: the column cannot scroll its
-        // last page higher than the end. 900 points, since CI's screen is narrower than 1200.
         let images = try writeImages(3)
         let view = try await host(images: images, width: 900)
         try await waitUntil("the first page was never drawn") { self.drawsPage(0, in: view) }
         let column = try XCTUnwrap(photoScrollView(in: view))
+        let rest = column.contentView.bounds.origin.y
 
-        let heights = pageHeights(images, in: column)
         let wanted = PhotoColumnPlace(imageID: images[1].id, share: 0.05)
-        let offset = try XCTUnwrap(PhotoColumnGeometry.offset(of: wanted, ids: images.map(\.id),
-                                                              heights: heights))
-        scroll(column, to: offset - column.contentInsets.top)
-        try await waitUntil("scrolling never wrote the place") {
-            self.place.value?.imageID == images[1].id
-        }
-        XCTAssertEqual(place.value?.share ?? 0, 0.05, accuracy: 0.01)
+        scroll(column, to: rest + (try XCTUnwrap(offset(of: wanted, images, in: column))))
+        try await waitUntil("scrolling never wrote the place") { self.wrote(wanted, images, in: view) }
 
         // What the other screen's column does when it is scrolled.
-        place.value = PhotoColumnPlace(imageID: images[0].id, share: 0.5)
+        let moved = PhotoColumnPlace(imageID: images[0].id, share: 0.5)
+        place.value = moved
+        let target = try XCTUnwrap(offset(of: moved, images, in: column))
         try await waitUntil("a changed place never moved the column") {
-            self.isAt(images[0], share: 0.5, images: images, in: view)
+            abs(column.contentView.bounds.origin.y - rest - target) < 2
         }
     }
 
@@ -144,14 +147,19 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
         return images.map { _ in width / 0.75 }
     }
 
-    private func isAt(_ image: ImageSidecar, share: CGFloat, images: [ImageSidecar],
-                      in view: NSView) -> Bool {
-        guard let column = photoScrollView(in: view),
-              let wanted = PhotoColumnGeometry.offset(
-                of: PhotoColumnPlace(imageID: image.id, share: share), ids: images.map(\.id),
-                heights: pageHeights(images, in: column)) else { return false }
-        let offset = column.contentView.bounds.origin.y + column.contentInsets.top
-        return abs(offset - wanted) < 2
+    private func offset(of place: PhotoColumnPlace, _ images: [ImageSidecar],
+                        in column: NSScrollView) -> CGFloat? {
+        PhotoColumnGeometry.offset(of: place, ids: images.map(\.id),
+                                   heights: pageHeights(images, in: column))
+    }
+
+    /// The column wrote this place, give or take a pixel's rounding. Compared as offsets: a
+    /// point above a page's top is the page before it, with a share just over 1.
+    private func wrote(_ wanted: PhotoColumnPlace, _ images: [ImageSidecar], in view: NSView) -> Bool {
+        guard let column = photoScrollView(in: view), let written = place.value,
+              let a = offset(of: written, images, in: column),
+              let b = offset(of: wanted, images, in: column) else { return false }
+        return abs(a - b) < 2
     }
 
     /// Two reds, alternating, so a third page does not overflow.

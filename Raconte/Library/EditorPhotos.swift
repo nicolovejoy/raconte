@@ -73,3 +73,44 @@ enum EditorPhotoDecoder {
                                              : CGSize(width: width, height: height)
     }
 }
+
+/// Where a photo column is scrolled to: the photo at the column's top edge, and how far
+/// down that photo the edge is, as a share of the photo's height. A share and not points,
+/// so it means the same thing in a column of another width. The entry screen holds one for
+/// the visit and hands it to its own column and the transcript editor's, so the pencil and
+/// Done leave the photos where they were.
+struct PhotoColumnPlace: Equatable {
+    var imageID: String
+    /// Below 0 above the first photo; above 1 in the gap under a photo.
+    var share: CGFloat
+}
+
+/// The column's layout as arithmetic. Offsets are from the top of the scrolled content.
+enum PhotoColumnGeometry {
+    static let spacing: CGFloat = 12
+    static let padding: CGFloat = 16
+
+    /// The top of each page. `heights` are the pages' heights in order.
+    static func tops(heights: [CGFloat]) -> [CGFloat] {
+        var top = padding
+        return heights.map { height in
+            defer { top += height + spacing }
+            return top
+        }
+    }
+
+    /// The place for a scroll offset: the last page that starts at or above it.
+    static func place(at offset: CGFloat, ids: [String], heights: [CGFloat]) -> PhotoColumnPlace? {
+        guard !ids.isEmpty, ids.count == heights.count else { return nil }
+        let tops = tops(heights: heights)
+        let index = tops.lastIndex { $0 <= offset } ?? 0
+        guard heights[index] > 0 else { return nil }
+        return PhotoColumnPlace(imageID: ids[index], share: (offset - tops[index]) / heights[index])
+    }
+
+    /// The scroll offset for a place. Nil when the photo is not in this column.
+    static func offset(of place: PhotoColumnPlace, ids: [String], heights: [CGFloat]) -> CGFloat? {
+        guard ids.count == heights.count, let index = ids.firstIndex(of: place.imageID) else { return nil }
+        return tops(heights: heights)[index] + place.share * heights[index]
+    }
+}

@@ -79,9 +79,92 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
         try await waitUntil("the first page did not come back") { self.drawsPage(0, in: view) }
     }
 
+    // The two tests below never compare the scroll view's own offset with a wanted one: where
+    // its zero is differs between macOS versions (about 25 points on CI's). They compare the
+    // place the column wrote, and how far the scroll view moved. Three pages, so the second
+    // can reach the top edge; 900 points, since CI's screen is narrower than 1200.
+
+    func testThePhotosOpenWhereTheEntryScreenLeftThem() async throws {
+        let images = try writeImages(3)
+        let second = PhotoColumnPlace(imageID: images[1].id, share: 0)
+        place.value = second
+        let view = try await host(images: images, width: 900)
+        // At rest the middle of the column is the first page.
+        try await waitUntil("the second page was never drawn") { self.drawsPage(1, in: view) }
+        // Opening must not write the column's own start over the place.
+        try await waitUntil("the place was written over") { self.wrote(second, images, in: view) }
+
+        let column = try XCTUnwrap(photoScrollView(in: view))
+        let atSecond = column.contentView.bounds.origin.y
+        place.value = PhotoColumnPlace(imageID: images[0].id, share: 0)
+        let onePage = pageHeights(images, in: column)[0] + PhotoColumnGeometry.spacing
+        try await waitUntil("the column was not one page below the first") {
+            abs(atSecond - column.contentView.bounds.origin.y - onePage) < 2
+        }
+    }
+
+    func testScrollingWritesThePlaceAndAChangedPlaceMovesTheColumn() async throws {
+        let images = try writeImages(3)
+        let view = try await host(images: images, width: 900)
+        try await waitUntil("the first page was never drawn") { self.drawsPage(0, in: view) }
+        let column = try XCTUnwrap(photoScrollView(in: view))
+        let rest = column.contentView.bounds.origin.y
+
+        let wanted = PhotoColumnPlace(imageID: images[1].id, share: 0.05)
+        scroll(column, to: rest + (try XCTUnwrap(offset(of: wanted, images, in: column))))
+        try await waitUntil("scrolling never wrote the place") { self.wrote(wanted, images, in: view) }
+
+        // What the other screen's column does when it is scrolled.
+        let moved = PhotoColumnPlace(imageID: images[0].id, share: 0.5)
+        place.value = moved
+        let target = try XCTUnwrap(offset(of: moved, images, in: column))
+        try await waitUntil("a changed place never moved the column") {
+            abs(column.contentView.bounds.origin.y - rest - target) < 2
+        }
+    }
+
     // MARK: - Helpers
 
-    private func pageRed(_ index: Int) -> UInt8 { UInt8(60 + index * 120) }
+    @Observable final class PlaceBox { var value: PhotoColumnPlace? }
+    private let place = PlaceBox()
+
+    private struct Hosted: View {
+        let model: TranscriptEditorModel
+        let library: LibraryScreenModel
+        let captureID: String
+        let images: [ImageSidecar]
+        @Bindable var place: PlaceBox
+
+        var body: some View {
+            TranscriptEditorView(model: model, library: library, captureID: captureID,
+                                 images: images, photoPlace: $place.value)
+        }
+    }
+
+    /// Every test page is 600 by 800. The clip view's width, not the scroll view's: CI's Mac
+    /// always shows its scroll bars, and they take 17 points from the column.
+    private func pageHeights(_ images: [ImageSidecar], in column: NSScrollView) -> [CGFloat] {
+        let width = column.contentView.bounds.width - 2 * PhotoColumnGeometry.padding
+        return images.map { _ in width / 0.75 }
+    }
+
+    private func offset(of place: PhotoColumnPlace, _ images: [ImageSidecar],
+                        in column: NSScrollView) -> CGFloat? {
+        PhotoColumnGeometry.offset(of: place, ids: images.map(\.id),
+                                   heights: pageHeights(images, in: column))
+    }
+
+    /// The column wrote this place, give or take a pixel's rounding. Compared as offsets: a
+    /// point above a page's top is the page before it, with a share just over 1.
+    private func wrote(_ wanted: PhotoColumnPlace, _ images: [ImageSidecar], in view: NSView) -> Bool {
+        guard let column = photoScrollView(in: view), let written = place.value,
+              let a = offset(of: written, images, in: column),
+              let b = offset(of: wanted, images, in: column) else { return false }
+        return abs(a - b) < 2
+    }
+
+    /// Two reds, alternating, so a third page does not overflow.
+    private func pageRed(_ index: Int) -> UInt8 { UInt8(60 + (index % 2) * 120) }
 
     private func scroll(_ column: NSScrollView, to y: CGFloat) {
         column.contentView.scroll(to: NSPoint(x: 0, y: y))
@@ -107,8 +190,8 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
             journalsContainerRoot: containerRoot)
         let model = TranscriptEditorModel(captureID: captureID,
                                           store: FakeEditorStore.editable(currentText: words))
-        let view = NSHostingView(rootView: TranscriptEditorView(
-            model: model, library: library, captureID: captureID, images: images)
+        let view = NSHostingView(rootView: Hosted(
+            model: model, library: library, captureID: captureID, images: images, place: place)
             .environment(\.colorScheme, .light))
         view.sizingOptions = []
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 700),
@@ -140,10 +223,19 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
     private func waitUntil(_ message: String, _ predicate: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(10)
         while !predicate() {
-            if Date() > deadline { return XCTFail(message) }
+            if Date() > deadline { return XCTFail(message + " " + geometryNote()) }
             window.contentView?.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(50))
         }
+    }
+
+    /// What a failed wait saw. CI's Mac lays the column out differently from a developer's.
+    private func geometryNote() -> String {
+        guard let view = window.contentView, let column = photoScrollView(in: view) else { return "[no column]" }
+        return "[frame \(column.frame) clip \(column.contentView.bounds) "
+            + "document \(column.documentView?.frame ?? .zero) insets \(column.contentInsets) "
+            + "scrollers \(column.scrollerStyle.rawValue) scale \(window.backingScaleFactor) "
+            + "window \(window.frame.size) place \(String(describing: place.value))]"
     }
 
     private func textView(in view: NSView) -> NSTextView? {

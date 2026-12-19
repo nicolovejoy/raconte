@@ -80,9 +80,11 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
     }
 
     func testThePhotosOpenWhereTheEntryScreenLeftThem() async throws {
-        let images = try writeImages(2)
+        // Three pages, so the second can reach the top edge: the column cannot scroll its
+        // last page higher than the end. 900 points, since CI's screen is narrower than 1200.
+        let images = try writeImages(3)
         place.value = PhotoColumnPlace(imageID: images[1].id, share: 0)
-        let view = try await host(images: images, width: 1200)
+        let view = try await host(images: images, width: 900)
         try await waitUntil("the column never went to the second page") {
             self.isAt(images[1], share: 0, images: images, in: view)
         }
@@ -94,8 +96,10 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
     }
 
     func testScrollingWritesThePlaceAndAChangedPlaceMovesTheColumn() async throws {
-        let images = try writeImages(2)
-        let view = try await host(images: images, width: 1200)
+        // Three pages, so the second can reach the top edge: the column cannot scroll its
+        // last page higher than the end. 900 points, since CI's screen is narrower than 1200.
+        let images = try writeImages(3)
+        let view = try await host(images: images, width: 900)
         try await waitUntil("the first page was never drawn") { self.drawsPage(0, in: view) }
         let column = try XCTUnwrap(photoScrollView(in: view))
 
@@ -150,7 +154,8 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
         return abs(offset - wanted) < 2
     }
 
-    private func pageRed(_ index: Int) -> UInt8 { UInt8(60 + index * 120) }
+    /// Two reds, alternating, so a third page does not overflow.
+    private func pageRed(_ index: Int) -> UInt8 { UInt8(60 + (index % 2) * 120) }
 
     private func scroll(_ column: NSScrollView, to y: CGFloat) {
         column.contentView.scroll(to: NSPoint(x: 0, y: y))

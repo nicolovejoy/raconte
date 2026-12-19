@@ -222,10 +222,19 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
     private func waitUntil(_ message: String, _ predicate: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(10)
         while !predicate() {
-            if Date() > deadline { return XCTFail(message) }
+            if Date() > deadline { return XCTFail(message + " " + geometryNote()) }
             window.contentView?.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(50))
         }
+    }
+
+    /// What a failed wait saw. CI's Mac lays the column out differently from a developer's.
+    private func geometryNote() -> String {
+        guard let view = window.contentView, let column = photoScrollView(in: view) else { return "[no column]" }
+        return "[frame \(column.frame) clip \(column.contentView.bounds) "
+            + "document \(column.documentView?.frame ?? .zero) insets \(column.contentInsets) "
+            + "scrollers \(column.scrollerStyle.rawValue) scale \(window.backingScaleFactor) "
+            + "window \(window.frame.size) place \(String(describing: place.value))]"
     }
 
     private func textView(in view: NSView) -> NSTextView? {

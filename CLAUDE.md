@@ -4,17 +4,28 @@ Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later s
 the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
 intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
 
-## State (2026-12-18)
+## State (2026-12-21)
 
 - `main` is at build 40, uploaded to TestFlight 2026-12-18 (Apple-side processing not
-  confirmed). `/Applications/Raconte.app` is build 39, the same code.
+  confirmed). `/Applications/Raconte.app` is build 41, the same code as `main`, cut
+  from the photo place branch before it merged. The bump to 41 is not on `main`; it rides in
+  on PR #235.
 - On `main`, owner-smoked on the Mac: Fix a Name (PR #225, replaces the find and replace
   screen), the entry screen's Edit button (PR #226), the photos beside the transcript editor
   (PR #227; plan `docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 1) and the entry
-  screen's photos beside the text on wide screens (PR #228, merged 2026-12-18).
+  screen's photos beside the text on wide screens (PR #228).
+- On `main` since 2026-12-19: the photo columns keep their place between the entry screen and
+  the editor (PR #229). Mac build 41 was cut for its smoke; the result is not recorded here.
 - On `main`, not yet smoked: the Mac's direct file chooser (#210, PR #214) and the multi-shot
   camera (#195, PR #223; iOS only, in TestFlight build 40). Deferred follow-ups:
   #220 and #222.
+- Open PRs, neither smoked: #235 (Find, and the journal and date, in the transcript editor;
+  refs #230 and #137, closes neither; plan
+  `docs/plans/2026-12-21-editor-find-and-metadata-plan.md`) and #233 (a typed line break and
+  a paragraph mark make one break in the reading view). Both branch from the same `main`:
+  merge one, wait for green, update the other.
+- Filed 2026-12-21: #230 (Find in the editor), #231 (basic formatting), #232 (typed entries),
+  #234 (a failed New Journal create is silent).
 - #219 and #170 are closed. Crop: #201, #203 and #206 are closed.
 - CI: `JournalCaptureContextTests.testResumeWithBackdateOffDoesNotEraseAPreviouslyStoredBackdate`
   failed once on CI with a `CancellationError` (PR #227's first run) and passed on the re-run
@@ -23,15 +34,15 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
-1. **Mac file chooser smoke** (owner, #210, Mac build 39): the 8 steps in PR #214's body.
-2. **iPad look at both photo columns** (owner, TestFlight build 40): the editor and the entry
-   screen, never yet seen on an iPad.
-3. **Multi-shot camera device look** (owner, #195, TestFlight build 40): the 8 steps in PR #223's body.
-4. **Photo columns keep their place:** each screen's photo scroll starts at page 1, so the
-   pencil and Done jump back to the first photo. Not built; owner has not asked yet.
+1. **PR #235 and PR #233** (owner): smoke and merge, one at a time. After #235's smoke, close
+   #230 by hand.
+2. **Mac file chooser smoke** (owner, #210, Mac build 41): the 8 steps in PR #214's body.
+3. **iPad look at both photo columns** (owner, TestFlight build 40): the editor and the entry
+   screen, never yet seen on an iPad. Keeping their place needs a later upload.
+4. **Multi-shot camera device look** (owner, #195, TestFlight build 40): the 8 steps in PR #223's body.
 5. **Editor part 2:** old text beside the edit. Decide after using part 1 (same plan doc).
 6. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
-   into the entry, or a new capture whose images move).
+   into the entry, or a new capture whose images move). #232 overlaps.
 7. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
 8. **Design sweep:** #173, then #55, #86.
 9. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).

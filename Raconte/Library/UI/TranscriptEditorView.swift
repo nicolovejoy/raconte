@@ -14,8 +14,10 @@ import SwiftUI
 /// (Task 8), which is what the footer points at.
 ///
 /// A full-screen push rather than a sheet (ruling Q9, keyboard-first on iPad/Mac): ⌘S
-/// flushes, ⌘Return and Esc finish. No find/replace, no word count, and no editor-owned undo
-/// stack in v1 — the system text view's own undo is whatever it is.
+/// flushes, ⌘Return and Esc finish. Find is the system find bar (`.findNavigator`), opened by
+/// the toolbar's Find button and ⌘F; its replace is an ordinary edit and reaches the model
+/// through `onChange(of: model.text)`. No word count, and no editor-owned undo stack in v1 —
+/// the system text view's own undo is whatever it is.
 struct TranscriptEditorView: View {
     @Bindable var model: TranscriptEditorModel
     let library: LibraryScreenModel
@@ -31,6 +33,9 @@ struct TranscriptEditorView: View {
 
     /// `done()` refused. The screen stays, and says why.
     @State private var saveFailed = false
+
+    /// The system find bar over the text view.
+    @State private var findShown = false
 
     /// The editing area's own width: a window or iPad split can be narrow on a wide device.
     @State private var editingWidth: CGFloat = 0
@@ -53,6 +58,15 @@ struct TranscriptEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
+            if showsEditingBody {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { findShown.toggle() } label: {
+                        Label("Find", systemImage: "magnifyingglass")
+                    }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .accessibilityIdentifier("editor.find")
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { finish() }
                     .keyboardShortcut(.defaultAction)      // ⌘Return
@@ -102,6 +116,14 @@ struct TranscriptEditorView: View {
 
     // MARK: - Editing
 
+    /// The editing body (and so Find) is up in these two states only.
+    private var showsEditingBody: Bool {
+        switch model.state {
+        case .editing, .failed: true
+        case .loading, .readOnly: false
+        }
+    }
+
     private var showsPhotos: Bool {
         EditorPhotoRule.showsPhotos(editorWidth: editingWidth, photoCount: images.count,
                                     isPhone: EditorPhotoRule.isPhone)
@@ -145,6 +167,7 @@ struct TranscriptEditorView: View {
 
             TextEditor(text: $model.text)
                 .font(TypeRole.reading.font)
+                .findNavigator(isPresented: $findShown)
                 .focused($textFocused)
                 .defaultFocus($textFocused, true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

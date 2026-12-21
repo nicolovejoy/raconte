@@ -126,4 +126,31 @@ final class TranscriptEditorUITests: XCTestCase {
             return current.exists && current.label.contains("and I corrected them")
         }
     }
+
+    /// Find: the toolbar's Find button opens the system find bar over the text view. The bar's
+    /// own search field is what is asserted, not anything that exists before the press, and
+    /// typing into it must leave the editor's text alone.
+    func testFindButtonOpensTheFindBarOverTheText() throws {
+        let app = launchApp()
+        openSeededEntry(app)
+        press(openEditRow(app))
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        waitUntil(15, "editor never loaded the current text") {
+            textView.value as? String == "the machine heard these words"
+        }
+
+        let find = app.buttons["editor.find"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 10), "no Find button")
+        press(find)
+
+        let field = app.searchFields["find.searchField"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the find bar never appeared")
+        press(field)
+        field.typeText("heard")
+
+        XCTAssertEqual(textView.value as? String, "the machine heard these words",
+                       "typing in the find bar changed the text")
+    }
 }

@@ -228,7 +228,13 @@ final class TranscriptEditorUITests: XCTestCase {
 
         let picker = app.descendants(matching: .any).matching(identifier: "journalPicker.sheet").firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 10), "the journal picker never opened")
-        app.navigationBars["Choose Journal"].firstMatch.swipeDown()
+        // Retries: a single drag sometimes lands while the sheet is still settling and does not dismiss it.
+        let bar = app.navigationBars["Choose Journal"].firstMatch
+        for _ in 0..<4 where picker.exists {
+            let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 400)))
+            if picker.waitForNonExistence(timeout: 3) { break }
+        }
         XCTAssertTrue(picker.waitForNonExistence(timeout: 10), "the journal picker never closed")
 
         XCTAssertTrue(textView.exists, "the editor left the screen")

@@ -22,10 +22,15 @@ struct TranscriptEditorView: View {
     @Bindable var model: TranscriptEditorModel
     let library: LibraryScreenModel
     let captureID: String
+    /// The entry as the screen underneath last read it, for the journal and date strip.
+    let item: EntryListItem
     /// The entry's photos, shown beside the text when there is room (`EditorPhotoRule`).
     let images: [ImageSidecar]
     /// Where the photos are scrolled to, shared with the entry screen underneath.
     @Binding var photoPlace: PhotoColumnPlace?
+    /// Runs after a journal or date change, so `item` catches up. It must not touch the
+    /// transcript or its draft: the edit in progress stays as it is.
+    let onMetadataChanged: () async -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -36,6 +41,10 @@ struct TranscriptEditorView: View {
 
     /// The system find bar over the text view.
     @State private var findShown = false
+
+    /// The journal picker and backdate sheet, this screen's own: the entry screen beneath
+    /// owns another, and the two never ask for a sheet at once.
+    @State private var metadata = EntryMetadataPresenter()
 
     /// The editing area's own width: a window or iPad split can be narrow on a wide device.
     @State private var editingWidth: CGFloat = 0
@@ -53,7 +62,7 @@ struct TranscriptEditorView: View {
                 editingBody
             }
         }
-        .navigationTitle("Edit transcript")
+        .navigationTitle("Edit entry")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -112,6 +121,38 @@ struct TranscriptEditorView: View {
         } message: {
             Text("Your words are still here on screen. Try Done again.")
         }
+        .modifier(EntryMetadataSheets(presenter: metadata, model: library, captureID: captureID,
+                                      item: item, idPrefix: "editor", onChanged: onMetadataChanged))
+    }
+
+    // MARK: - Journal and date
+
+    /// Journal and date, editable whatever the transcript's state. Each change is written
+    /// when it is made (`EntryMetadataSheets`), so a pop loses nothing.
+    private var metadataStrip: some View {
+        HStack(spacing: 20) {
+            stripButton(item.journal?.name ?? "Unfiled", systemImage: "book.closed",
+                        identifier: "editor.journal") { metadata.openJournalPicker() }
+            stripButton(EntryDetailView.navigationTitleText(for: item), systemImage: "calendar",
+                        identifier: "editor.date") { metadata.openBackdate(for: item) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func stripButton(_ title: String, systemImage: String, identifier: String,
+                             action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .lineLimit(1)
+                #if os(iOS)
+                .frame(minHeight: 44)
+                #endif
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(TypeRole.label.font)
+        .foregroundStyle(InkTone.inkSecondary.color)
+        .accessibilityIdentifier(identifier)
     }
 
     // MARK: - Editing
@@ -147,6 +188,8 @@ struct TranscriptEditorView: View {
 
     private var textColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
+            metadataStrip
+
             if model.resumedFromDraft {
                 notice("Picking up where you left off — this is your unsaved edit, "
                        + "not the recording’s transcript.")
@@ -192,6 +235,8 @@ struct TranscriptEditorView: View {
     private func readOnlyBody(_ editability: EntryChainSnapshot.Editability) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                metadataStrip
+
                 Text(TranscriptEditorModel.readOnlySentence(editability))
                     .accessibilityIdentifier("editor.readOnlyReason")
 

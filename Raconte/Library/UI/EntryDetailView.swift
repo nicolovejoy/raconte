@@ -45,20 +45,14 @@ struct EntryDetailView: View {
     @State private var cursor: SearchMatchCursor?
     /// #194: the arrival scroll to the first match has happened. It happens once per screen.
     @State private var arrivedAtMatch = false
-    @State private var showingBackdatePicker = false
-    @State private var backdateDraft = Date()
-    @State private var backdatePrecisionDraft: DatePrecision = .day
     @State private var showingTrashConfirmation = false
     /// Task 5 (#55): the `⋯` sheet gathering journal/backdate/add-image/edit/mark-voices/
     /// revision-history/trash. Task 6 removed the old in-body sections this duplicated —
     /// it is now their only home.
     @State private var showingInfoSheet = false
-    @State private var showingJournalPicker = false
-    /// Task 10 (#18): sheet-then-alert dance for `JournalPickerSheet`'s "New Journal…"
-    /// row — same shape as `pendingInfoAction` below, one step down.
-    @State private var pendingNewJournalPrompt = false
-    @State private var showingNewJournalPrompt = false
-    @State private var draftJournalName = ""
+    /// The journal picker, the backdate sheet and their alerts (`EntryMetadataSheets`). The
+    /// editor pushed over this screen owns its own, so the two never ask for one at once.
+    @State private var metadata = EntryMetadataPresenter()
     /// One row's tap dismisses the info sheet and then, once the dismissal actually
     /// completes, opens the destination that row named — iOS needs the first
     /// presentation to finish before a second one can begin, so the follow-on flag
@@ -75,7 +69,7 @@ struct EntryDetailView: View {
     @State private var showingEditor = false
     /// A save the editor refused on its way out (Gate A Critical 1). The editor's own screen
     /// has already popped by then, so the detail screen is the only surface left that can say
-    /// so — the same reason `trashFailed`/`moveFailed`/`backdateFailed` live here.
+    /// so — the same reason `trashFailed` lives here.
     @State private var editSaveFailed = false
     @State private var editSaveFailureReason = ""
     @State private var editorModel: TranscriptEditorModel
@@ -93,8 +87,6 @@ struct EntryDetailView: View {
     /// swallowed-`try?` family as `TrashView.permanentDeleteFailed`, which the owner hit
     /// on device with a "Move to Trash" that silently didn't take.
     @State private var trashFailed = false
-    @State private var moveFailed = false
-    @State private var backdateFailed = false
 
     /// image capture plan Task 6. Fetched via `LibraryScreenModel.images(for:)`
     /// specifically (not `item.images`, which the scan already populates) because an
@@ -270,8 +262,9 @@ struct EntryDetailView: View {
             }
         }
         .navigationDestination(isPresented: $showingEditor) {
-            TranscriptEditorView(model: editorModel, library: model, captureID: captureID, images: images,
-                                 photoPlace: $photoPlace)
+            TranscriptEditorView(model: editorModel, library: model, captureID: captureID, item: item,
+                                 images: images, photoPlace: $photoPlace,
+                                 onMetadataChanged: refreshItem)
         }
         // The editor writes through the store directly and deliberately does NOT rescan on
         // every debounce fire; the library rows catch up once, here, when it closes.
@@ -340,52 +333,8 @@ struct EntryDetailView: View {
                 onTrash: { pendingInfoAction = .trash; showingInfoSheet = false }
             )
         }
-        // Task 10 (#18): `JournalPickerSheet` replaces the temporary confirmation
-        // dialog Task 5 left here. Outer ScrollView level, same as `showingInfoSheet`
-        // above — never a Form/List Section (repo memory: a `.sheet` on a Section
-        // silently never presents on iOS 26).
-        .sheet(isPresented: $showingJournalPicker, onDismiss: {
-            guard pendingNewJournalPrompt else { return }
-            pendingNewJournalPrompt = false
-            draftJournalName = ""
-            showingNewJournalPrompt = true
-        }) {
-            JournalPickerSheet(
-                journals: model.journals,
-                covers: model.journalCovers,
-                currentJournalID: item.journalID,
-                dateLine: { model.dateLine(forJournal: $0) },
-                entryCount: { model.entryCount(forJournal: $0) },
-                onSelect: { journalID in
-                    Task {
-                        if !(await model.moveEntry(captureID, toJournal: journalID)) { moveFailed = true }
-                        await refresh()
-                    }
-                },
-                onNewJournal: { pendingNewJournalPrompt = true })
-        }
-        // Sheet-then-alert dance, same shape as `performPendingInfoAction`: a tap on
-        // "New Journal…" inside `JournalPickerSheet` sets `pendingNewJournalPrompt`
-        // while the sheet is still dismissing; `onDismiss:` above promotes it into
-        // this alert once iOS has actually finished tearing the sheet down. Creates
-        // through `model.journalStore` directly (already a public `let` on
-        // `LibraryScreenModel`) rather than adding new model API for this one path,
-        // then `model.rescan()` before moving the entry so the new journal is durable
-        // first — same ordering `CaptureScreenModel.createJournal` uses.
-        .alert("New Journal", isPresented: $showingNewJournalPrompt) {
-            TextField("Journal name", text: $draftJournalName)
-                .accessibilityIdentifier("detail.newJournalNameField")
-            Button("Create") {
-                Task {
-                    guard let created = try? await model.journalStore.create(name: draftJournalName) else { return }
-                    await model.rescan()
-                    if !(await model.moveEntry(captureID, toJournal: created.id)) { moveFailed = true }
-                    await refresh()
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-        .sheet(isPresented: $showingBackdatePicker) { backdateSheet }
+        .modifier(EntryMetadataSheets(presenter: metadata, model: model, captureID: captureID,
+                                      item: item, idPrefix: "detail", onChanged: refresh))
         #if os(iOS)
         .sheet(isPresented: $showingImagePicker) { imagePickerSheet }
         #endif
@@ -415,11 +364,6 @@ struct EntryDetailView: View {
         } message: {
             Text("The change didn’t save. Try again.")
         }
-        .alert("Couldn’t move this entry", isPresented: $moveFailed) {
-            Button("OK") { moveFailed = false }
-        } message: {
-            Text("The change didn’t save. Try again.")
-        }
         .alert("Your edit didn’t save", isPresented: $editSaveFailed) {
             // Offered first because it is the only thing that recovers the words: the editor
             // model lives as long as this screen, so re-entering still has them (`open()`
@@ -432,11 +376,6 @@ struct EntryDetailView: View {
             // be the thing that erased them (re-review Important).
             Text("\(editSaveFailureReason)\n\nYour words are still here, unsaved. Reopen the "
                  + "editor to see them and try again — they’ll be lost if you leave this entry.")
-        }
-        .alert("Couldn’t save the backdate", isPresented: $backdateFailed) {
-            Button("OK") { backdateFailed = false }
-        } message: {
-            Text("The change didn’t save. Try again.")
         }
         .alert("Couldn’t Use That Photo", isPresented: $imageAddFailed) {
             Button("OK", role: .cancel) {}
@@ -535,6 +474,14 @@ struct EntryDetailView: View {
                                                   captureID: captureID)
         }
         images = await model.images(for: captureID)
+    }
+
+    /// The editor's metadata callback: adopts the model's copy of `item` and nothing else.
+    /// Not `refresh()`, which runs `recoverStaleDraftBeforeRead` and so closes a draft left
+    /// idle past the session limit — the draft of the editing session still open on top of
+    /// this screen. The editor's own close runs the full `refresh()` once it pops.
+    private func refreshItem() async {
+        if let latest = model.item(captureID) { item = latest }
     }
 
     // MARK: #194 search matches
@@ -694,7 +641,7 @@ struct EntryDetailView: View {
             Text(text)
                 .font(TypeRole.headline.font)
                 .contentShape(Rectangle())
-                .onTapGesture { openBackdateSheet() }
+                .onTapGesture { metadata.openBackdate(for: item) }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Entry date, \(text)")
                 .accessibilityIdentifier("detail.originalDate")
@@ -716,8 +663,8 @@ struct EntryDetailView: View {
         guard let action = pendingInfoAction else { return }
         pendingInfoAction = nil
         switch action {
-        case .journal: showingJournalPicker = true
-        case .backdate: openBackdateSheet()
+        case .journal: metadata.openJournalPicker()
+        case .backdate: metadata.openBackdate(for: item)
         case .addImage:
             switch ImagePickRoute.captureImage(isMac: ImagePickRoute.isMac) {
             case .sheet: showingImagePicker = true
@@ -730,60 +677,6 @@ struct EntryDetailView: View {
         case .trash: showingTrashConfirmation = true
         }
     }
-
-    /// Shared by the standalone button (no backdate yet) and the tappable date row
-    /// (backdate set) — both open the same sheet pre-filled from the current value.
-    private func openBackdateSheet() {
-        // `anchorDate`, not `effectiveDate`: both currently agree (there is no
-        // "unnormalized" `Date` left to prefer — `PartialDate` never carried more
-        // precision than it declares), but anchoring explicitly here keeps this call
-        // site correct if `effectiveDate` ever grows a different rule.
-        backdateDraft = item.originalDate?.anchorDate(calendar: .gregorianCurrent) ?? item.capturedAt
-        backdatePrecisionDraft = item.originalDatePrecision
-        showingBackdatePicker = true
-    }
-
-    private var backdateSheet: some View {
-        NavigationStack {
-            PrecisionDatePicker(date: $backdateDraft, precision: $backdatePrecisionDraft,
-                                idPrefix: "detail", dayPickerStyle: .graphical)
-                .padding()
-                .accessibilityIdentifier("detail.backdatePicker")
-                .navigationTitle("Backdate")
-                .toolbar {
-                    if item.isBackdated {
-                        ToolbarItem(placement: .destructiveAction) {
-                            Button("Remove backdate", role: .destructive) {
-                                showingBackdatePicker = false
-                                Task {
-                                    if !(await model.setBackdate(captureID, to: nil)) { backdateFailed = true }
-                                    await refresh()
-                                }
-                            }
-                            .accessibilityIdentifier("detail.clearBackdateButton")
-                        }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            let date = backdateDraft
-                            let precision = backdatePrecisionDraft
-                            showingBackdatePicker = false
-                            Task {
-                                if !(await model.setBackdate(captureID, to: date, precision: precision)) {
-                                    backdateFailed = true
-                                }
-                                await refresh()
-                            }
-                        }
-                        .accessibilityIdentifier("detail.backdateSave")
-                    }
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { showingBackdatePicker = false }
-                    }
-                }
-        }
-    }
-
 
     // MARK: - Playback
 

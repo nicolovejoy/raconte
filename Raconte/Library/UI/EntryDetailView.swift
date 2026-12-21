@@ -9,11 +9,11 @@ import UniformTypeIdentifiers
 /// `LibraryScreenModel`, which owns the one `EntryMetadataStore` instance both this screen
 /// and the library list read and write through.
 ///
-/// Holds its own `item` rather than reading `model.item(captureID)` directly: after a
-/// journal reassignment the entry may fall outside the library's current filter scope and
-/// vanish from `model.items` entirely, but the detail screen the owner is looking at must
-/// keep showing it. `refresh()` adopts the model's copy when it still has one and otherwise
-/// keeps the last-known state.
+/// Holds its own `item` rather than reading `model.item(captureID)` directly, so the screen
+/// keeps showing the entry between refreshes. `model.item(_:)` resolves an entry outside the
+/// library's current filter scope too (it falls back to `allEntries`, then `trashed`) and is
+/// nil only for a permanently deleted or never-scanned entry. `refresh()` adopts the model's
+/// copy when it has one and otherwise keeps the last-known state.
 struct EntryDetailView: View {
     let model: LibraryScreenModel
     let captureID: String
@@ -88,12 +88,8 @@ struct EntryDetailView: View {
     /// on device with a "Move to Trash" that silently didn't take.
     @State private var trashFailed = false
 
-    /// image capture plan Task 6. Fetched via `LibraryScreenModel.images(for:)`
-    /// specifically (not `item.images`, which the scan already populates) because an
-    /// unfiled/newly-created entry can fall outside the library's current filter scope
-    /// — see this file's own doc comment on why `item` sometimes goes stale — in which
-    /// case `refresh()`'s `model.item(captureID)` lookup returns nil and `item` is
-    /// never updated at all. A direct `images(for:)` read stays correct regardless.
+    /// image capture plan Task 6. Fetched via `LibraryScreenModel.images(for:)`, which reads
+    /// the image store directly, not from `item.images`, which holds what the last scan saw.
     @State private var images: [ImageSidecar] = []
     /// iOS: "Capture Image…" opens `ImageCapturePickerSheet`. The Mac opens the file chooser
     /// directly (#210, `showingDirectImagePick`); `ImagePickRoute.captureImage` picks which.

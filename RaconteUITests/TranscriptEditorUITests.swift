@@ -182,9 +182,7 @@ final class TranscriptEditorUITests: XCTestCase {
         let dateBefore = date.label
         press(date)
 
-        // Not by `editor.backdatePrecision`: the sheet's `editor.backdatePicker` sits on the
-        // picker's container and overwrites the identifiers inside it.
-        let year = app.segmentedControls.buttons["Year"].firstMatch
+        let year = app.segmentedControls["editor.backdatePrecision"].buttons["Year"].firstMatch
         XCTAssertTrue(year.waitForExistence(timeout: 10), "the backdate sheet never opened")
         press(year)
         let save = app.buttons["editor.backdateSave"].firstMatch

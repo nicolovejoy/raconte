@@ -113,7 +113,6 @@ struct EntryMetadataSheets: ViewModifier {
             PrecisionDatePicker(date: $presenter.backdateDraft, precision: $presenter.backdatePrecisionDraft,
                                 idPrefix: idPrefix, dayPickerStyle: .graphical)
                 .padding()
-                .accessibilityIdentifier("\(idPrefix).backdatePicker")
                 .navigationTitle("Backdate")
                 .toolbar {
                     if item.isBackdated {

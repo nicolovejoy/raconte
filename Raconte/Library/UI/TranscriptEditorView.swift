@@ -112,7 +112,7 @@ struct TranscriptEditorView: View {
         } message: {
             Text("Your words are still here on screen. Try Done again.")
         }
-        .modifier(EntryMetadataSheets(presenter: metadata, model: library, captureID: captureID,
+        .modifier(EntryMetadataSheets(presenter: metadata, model: library,
                                       item: item, idPrefix: "editor", onChanged: onMetadataChanged))
     }
 

@@ -329,7 +329,7 @@ struct EntryDetailView: View {
                 onTrash: { pendingInfoAction = .trash; showingInfoSheet = false }
             )
         }
-        .modifier(EntryMetadataSheets(presenter: metadata, model: model, captureID: captureID,
+        .modifier(EntryMetadataSheets(presenter: metadata, model: model,
                                       item: item, idPrefix: "detail", onChanged: refresh))
         #if os(iOS)
         .sheet(isPresented: $showingImagePicker) { imagePickerSheet }

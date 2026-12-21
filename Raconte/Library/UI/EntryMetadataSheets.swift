@@ -41,14 +41,14 @@ final class EntryMetadataPresenter {
 /// Attaches the journal picker, the "New Journal" alert, the backdate sheet and the two
 /// failure alerts that `EntryMetadataPresenter` drives. Every change is written when it is
 /// made — the editor that uses this can be popped without warning. `onChanged` runs after
-/// each write, whether or not it succeeded.
+/// each write, whether or not it succeeded, except on the New Journal path: a throwing
+/// `journalStore.create` returns without calling it.
 ///
 /// Attach it to the screen's outer view, never a Form/List Section (a `.sheet` on a Section
 /// silently never presents on iOS 26).
 struct EntryMetadataSheets: ViewModifier {
     @Bindable var presenter: EntryMetadataPresenter
     let model: LibraryScreenModel
-    let captureID: String
     let item: EntryListItem
     let idPrefix: String
     let onChanged: () async -> Void
@@ -69,7 +69,7 @@ struct EntryMetadataSheets: ViewModifier {
                     entryCount: { model.entryCount(forJournal: $0) },
                     onSelect: { journalID in
                         Task {
-                            if !(await model.moveEntry(captureID, toJournal: journalID)) {
+                            if !(await model.moveEntry(item.captureID, toJournal: journalID)) {
                                 presenter.moveFailed = true
                             }
                             await onChanged()
@@ -87,7 +87,7 @@ struct EntryMetadataSheets: ViewModifier {
                     Task {
                         guard let created = try? await model.journalStore.create(name: presenter.draftJournalName) else { return }
                         await model.rescan()
-                        if !(await model.moveEntry(captureID, toJournal: created.id)) {
+                        if !(await model.moveEntry(item.captureID, toJournal: created.id)) {
                             presenter.moveFailed = true
                         }
                         await onChanged()
@@ -120,7 +120,7 @@ struct EntryMetadataSheets: ViewModifier {
                             Button("Remove backdate", role: .destructive) {
                                 presenter.showingBackdatePicker = false
                                 Task {
-                                    if !(await model.setBackdate(captureID, to: nil)) {
+                                    if !(await model.setBackdate(item.captureID, to: nil)) {
                                         presenter.backdateFailed = true
                                     }
                                     await onChanged()
@@ -135,7 +135,7 @@ struct EntryMetadataSheets: ViewModifier {
                             let precision = presenter.backdatePrecisionDraft
                             presenter.showingBackdatePicker = false
                             Task {
-                                if !(await model.setBackdate(captureID, to: date, precision: precision)) {
+                                if !(await model.setBackdate(item.captureID, to: date, precision: precision)) {
                                     presenter.backdateFailed = true
                                 }
                                 await onChanged()

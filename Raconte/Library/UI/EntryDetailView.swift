@@ -605,16 +605,6 @@ struct EntryDetailView: View {
 
     // MARK: - Dates
 
-    /// Whether the standalone "Backdate this entry…" button renders (issue #49, owner-
-    /// ruled option 1). Once a backdate is set the button disappears entirely — the
-    /// displayed date itself becomes the edit affordance (see `navigationTitleView`,
-    /// which now carries that row) — so this is simply "not yet backdated". Pulled out as its own
-    /// pure function, same reasoning as `transcriptDisplay` above: a name a test can
-    /// call directly, so both directions pin without a view-inspection harness.
-    static func backdateButtonVisible(for item: EntryListItem) -> Bool {
-        !item.isBackdated
-    }
-
     /// The nav title text (owner ask 2026-08-14, issue #48 follow-up): weekday +
     /// abbreviated date when the backdate is day-precision, otherwise just the date —
     /// `EntryListItem.weekdayText` already enforces that precision rule (nil for
@@ -728,7 +718,7 @@ struct EntryDetailView: View {
     static func playbackSectionVisible(hasAudio: Bool) -> Bool { hasAudio }
 
     /// Task 6 (#55): whether the images strip renders at all. Pure, same reasoning as
-    /// `playbackSectionVisible`/`backdateButtonVisible` above — a name a test can call
+    /// `playbackSectionVisible` above — a name a test can call
     /// directly. "Add Image…" moved to the info sheet, so there is no in-body affordance
     /// left to keep an empty section around for; an entry with no images now shows
     /// nothing here at all, and images become the primary, first content the moment

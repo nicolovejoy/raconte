@@ -4,8 +4,7 @@ import XCTest
 /// Issue #48 follow-up (owner ask 2026-08-14): the weekday moved out of a standalone
 /// caption row and into the nav title itself, so it reads "up there" next to the date
 /// instead of buried below the (now-removed) redundant "Entry date" row. Pins the pure
-/// composition `EntryDetailView.navigationTitleText`, same reasoning as
-/// `EntryDetailViewBackdateAffordanceTests`.
+/// composition `EntryDetailView.navigationTitleText`.
 final class EntryDetailViewNavigationTitleTests: XCTestCase {
 
     private func item(originalDate: PartialDate?) -> EntryListItem {

@@ -1149,7 +1149,7 @@ final class LibraryScreenModelTests: XCTestCase {
     /// overwhelmingly common case — must take the nonisolated `hasDraft` fast path and do
     /// NO store-actor work at all, so entry-open never queues behind an in-flight
     /// launch-time corpus walk holding the revision-store actor (the exact regression the
-    /// T6c comment at `EntryDetailView.swift:99-104` already warns about for
+    /// T6c comment in `EntryDetailView.refresh()` already warns about for
     /// `promoteIfNeeded`).
     ///
     /// **Gate B Important 2 — this test used to assert a tautology.** It checked only the

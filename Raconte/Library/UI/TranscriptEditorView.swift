@@ -67,15 +67,6 @@ struct TranscriptEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
-            if showsEditingBody {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { findShown.toggle() } label: {
-                        Label("Find", systemImage: "magnifyingglass")
-                    }
-                    .keyboardShortcut("f", modifiers: .command)
-                    .accessibilityIdentifier("editor.find")
-                }
-            }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { finish() }
                     .keyboardShortcut(.defaultAction)      // ⌘Return
@@ -157,14 +148,6 @@ struct TranscriptEditorView: View {
 
     // MARK: - Editing
 
-    /// The editing body (and so Find) is up in these two states only.
-    private var showsEditingBody: Bool {
-        switch model.state {
-        case .editing, .failed: true
-        case .loading, .readOnly: false
-        }
-    }
-
     private var showsPhotos: Bool {
         EditorPhotoRule.showsPhotos(editorWidth: editingWidth, photoCount: images.count,
                                     isPhone: EditorPhotoRule.isPhone)
@@ -184,6 +167,16 @@ struct TranscriptEditorView: View {
         }
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { editingWidth = $0 }
+        // Here rather than in `body`'s toolbar, so Find is up exactly while the text is.
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { findShown.toggle() } label: {
+                    Label("Find", systemImage: "magnifyingglass")
+                }
+                .keyboardShortcut("f", modifiers: .command)
+                .accessibilityIdentifier("editor.find")
+            }
+        }
     }
 
     private var textColumn: some View {

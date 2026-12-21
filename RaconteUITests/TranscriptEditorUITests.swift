@@ -145,6 +145,7 @@ final class TranscriptEditorUITests: XCTestCase {
         XCTAssertTrue(find.waitForExistence(timeout: 10), "no Find button")
         press(find)
 
+        // UIKit's own find-bar identifier, found in `app.debugDescription`; an OS update may change it.
         let field = app.searchFields["find.searchField"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the find bar never appeared")
         press(field)

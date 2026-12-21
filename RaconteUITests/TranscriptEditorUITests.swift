@@ -155,9 +155,12 @@ final class TranscriptEditorUITests: XCTestCase {
                        "typing in the find bar changed the text")
     }
 
-    /// Journal and date in the editor: a date change through the editor's own sheet is
-    /// written at once, and the words typed before it stay in the editor, unsaved-or-not, to
-    /// reach the entry screen on Done.
+    /// Journal and date in the editor: changing the date through the editor's own sheet writes
+    /// the new date at once, and the words typed before that are still in the editor
+    /// afterwards, still to be carried to the entry screen on Done. The ` EXTRA` assertion
+    /// does not tell `refreshItem` from `refresh` (a draft seconds old is never stale, so
+    /// either one would keep the text); the date button's label changing is what proves the
+    /// write.
     func testChangingTheDateInTheEditorKeepsTheTypedText() throws {
         let app = launchApp()
         openSeededEntry(app)

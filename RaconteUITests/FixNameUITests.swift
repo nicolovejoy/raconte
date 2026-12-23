@@ -87,10 +87,14 @@ final class FixNameUITests: XCTestCase {
         let result = app.buttons["search.result.\(firstCaptureID)"].firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 15), "searching the new spelling does not find the entry")
         result.tap()
-        let transcript = app.staticTexts["detail.transcript.text"].firstMatch
-        XCTAssertTrue(transcript.waitForExistence(timeout: 15), "the entry's transcript never rendered")
-        XCTAssertTrue(transcript.label.contains("Ellen came by. Ellen stayed."),
-                      "the entry does not carry the new spelling: \(transcript.label)")
+        let deadline = Date().addingTimeInterval(15)
+        while entryTranscriptText(app) == nil, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        let transcript = entryTranscriptText(app)
+        XCTAssertNotNil(transcript, "the entry's transcript never rendered")
+        XCTAssertTrue(transcript?.contains("Ellen came by. Ellen stayed.") == true,
+                      "the entry does not carry the new spelling: \(transcript ?? "nil")")
     }
 
     func testNothingToChangeSaysSo() {

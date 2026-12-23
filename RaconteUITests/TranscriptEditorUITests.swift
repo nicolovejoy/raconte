@@ -67,8 +67,7 @@ final class TranscriptEditorUITests: XCTestCase {
         press(back)
 
         waitUntil(25, "backing out dropped the edit") {
-            let current = app.staticTexts["detail.transcript.text"].firstMatch
-            return current.exists && current.label.contains("kept on the way out")
+            entryTranscriptText(app)?.contains("kept on the way out") == true
         }
     }
 
@@ -122,8 +121,7 @@ final class TranscriptEditorUITests: XCTestCase {
         // Back on the detail screen, showing what was typed. The Done path awaits the write
         // before dismissing, so the text is on disk by the time this can pass.
         waitUntil(25, "the detail screen never showed the edited text") {
-            let current = app.staticTexts["detail.transcript.text"].firstMatch
-            return current.exists && current.label.contains("and I corrected them")
+            entryTranscriptText(app)?.contains("and I corrected them") == true
         }
     }
 
@@ -203,8 +201,7 @@ final class TranscriptEditorUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button")
         press(done)
         waitUntil(25, "the entry screen never showed the typed text") {
-            let current = app.staticTexts["detail.transcript.text"].firstMatch
-            return current.exists && current.label.contains("EXTRA")
+            entryTranscriptText(app)?.contains("EXTRA") == true
         }
     }
 

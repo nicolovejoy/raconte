@@ -680,4 +680,102 @@ final class TranscriptAttributionTests: XCTestCase {
         XCTAssertTrue(paragraphs.allSatisfy { $0.spanRange == nil },
                       "the committed/pieces path never populates spanRange")
     }
+
+    // MARK: - Typed breaks (reader-typed-breaks plan, Task 1)
+
+    private func span(_ text: String, _ anchor: SpanAnchor, _ start: Int64, _ end: Int64) -> TranscriptSpan {
+        TranscriptSpan(text: text, anchor: anchor, frameStart: start, frameEnd: end)
+    }
+
+    private func paragraphMarker(_ frame: Int64, seq: Int) -> MarkerSnapping.SnappedMarker {
+        snapped(mark(frame, seq: seq, kind: .paragraph), at: frame)
+    }
+
+    private var choicesSpans: [TranscriptSpan] {
+        [span("choices.", .exact, 5_244_480, 5_267_520),
+         span("\n\nI", .inherited, 5_267_520, 5_385_600),
+         span("must", .exact, 5_385_600, 5_394_240),
+         span("go.", .exact, 5_394_240, 5_402_880)]
+    }
+
+    /// A span that begins with a typed line break wins the cut: both marks inside it
+    /// collapse to one break before it, and the break's own newlines are trimmed.
+    func testTwoMarksInsideASpanThatBeginsWithANewlineMakeOneBreakBeforeIt() {
+        let markers = [paragraphMarker(5_323_200, seq: 0), paragraphMarker(5_347_200, seq: 1)]
+
+        let paragraphs = TranscriptAttribution.attribute(spans: choicesSpans, snapped: markers)
+
+        XCTAssertEqual(paragraphs.map(\.text), ["choices.", "I must go."])
+        XCTAssertEqual(paragraphs.map(\.spanRange), [0..<1, 1..<4])
+        XCTAssertFalse(paragraphs[1].hasApproximateBoundary)
+    }
+
+    /// The old nearer-edge rule would cut AFTER this span (the mark is nearer its end).
+    func testAMarkNearerTheEndOfANewlineLeadingSpanStillCutsBeforeIt() {
+        let paragraphs = TranscriptAttribution.attribute(spans: choicesSpans,
+                                                         snapped: [paragraphMarker(5_380_000, seq: 0)])
+
+        XCTAssertEqual(paragraphs.map(\.text), ["choices.", "I must go."])
+    }
+
+    /// A span ending in a newline takes the cut after it, even when the mark is nearer
+    /// its start.
+    func testAMarkInsideASpanThatEndsWithANewlineCutsAfterIt() {
+        let spans = [span("one", .exact, 0, 100),
+                     span("two.\n\n", .inherited, 100, 300),
+                     span("three", .exact, 300, 400)]
+
+        let paragraphs = TranscriptAttribution.attribute(spans: spans, snapped: [paragraphMarker(120, seq: 0)])
+
+        XCTAssertEqual(paragraphs.map(\.text), ["one two.", "three"])
+        XCTAssertEqual(paragraphs.map(\.hasApproximateBoundary), [false, false])
+    }
+
+    /// Only the break's own newlines go; whitespace after the last newline is kept.
+    func testALeadingIndentAfterATypedBreakIsKept() {
+        let spans = [span("one.", .exact, 0, 100),
+                     span("\n\n\tAm", .inherited, 100, 300),
+                     span("I", .exact, 300, 400)]
+
+        let paragraphs = TranscriptAttribution.attribute(spans: spans, snapped: [paragraphMarker(200, seq: 0)])
+
+        XCTAssertEqual(paragraphs.map(\.text), ["one.", "\tAm I"])
+    }
+
+    /// A zero-length newline span is swept into the preceding group; its newlines are
+    /// trimmed from that group's tail.
+    func testAnUnplaceableNewlineSpanSweptIntoThePrecedingParagraphIsTrimmed() {
+        let spans = [span("one.", .exact, 0, 100),
+                     span("\n\n", .inherited, 100, 100),
+                     span("two", .exact, 200, 300)]
+
+        let paragraphs = TranscriptAttribution.attribute(spans: spans, snapped: [paragraphMarker(150, seq: 0)])
+
+        XCTAssertEqual(paragraphs.map(\.text), ["one.", "two"])
+    }
+
+    /// Guard: one group is never trimmed, so a no-marker call still reproduces the
+    /// join byte for byte.
+    func testNoMarkersLeavesLeadingAndTrailingNewlinesAlone() {
+        let spans = [span("\none", .inherited, 0, 100),
+                     span("two\n", .inherited, 100, 200)]
+
+        let paragraphs = TranscriptAttribution.attribute(spans: spans, snapped: [])
+
+        XCTAssertEqual(paragraphs.count, 1)
+        XCTAssertEqual(paragraphs[0].text, TranscriptText.join(["\none", "two\n"]))
+    }
+
+    /// Guard: a newline in the interior of a span is not a typed break; the nearer-edge
+    /// rule still applies and the cut is approximate.
+    func testAnInteriorNewlineIsUntouchedAndTheOldNearerEdgeRuleStillApplies() {
+        let spans = [span("a", .exact, 0, 100),
+                     span("life\nlater,", .inherited, 100, 300),
+                     span("b", .exact, 300, 400)]
+
+        let paragraphs = TranscriptAttribution.attribute(spans: spans, snapped: [paragraphMarker(120, seq: 0)])
+
+        XCTAssertEqual(paragraphs.map(\.text), ["a", "life\nlater, b"])
+        XCTAssertTrue(paragraphs[1].hasApproximateBoundary)
+    }
 }

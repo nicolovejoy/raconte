@@ -122,6 +122,13 @@ enum TranscriptAttribution {
     /// no earlier than the first placeable span, so they land in the very first group
     /// by the same structural reason.
     ///
+    /// Rule 2: a paragraph does not carry the break's own line breaks. Every group but
+    /// the first sheds a leading break (whitespace-and-newline run containing a newline:
+    /// everything through its LAST newline goes, whitespace after it stays); every group
+    /// but the last sheds a trailing whitespace-and-newline run that contains a newline.
+    /// A single group is never trimmed. `spanRange` is unchanged; interior newlines stay.
+    /// Trimming runs before the empty-text filter.
+    ///
     /// Text assembly is `TranscriptText.join` per group — the SAME rule
     /// `TranscriptChain.plainText` uses over a revision's spans — so a no-marker call
     /// (one group covering every span) reproduces `plainText(revision)` byte-for-byte:
@@ -156,7 +163,42 @@ enum TranscriptAttribution {
         paragraphs.append(spanParagraph(spans: spans, range: groupStart..<spans.count,
                                         voice: groupVoice, approximate: pendingApprox))
 
+        // Rule 2: a paragraph does not carry the break's own line breaks. "First" and
+        // "last" are the first and last GROUP, before the empty-text filter below.
+        let lastGroup = paragraphs.count - 1
+        for index in paragraphs.indices {
+            if index > 0 {
+                paragraphs[index].text = strippingLeadingBreak(paragraphs[index].text)
+            }
+            if index < lastGroup {
+                paragraphs[index].text = strippingTrailingBreak(paragraphs[index].text)
+            }
+        }
+
         return paragraphs.filter { !$0.text.isEmpty }
+    }
+
+    /// Removes a leading break: if the leading run of whitespace-and-newline characters
+    /// contains a newline, everything up to and including the LAST newline in that run
+    /// goes. Whitespace after that newline stays. A run with no newline is left alone.
+    private static func strippingLeadingBreak(_ text: String) -> String {
+        let run = text.prefix { $0.isWhitespace }
+        guard let lastNewline = run.lastIndex(where: { $0.isNewline }) else { return text }
+        return String(text[text.index(after: lastNewline)...])
+    }
+
+    /// Removes trailing whitespace and newlines, but only when that trailing run
+    /// contains a newline. A run with no newline is left alone.
+    private static func strippingTrailingBreak(_ text: String) -> String {
+        var end = text.endIndex
+        var sawNewline = false
+        while end > text.startIndex {
+            let previous = text.index(before: end)
+            guard text[previous].isWhitespace else { break }
+            sawNewline = sawNewline || text[previous].isNewline
+            end = previous
+        }
+        return sawNewline ? String(text[..<end]) : text
     }
 
     /// Whether a span's frame bounds are trustworthy enough to test a marker frame
@@ -177,6 +219,13 @@ enum TranscriptAttribution {
     /// Cut-position search restricted to the placeable spans, over the COMPACTED
     /// placeable-only index space (`0...placeableIndices.count`): a marker frame can
     /// only ever be tested against a span with real, non-zero-length bounds.
+    ///
+    /// Typed breaks win (reader-typed-breaks plan). Among the placeable spans that
+    /// strictly contain the frame: the first whose text BEGINS with a newline takes the
+    /// cut BEFORE it; else the first whose text ENDS with a newline takes the cut AFTER
+    /// it. Both are `structuralApprox: false` — the owner typed the break, so the cut is
+    /// where he put it. Otherwise the nearer-edge rule below applies to the first
+    /// containing span.
     ///
     /// The nearer-edge rule is the SAME idea as `cutIndex(forFrame:pieces:)`'s (text is
     /// never torn mid-word — a frame with no room on one side cuts at the other), but
@@ -200,10 +249,20 @@ enum TranscriptAttribution {
     private static func placeableCutPosition(
         forFrame frame: Int64, spans: [TranscriptSpan], placeableIndices: [Int]
     ) -> (position: Int, structuralApprox: Bool) {
-        if let insideAt = placeableIndices.firstIndex(where: { idx in
-            let span = spans[idx]
+        let containing = placeableIndices.indices.filter { at in
+            let span = spans[placeableIndices[at]]
             return span.frameStart! < frame && frame < span.frameEnd!
-        }) {
+        }
+        if !containing.isEmpty {
+            // Rule 1: a typed break wins the cut. The owner typed the newline, so the
+            // cut is where he put it, and is not approximate.
+            if let leading = containing.first(where: { startsWithNewline(spans[placeableIndices[$0]].text) }) {
+                return (leading, false)
+            }
+            if let trailing = containing.first(where: { endsWithNewline(spans[placeableIndices[$0]].text) }) {
+                return (trailing + 1, false)
+            }
+            let insideAt = containing[0]
             let span = spans[placeableIndices[insideAt]]
             if frame - span.frameStart! < span.frameEnd! - frame {
                 return (insideAt, true)       // nearer the start -> cut before the span
@@ -213,6 +272,14 @@ enum TranscriptAttribution {
         }
         let position = placeableIndices.firstIndex { spans[$0].frameStart! >= frame } ?? placeableIndices.count
         return (position, false)
+    }
+
+    private static func startsWithNewline(_ text: String) -> Bool {
+        text.first?.isNewline ?? false
+    }
+
+    private static func endsWithNewline(_ text: String) -> Bool {
+        text.last?.isNewline ?? false
     }
 
     /// Converts a placeable-space cut position back into a real index into `spans`. A
@@ -293,6 +360,9 @@ enum TranscriptAttribution {
     /// `paragraph(pieces:...)` above, there is no "whole record verbatim vs joined runs"
     /// distinction to make here — a `TranscriptSpan` is already the atomic text unit a
     /// revision's `plainText` itself joins, so one rule suffices.
+    ///
+    /// The text is the raw join: `attribute(spans:snapped:)` trims the break's own line
+    /// breaks afterwards (Rule 2), because only it knows which group is first or last.
     private static func spanParagraph(spans: [TranscriptSpan], range: Range<Int>,
                                       voice: String?, approximate: Bool) -> Paragraph {
         guard !range.isEmpty else {

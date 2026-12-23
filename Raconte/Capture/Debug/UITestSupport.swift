@@ -159,11 +159,12 @@ enum UITestImageSeed {
 }
 
 /// Three pre-made entries with real frame-bounded spans, two of them with a
-/// `markers.jsonl`, for the library UI tests that need several rows (paging, bulk select,
-/// trash linger, the entry info sheet), which count on there being three. `UITestEntrySeed`'s single span is `.none`-anchored
-/// (no frames at all — it never needed any for the editor), so it cannot stand in: a SEPARATE capture id rather
-/// than changing the shared fixture, since the editor's own UI tests assert the exact
-/// seeded text and span shape.
+/// `markers.jsonl`, for the library UI tests that need several rows (paging, bulk
+/// select, trash linger, the entry info sheet), which count on there being three.
+/// `UITestEntrySeed`'s single span is `.none`-anchored (no frames at all — it never
+/// needed any for the editor), so it cannot stand in: a SEPARATE capture id rather than
+/// changing the shared fixture, since the editor's own UI tests assert the exact seeded
+/// text and span shape.
 ///
 /// Three separate spans (`.inherited`, real bounds — the same shape promotion gives a
 /// capture with no runs, design §4.2) rather than one multi-run span. `captureID` has one

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The whole undo story (T7 Task 8, ruling Q1) — reached from the detail screen. Thin
-/// binding over `RevisionHistoryModel`, per the editor's and marker-correction screen's
-/// own precedent: no logic here, only layout.
+/// binding over `RevisionHistoryModel`, per the editor's own precedent: no logic here,
+/// only layout.
 struct RevisionHistoryView: View {
     @Bindable var model: RevisionHistoryModel
 

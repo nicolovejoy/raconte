@@ -251,8 +251,6 @@ final class TranscriptAttributionLoadTests: XCTestCase {
         XCTAssertEqual(transcript.text, "intro words answer words")
     }
 
-    // MARK: - Performance contract: the scanner never reads markers.jsonl
-
     // MARK: - A flagged revision carries its structure in its text
 
     /// A capture whose current revision is flagged (`textStructure == 1`), built through the
@@ -338,6 +336,8 @@ final class TranscriptAttributionLoadTests: XCTestCase {
         XCTAssertEqual(paragraphs.map(\.voice), [StructureMarker.Voice.bigNico, StructureMarker.Voice.littleNico],
                        "the mark at frame 30000 cuts the unflagged revision")
     }
+
+    // MARK: - Performance contract: the scanner never reads markers.jsonl
 
     func testLibraryScanDoesNotComputeAttribution() async throws {
         try writeManifest(idA)
@@ -514,11 +514,11 @@ final class TranscriptAttributionLoadTests: XCTestCase {
         XCTAssertEqual(retracted.text, "first part second part", "the underlying transcript text is unaffected")
     }
 
-    /// Correction records already on disk (written by earlier builds) are still read: a `correctionBoundaryAdd` anchored at the frame
-    /// where a span of `current.spans`, the spans-based attribution path's input (Task 5),
-    /// starts splits the rendered paragraphs there — not at the group's start.
-    /// Three separate `live.jsonl` records (not runs) so
-    /// promotion yields three separate placeable spans
+    /// Correction records already on disk (written by earlier builds) are still read: a
+    /// `correctionBoundaryAdd` anchored at the frame where a span of `current.spans`, the
+    /// spans-based attribution path's input (Task 5), starts splits the rendered
+    /// paragraphs there — not at the group's start. Three separate `live.jsonl` records
+    /// (not runs) so promotion yields three separate placeable spans
     /// (`TranscriptRevisionStore.spans(fromCommitted:)`'s no-runs branch) — the real
     /// chain, not a hand-built fixture, so a bug in how promotion assembles spans
     /// would also be caught.

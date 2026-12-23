@@ -125,10 +125,10 @@ enum MarkerCorrections {
         // Precedence: later record wins, by seq (review Important 1) — a correction
         // only overrides a `.voice` marker whose own `seq` it actually postdates.
         // Without this, a stale `.correctionVoice` at frame 0 would silently beat a
-        // NEWER voice-carrying add (`addOpeningVoice` always writes frame 0), which
-        // was unreachable before Task 1 (only a raw tap ever had kind == .voice, and a
-        // correction is always appended after the tap it targets) but is now a
-        // designed-in collision.
+        // NEWER voice-carrying add (earlier builds wrote an opening voice as a record
+        // at frame 0), which was unreachable before Task 1 (only a raw tap ever had
+        // kind == .voice, and a correction is always appended after the tap it
+        // targets) but is now a designed-in collision.
         effective = effective.map { marker in
             guard marker.kind == .voice,
                   let correction = voiceCorrectionsByFrame[marker.frame],

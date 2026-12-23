@@ -1,9 +1,10 @@
 import Foundation
 
 /// The disk seam the revision-history panel reads/writes through (T7 Task 8). The
-/// read is the SAME `chainSnapshot` every other T7 screen already uses (no new read — see `EntryChainSnapshot.orderedChain`'s doc
-/// comment), and `revert` is a plain `async throws` passthrough to
-/// `TranscriptRevisionStore.revert` via `LibraryScreenModel`.
+/// read is the SAME `chainSnapshot` every other T7 screen already uses (no new read —
+/// see `EntryChainSnapshot.orderedChain`'s doc comment), and `revert` is a plain
+/// `async throws` passthrough to `TranscriptRevisionStore.revert` via
+/// `LibraryScreenModel`.
 @MainActor
 protocol RevisionHistoryStore: AnyObject {
     func chainSnapshot(for captureID: String) async -> EntryChainSnapshot
@@ -14,7 +15,7 @@ protocol RevisionHistoryStore: AnyObject {
 /// The revision-history panel's whole behaviour (T7 Task 8, design §12.8 + §6.5).
 /// `RevisionHistoryView` is a thin binding over this — SwiftUI body rendering is not
 /// reachable from `RaconteTests`, so anything with a rule in it lives here, per the
-/// editor's and marker-correction screen's own precedent.
+/// editor's own precedent.
 ///
 /// **This panel is the whole undo story** (T7 plan ruling Q1): the editor has no
 /// discard and no revert button, so revert-from-here is the only way back. It offers

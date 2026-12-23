@@ -13,7 +13,7 @@ enum VoiceDisplay {
 
     /// Flips between the two v1 voices (exactly two voices, string ids — owner decision
     /// 3). The one place this rule is written; anything that needs "the other voice"
-    /// (e.g. a marker-correction affordance) should call this rather than re-deriving it.
+    /// (e.g. a voice toggle) should call this rather than re-deriving it.
     static func other(_ voice: String) -> String {
         voice == mainVoice ? StructureMarker.Voice.littleNico : mainVoice
     }

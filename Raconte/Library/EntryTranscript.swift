@@ -94,7 +94,9 @@ enum EntryTranscriptLoader {
     /// snap-then-attribute chain — see `AttributionMode`. Marker-source rules (design
     /// §7): an absent or unreadable marker log, or a log with nothing usable in it, or
     /// an attribution result with nothing in it, are all `paragraphs == nil` — never
-    /// inferred as "single voice".
+    /// inferred as "single voice". The exception: when `current` is flagged
+    /// `textStructure`, `.compute` takes paragraphs and voices from `current`'s own text
+    /// and does not read `markers.jsonl` at all.
     ///
     /// Synchronous and nonisolated: it touches disk, so callers on the main actor must
     /// reach it through an `async` hop (`LibraryScreenModel.transcript(for:)`).
@@ -447,10 +449,10 @@ enum EntryTranscriptLoader {
     /// canonical revision exists to attribute over, so this reads straight off
     /// `committed`, unchanged since before T7 Task 5.
     private static func attributedParagraphs(captureDirectory: URL,
-                                              committed: [TranscriptResult],
-                                              sampleRate: Double) -> [TranscriptAttribution.Paragraph]? {
+                                             committed: [TranscriptResult],
+                                             sampleRate: Double) -> [TranscriptAttribution.Paragraph]? {
         guard case .present(let snapped) = snappedMarkers(captureDirectory: captureDirectory,
-                                                              committed: committed, sampleRate: sampleRate),
+                                                          committed: committed, sampleRate: sampleRate),
               !snapped.isEmpty else { return nil }
         let paragraphs = TranscriptAttribution.attribute(committed: committed, snapped: snapped)
         // Markers with no transcript (hazard 4): `attribute` returns `[]`, which must
@@ -465,11 +467,11 @@ enum EntryTranscriptLoader {
     /// which never change regardless of a later edit; only the paragraph GROUPING step
     /// (`TranscriptAttribution.attribute(spans:snapped:)`) reads `spans` instead.
     private static func attributedParagraphs(captureDirectory: URL,
-                                              spans: [TranscriptSpan],
-                                              committed: [TranscriptResult],
-                                              sampleRate: Double) -> [TranscriptAttribution.Paragraph]? {
+                                             spans: [TranscriptSpan],
+                                             committed: [TranscriptResult],
+                                             sampleRate: Double) -> [TranscriptAttribution.Paragraph]? {
         guard case .present(let snapped) = snappedMarkers(captureDirectory: captureDirectory,
-                                                              committed: committed, sampleRate: sampleRate),
+                                                          committed: committed, sampleRate: sampleRate),
               !snapped.isEmpty else { return nil }
         let paragraphs = TranscriptAttribution.attribute(spans: spans, snapped: snapped)
         return paragraphs.isEmpty ? nil : paragraphs

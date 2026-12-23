@@ -209,7 +209,7 @@ final class MarkerCorrectionsTests: XCTestCase {
     // ruling, plan's D3 principle applied uniformly), never plain frame-match alone.
     // A voice-carrying add synthesizes a `.voice` marker that a frame-keyed
     // `.correctionVoice` can now collide with — frame 0 makes the collision a
-    // certainty, since `addOpeningVoice` always writes frame 0. The override must
+    // certainty for an opening voice, which earlier builds wrote at frame 0. The override must
     // only apply when the correction's OWN seq is greater than the marker's.
 
     /// An older `.correctionVoice` at a frame must NOT override a NEWER voice-carrying

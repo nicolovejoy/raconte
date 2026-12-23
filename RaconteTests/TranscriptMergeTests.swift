@@ -60,6 +60,30 @@ final class TranscriptMergeTests: XCTestCase {
         XCTAssertNil(merged.spans[0].sourceRevisionID)
     }
 
+    func testAcceptAndDeclineCarryTextStructureAndRevertDropsIt() throws {
+        let machine = TranscriptRevision(id: "M1", source: .machineRetranscribe, createdAt: t0,
+                                         spans: [exact("hello world", 0, 100)])
+        var current = TranscriptRevision(id: "C1", source: .userEdit, createdAt: t0,
+                                         spans: [TranscriptSpan(text: "LN: hello there", anchor: .none)])
+        current.textStructure = 1
+
+        let accepted = try TranscriptMerge.accept(current: current, machine: machine,
+                                                  id: "MG1", createdAt: t0, deviceID: nil)
+        let declined = try TranscriptMerge.decline(current: current, machine: machine,
+                                                   id: "MG2", createdAt: t0, deviceID: nil)
+        let reverted = try TranscriptMerge.revert(current: current, toMachine: machine,
+                                                  id: "MG3", createdAt: t0, deviceID: nil)
+        XCTAssertEqual(accepted.textStructure, 1)
+        XCTAssertEqual(declined.textStructure, 1)
+        XCTAssertNil(reverted.textStructure, "reverting to a machine revision brings the original marks back")
+
+        current.textStructure = nil
+        XCTAssertNil(try TranscriptMerge.accept(current: current, machine: machine,
+                                                id: "MG4", createdAt: t0, deviceID: nil).textStructure)
+        XCTAssertNil(try TranscriptMerge.decline(current: current, machine: machine,
+                                                 id: "MG5", createdAt: t0, deviceID: nil).textStructure)
+    }
+
     func testAcceptAfterAppendMakesTheMergeCurrent() async throws {
         // After-append derivation assertion via the real store + chain: TranscriptChain
         // must resolve the merge, not the machine revision it accepted, as `current`.

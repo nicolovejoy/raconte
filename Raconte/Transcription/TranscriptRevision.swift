@@ -175,6 +175,11 @@ struct TranscriptRevision: Codable, Sendable, Equatable {
     var skippedRanges: [FrameRange]?
     var deviceID: String?
     var closedBy: DraftCloseReason?
+    /// `1` means this revision's paragraphs and voice switches are IN its text (`LN: `
+    /// and `BN: ` tags, blank lines between paragraphs), so the marker log no longer
+    /// applies to it. Absent means the original behaviour. Lenient: a value this build
+    /// does not know still decodes as an Int; only a malformed one decodes to `nil`.
+    var textStructure: Int?
 
     init(id: String,
          source: RevisionSource,
@@ -187,7 +192,8 @@ struct TranscriptRevision: Codable, Sendable, Equatable {
          coverageFrames: Int64? = nil,
          skippedRanges: [FrameRange]? = nil,
          deviceID: String? = nil,
-         closedBy: DraftCloseReason? = nil) {
+         closedBy: DraftCloseReason? = nil,
+         textStructure: Int? = nil) {
         self.id = id
         self.source = source
         self.createdAt = createdAt
@@ -200,11 +206,12 @@ struct TranscriptRevision: Codable, Sendable, Equatable {
         self.skippedRanges = skippedRanges
         self.deviceID = deviceID
         self.closedBy = closedBy
+        self.textStructure = textStructure
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, source, createdAt, spans, parentID, basedOnMachineID, generator,
-             locale, coverageFrames, skippedRanges, deviceID, closedBy
+             locale, coverageFrames, skippedRanges, deviceID, closedBy, textStructure
     }
 
     /// Hand-written because Swift's synthesized decoder ignores property defaults
@@ -231,6 +238,7 @@ struct TranscriptRevision: Codable, Sendable, Equatable {
 
         let rawClosedBy = (try? container.decodeIfPresent(String.self, forKey: .closedBy)) ?? nil
         closedBy = rawClosedBy.map { DraftCloseReason(rawValue: $0) ?? .unknown }
+        textStructure = (try? container.decodeIfPresent(Int.self, forKey: .textStructure)) ?? nil
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -247,6 +255,7 @@ struct TranscriptRevision: Codable, Sendable, Equatable {
         try container.encodeIfPresent(skippedRanges, forKey: .skippedRanges)
         try container.encodeIfPresent(deviceID, forKey: .deviceID)
         try container.encodeIfPresent(closedBy?.rawValue, forKey: .closedBy)
+        try container.encodeIfPresent(textStructure, forKey: .textStructure)
     }
 }
 
@@ -461,23 +470,29 @@ struct TranscriptDraft: Codable, Sendable, Equatable {
     var openedAt: Date             // strict
     var lastWriteAt: Date          // strict
     var text: String               // strict
+    /// `true` when the editor session that wrote this draft carries paragraphs and
+    /// voices in its text. Lenient: absent (a draft the old editor left on disk) is
+    /// `nil`, an unstructured draft.
+    var structured: Bool?
 
     init(captureID: String,
          parentID: String? = nil,
          basedOnMachineID: String? = nil,
          openedAt: Date,
          lastWriteAt: Date,
-         text: String) {
+         text: String,
+         structured: Bool? = nil) {
         self.captureID = captureID
         self.parentID = parentID
         self.basedOnMachineID = basedOnMachineID
         self.openedAt = openedAt
         self.lastWriteAt = lastWriteAt
         self.text = text
+        self.structured = structured
     }
 
     private enum CodingKeys: String, CodingKey {
-        case captureID, parentID, basedOnMachineID, openedAt, lastWriteAt, text
+        case captureID, parentID, basedOnMachineID, openedAt, lastWriteAt, text, structured
     }
 
     /// `captureID` is deliberately strict, not merely present-because-required: design
@@ -493,6 +508,7 @@ struct TranscriptDraft: Codable, Sendable, Equatable {
         openedAt = try container.decode(Date.self, forKey: .openedAt)
         lastWriteAt = try container.decode(Date.self, forKey: .lastWriteAt)
         text = try container.decode(String.self, forKey: .text)
+        structured = (try? container.decodeIfPresent(Bool.self, forKey: .structured)) ?? nil
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -503,5 +519,6 @@ struct TranscriptDraft: Codable, Sendable, Equatable {
         try container.encode(openedAt, forKey: .openedAt)
         try container.encode(lastWriteAt, forKey: .lastWriteAt)
         try container.encode(text, forKey: .text)
+        try container.encodeIfPresent(structured, forKey: .structured)
     }
 }

@@ -291,6 +291,68 @@ final class TranscriptDraftLifecycleTests: XCTestCase {
         XCTAssertEqual(minted.basedOnMachineID, "M0")
     }
 
+    // MARK: - Structure flag
+
+    private func minted(_ id: String?) throws -> TranscriptRevision {
+        let ordered = TranscriptRevisionStore.loadChain(captureDirectory: captureDirectory)?.revisions ?? []
+        return try XCTUnwrap(ordered.first(where: { $0.id == id }), "minted revision must be readable back")
+    }
+
+    func testClosingAStructuredDraftFlagsTheRevision() async throws {
+        let s = store()
+        try await s.append(revision("R0", text: "hello"), captureID: captureID)
+        try await s.writeDraft(captureID: captureID, text: "LN: A\n\nB", now: baseTime.addingTimeInterval(1),
+                               structured: true)
+        let id = try await s.closeDraft(captureID: captureID, reason: .sessionEnd, now: baseTime.addingTimeInterval(100))
+
+        let revision = try minted(id)
+        XCTAssertEqual(revision.textStructure, 1)
+        XCTAssertEqual(TranscriptChain.plainText(revision), "LN: A\n\nB")
+    }
+
+    func testClosingAnUnstructuredDraftOnAnUnflaggedParentStaysUnflagged() async throws {
+        let s = store()
+        try await s.append(revision("R0", text: "hello"), captureID: captureID)
+        try await s.writeDraft(captureID: captureID, text: "hello world", now: baseTime.addingTimeInterval(1))
+        let id = try await s.closeDraft(captureID: captureID, reason: .sessionEnd, now: baseTime.addingTimeInterval(100))
+
+        XCTAssertNil(try minted(id).textStructure)
+    }
+
+    func testClosingAnUnstructuredDraftOnAFlaggedParentStaysFlagged() async throws {
+        let s = store()
+        try await s.append(revision("R0", text: "hello"), captureID: captureID)
+        try await s.writeDraft(captureID: captureID, text: "LN: A\n\nB", now: baseTime.addingTimeInterval(1),
+                               structured: true)
+        try await s.closeDraft(captureID: captureID, reason: .sessionEnd, now: baseTime.addingTimeInterval(100))
+
+        // Fix a Name's shape: an unstructured draft written over a flagged current.
+        try await s.writeDraft(captureID: captureID, text: "LN: A\n\nC", now: baseTime.addingTimeInterval(200))
+        let id = try await s.closeDraft(captureID: captureID, reason: .bulkReplace, now: baseTime.addingTimeInterval(300))
+
+        let revision = try minted(id)
+        XCTAssertEqual(revision.textStructure, 1)
+        XCTAssertEqual(TranscriptChain.plainText(revision), "LN: A\n\nC")
+    }
+
+    func testALaterUnstructuredWriteDoesNotClearAStructuredDraft() async throws {
+        let s = store()
+        try await s.append(revision("R0", text: "hello"), captureID: captureID)
+        try await s.writeDraft(captureID: captureID, text: "LN: A", now: baseTime.addingTimeInterval(1),
+                               structured: true)
+        try await s.writeDraft(captureID: captureID, text: "LN: A\n\nB", now: baseTime.addingTimeInterval(2))
+
+        let draft = try CaptureCoding.decoder().decode(TranscriptDraft.self, from: try Data(contentsOf: draftURL))
+        XCTAssertEqual(draft.structured, true)
+        XCTAssertEqual(draft.text, "LN: A\n\nB")
+    }
+
+    func testAnUnstructuredDraftCarriesNoStructuredKey() async throws {
+        try await store().writeDraft(captureID: captureID, text: "hello", now: baseTime)
+        let draft = try CaptureCoding.decoder().decode(TranscriptDraft.self, from: try Data(contentsOf: draftURL))
+        XCTAssertNil(draft.structured)
+    }
+
     /// #51, reproduced at the store: under a frozen clock two consecutive edits used to
     /// tie on `createdAt`, and `current` landed on whichever ULID suffix sorted last —
     /// a coin flip. Twenty rounds, zero tolerance.

@@ -302,9 +302,20 @@ enum EntryTranscriptLoader {
             // force `nil` for anything but `.machineLive` (and silently drop the
             // owner's two-voice structure on his very first edit) is gone. See
             // `spanParagraphs`'s doc comment above for why `committed` is still read.
-            let attributed = spanParagraphs(current.spans, committed: committed)
+            let plainText = TranscriptChain.plainText(current)
+            let attributed: [TranscriptAttribution.Paragraph]?
+            if current.textStructure != nil {
+                // A flagged revision carries its paragraphs and voices in its own text
+                // (`TextStructure`). The marker log is not read at all: its marks belong
+                // to the machine transcript's timing, and an unreadable or foreign log
+                // must not touch a structure the owner wrote out in words.
+                let fromText = TextStructure.paragraphs(fromText: plainText)
+                attributed = fromText.isEmpty ? nil : fromText
+            } else {
+                attributed = spanParagraphs(current.spans, committed: committed)
+            }
             return EntryTranscript(state: .present,
-                                   text: TranscriptChain.plainText(current),
+                                   text: plainText,
                                    degradations: liveLogDegradation(canonicalDegradation),
                                    paragraphs: attributed)
 

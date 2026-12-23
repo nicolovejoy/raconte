@@ -253,6 +253,92 @@ final class TranscriptAttributionLoadTests: XCTestCase {
 
     // MARK: - Performance contract: the scanner never reads markers.jsonl
 
+    // MARK: - A flagged revision carries its structure in its text
+
+    /// A capture whose current revision is flagged (`textStructure == 1`), built through the
+    /// real store: live log (two timed records), promote, then a STRUCTURED draft closed.
+    private func makeFlaggedEntry(_ id: String, text: String) async throws {
+        try writeManifest(id)
+        try writeLiveTranscript(id, [
+            ("intro words", 0, 20_000),
+            ("reply words", 40_000, 60_000),
+        ])
+        try writeFinalAudio(id)
+        _ = await store().promoteIfNeeded(captureID: id)
+        try await store().writeDraft(captureID: id, text: text, now: Date(timeIntervalSince1970: 2_000),
+                                     structured: true)
+        let minted = try await store().closeDraft(captureID: id, reason: .sessionEnd,
+                                                  now: Date(timeIntervalSince1970: 2_100))
+        let chain = try XCTUnwrap(TranscriptRevisionStore.loadChain(captureDirectory: captureDir(id)))
+        let revision = try XCTUnwrap(chain.revisions.first { $0.id == minted })
+        XCTAssertEqual(revision.textStructure, 1, "fixture: the current revision must be flagged")
+    }
+
+    private func loadComputed(_ id: String) -> EntryTranscript {
+        EntryTranscriptLoader.load(captureDirectory: captureDir(id), expectedRecords: nil,
+                                   attribution: .compute(sampleRate: 48_000))
+    }
+
+    func testFlaggedRevisionParagraphsComeFromItsText() async throws {
+        try await makeFlaggedEntry(idA, text: "LN: A\n\nBN: B")
+
+        let transcript = loadComputed(idA)
+
+        let paragraphs = try XCTUnwrap(transcript.paragraphs)
+        XCTAssertEqual(paragraphs.map(\.voice), ["ln", "bn"])
+        XCTAssertEqual(paragraphs.map(\.text), ["A", "B"])
+    }
+
+    /// Marks that cut the other way: bn first, a paragraph mark inside the first record's
+    /// span, then ln. Were they applied, the voices would read `bn`, `ln` (the reverse of
+    /// the text's own `ln`, `bn`).
+    func testFlaggedRevisionIgnoresTheMarkerLog() async throws {
+        try await makeFlaggedEntry(idA, text: "LN: A\n\nBN: B")
+        try writeMarkers(idA, [
+            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.bigNico),
+            StructureMarker(seq: 1, frame: 10_000, kind: .paragraph),
+            StructureMarker(seq: 2, frame: 30_000, kind: .voice, voice: StructureMarker.Voice.littleNico),
+        ])
+
+        let transcript = loadComputed(idA)
+
+        let paragraphs = try XCTUnwrap(transcript.paragraphs)
+        XCTAssertEqual(paragraphs.map(\.voice), ["ln", "bn"])
+        XCTAssertEqual(paragraphs.map(\.text), ["A", "B"])
+    }
+
+    func testFlaggedRevisionIgnoresAnUnreadableMarkerLog() async throws {
+        try await makeFlaggedEntry(idA, text: "LN: A\n\nBN: B")
+        try Data([0xFF, 0xFE, 0x00, 0x7B, 0x80]).write(to: markerLogURL(idA))
+
+        let transcript = loadComputed(idA)
+
+        let paragraphs = try XCTUnwrap(transcript.paragraphs)
+        XCTAssertEqual(paragraphs.map(\.voice), ["ln", "bn"])
+        XCTAssertEqual(paragraphs.map(\.text), ["A", "B"])
+        XCTAssertEqual(transcript.state, .present)
+        XCTAssertEqual(transcript.text, "LN: A\n\nBN: B", "text is the stored text, tags and all")
+    }
+
+    func testUnflaggedRevisionStillUsesTheMarkerLog() async throws {
+        try writeManifest(idA)
+        try writeLiveTranscript(idA, [
+            ("intro words", 0, 20_000),
+            ("reply words", 40_000, 60_000),
+        ])
+        try await promoteThenEdit(idA, editedText: "intro words answer words")
+        try writeMarkers(idA, [
+            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.bigNico),
+            StructureMarker(seq: 1, frame: 30_000, kind: .voice, voice: StructureMarker.Voice.littleNico),
+        ])
+
+        let transcript = loadComputed(idA)
+
+        let paragraphs = try XCTUnwrap(transcript.paragraphs)
+        XCTAssertEqual(paragraphs.map(\.voice), [StructureMarker.Voice.bigNico, StructureMarker.Voice.littleNico],
+                       "the mark at frame 30000 cuts the unflagged revision")
+    }
+
     func testLibraryScanDoesNotComputeAttribution() async throws {
         try writeManifest(idA)
         try writeLiveTranscript(idA, [("hello there", 0, 20_000)])

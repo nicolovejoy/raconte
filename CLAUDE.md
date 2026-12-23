@@ -7,11 +7,22 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 ## State (2026-12-22)
 
 - `main` is at build 42, which HANGS on the Mac when the pencil opens the editor (PR #235's
-  callback into the entry screen; see Working style). The fix is on `fix/editor-open-hang`,
-  and `/Applications/Raconte.app` is build 43, cut from that branch. TestFlight has build 40,
+  callback into the entry screen; see Working style). The fix is on `fix/editor-open-hang`
+  (PR #236, CI green; the owner confirmed build 43 opens the editor). TestFlight has build 40,
   uploaded 2026-12-18 (Apple-side processing not confirmed). Do not upload `main` to
   TestFlight before the fix merges: iOS did not hang in the simulator, but no device has
   run it.
+- `/Applications/Raconte.app` is build 44, cut from `feat/editor-structure` (PR #237, stacked
+  on PR #236, not yet smoked): the editor shows paragraphs and voices as text (blank line =
+  paragraph, `LN:` / `BN:` at a paragraph start = voice), a revision saved from it is flagged
+  `textStructure` and the reading view takes its structure from the text, never the marker
+  logs. The Mark voices screen and `MarkerCorrectionWriter` are gone. Plan:
+  `docs/plans/2026-12-22-editor-structure-plan.md`, step one of three. PR #237's body lists
+  eight things left for the owner to rule on.
+- **Do not edit or Fix a Name on the phone until the next TestFlight upload.** Build 40 does
+  not know the flag: it shows a flagged revision's tags as plain text, and an edit there
+  mints an unflagged revision with literal tags in it. The owner ruled TestFlight waits for
+  the editor structure work.
 - On `main`, owner-smoked on the Mac: Fix a Name (PR #225, replaces the find and replace
   screen), the entry screen's Edit button (PR #226), the photos beside the transcript editor
   (PR #227; plan `docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 1) and the entry
@@ -37,20 +48,28 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
-1. **Editor Find and metadata smoke** (owner, Mac build 43): first that the pencil opens the
-   editor at all, then merge `fix/editor-open-hang`, then the steps in PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
+1. **Editor structure smoke** (owner, Mac build 44): the six steps in PR #237's body. Then
+   merge PR #236 (the hang fix), then PR #237 once its base has moved to `main` and CI is
+   green on the combination.
+2. **Editor Find and metadata smoke** (owner, Mac build 44 carries it): the steps in
+   PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
    smoke passes, close #230 by hand.
-2. **Mac file chooser smoke** (owner, #210, Mac build 41): the 8 steps in PR #214's body.
-3. **iPad look at both photo columns** (owner, TestFlight build 40): the editor and the entry
+3. **TestFlight upload** after both merges, so the phone knows the flag.
+4. **Editor structure steps two and three:** start an entry by typing (#232), and record into
+   an existing entry (#107). Each needs its own plan. Settle first what merge accept does to
+   a flagged revision (PR #237's body, item 2).
+5. **Mac file chooser smoke** (owner, #210, Mac build 41): the 8 steps in PR #214's body.
+6. **iPad look at both photo columns** (owner, TestFlight build 40): the editor and the entry
    screen, never yet seen on an iPad. Keeping their place needs a later upload.
-4. **Multi-shot camera device look** (owner, #195, TestFlight build 40): the 8 steps in PR #223's body.
-5. **Editor part 2:** old text beside the edit. Decide after using part 1 (same plan doc).
-6. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
+7. **Multi-shot camera device look** (owner, #195, TestFlight build 40): the 8 steps in PR #223's body.
+8. **Editor part 2:** old text beside the edit. Decide after using part 1 (same plan doc).
+9. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
    into the entry, or a new capture whose images move). #232 overlaps.
-7. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
-8. **Design sweep:** #173, then #55, #86.
-9. **#208**: Edit transcript and Mark voices need work (owner, build 30 smoke; undiagnosed).
-10. **Owner-only, any time:** #187 M4 acceptance gate
+10. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
+11. **Design sweep:** #173, then #55, #86.
+12. **#208**: Edit transcript needs work (owner, build 30 smoke; undiagnosed). The Mark voices
+    half is moot: that screen is gone.
+13. **Owner-only, any time:** #187 M4 acceptance gate
     (`docs/plans/2026-08-17-m4-sync-implementation-plan.md` Gate B; never run) and #189 part 1
     (one capture with live transcription on an OS 27 device).
 
@@ -178,6 +197,13 @@ open /Applications/Raconte.app
   `RaconteUITests/UITestNavigation.swift`.** Never hard-code a navigation tap in a test
   class — `openPlace` already handles the iPhone-collapsed-vs-Mac/iPad-both-columns
   difference (back-button vs. straight tap) in one place.
+- **A UI test reads the entry screen's transcript through `entryTranscriptText(app)`**
+  (`UITestNavigation.swift`), never `detail.transcript.text` as a static text. An entry whose
+  current revision is flagged `textStructure` (any entry edited since PR #237) renders
+  through the paragraph layout, where that identifier is a container. PR #237's tasks each
+  ran only the UI classes they touched, and `TranscriptEditorUITests` broke unseen for two
+  tasks: a change to what the entry screen renders needs the whole UI suite, one class per
+  invocation.
 - **Nothing that must happen while a capture is running may hang off a view's
   lifecycle.** `CaptureView` is no longer permanently mounted (nav redesign) — it can
   be navigated away from at any time. Anything that must keep working regardless

@@ -268,6 +268,45 @@ final class JournalCaptureContextTests: XCTestCase {
         }
     }
 
+    // MARK: #234 a failed create says so
+
+    /// The registry is on disk and does not decode, so `journalStore.create` throws at its
+    /// load. That is a write the owner asked for and did not get: the model must flag it.
+    func testCreateJournalFlagsAFailureThatIsNotABlankName() async throws {
+        let model = makeModel()
+        await model.bootstrap()
+        XCTAssertFalse(model.journalCreateFailed)
+        try Data("not json".utf8).write(to: AppContainer.journalsURL(containerRoot: containerRoot))
+
+        let created = await model.createJournal(name: "Letters")
+
+        XCTAssertNil(created)
+        XCTAssertTrue(model.journalCreateFailed, "a create that threw at the registry must be flagged")
+    }
+
+    /// A blank name is not a failed write. Create is disabled for it in every alert; if one
+    /// arrives anyway nothing is made and nothing is reported.
+    func testCreateJournalWithABlankNameIsNotFlagged() async throws {
+        let model = makeModel()
+        await model.bootstrap()
+
+        for blank in ["", "   ", "\n\t"] {
+            let created = await model.createJournal(name: blank)
+            XCTAssertNil(created, "blank name \(blank.debugDescription) made a journal")
+        }
+        XCTAssertFalse(model.journalCreateFailed)
+    }
+
+    func testCreateJournalThatSucceedsIsNotFlagged() async throws {
+        let model = makeModel()
+        await model.bootstrap()
+
+        let created = await model.createJournal(name: "Letters")
+
+        XCTAssertNotNil(created)
+        XCTAssertFalse(model.journalCreateFailed)
+    }
+
     /// The backdate reaches the same file by the same path — and the write is enqueued
     /// synchronously, so the *last* value set is the one that lands, whatever order the
     /// store's actor serves the writes in.

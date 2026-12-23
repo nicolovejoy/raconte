@@ -112,6 +112,7 @@ struct CaptureView: View {
                 .foregroundStyle(Color.primary)
                 .accessibilityIdentifier("capture.newJournalNameField")
             Button("Create") { Task { await model.createJournal(name: draftJournalName) } }
+                .disabled(JournalRegistry.isBlankName(draftJournalName))
             Button("Cancel", role: .cancel) {}
         }
     }

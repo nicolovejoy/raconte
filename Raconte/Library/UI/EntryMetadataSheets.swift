@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The presentation state behind an entry's journal and date changes: the journal picker,
 /// the "New Journal" alert that can follow it, the backdate sheet with its drafts, and the
-/// two failure alerts. The entry screen and the transcript editor each own one, so a sheet
+/// failure alerts. The entry screen and the transcript editor each own one, so a sheet
 /// one of them asks for can never be asked for by the other at the same time.
 @Observable @MainActor
 final class EntryMetadataPresenter {
@@ -21,9 +21,23 @@ final class EntryMetadataPresenter {
     /// Writes that reported failure. Each names what didn't save.
     var moveFailed = false
     var backdateFailed = false
+    var createFailed = false
 
     func openJournalPicker() {
         showingJournalPicker = true
+    }
+
+    /// Creates the journal named in the New Journal alert. A throw sets `createFailed`
+    /// (#234); a blank name is not a failure, and Create is disabled for it.
+    func createDraftJournal(in store: JournalStore) async -> Journal? {
+        do {
+            return try await store.create(name: draftJournalName)
+        } catch JournalError.emptyName {
+            return nil
+        } catch {
+            createFailed = true
+            return nil
+        }
     }
 
     /// Opens the backdate sheet pre-filled from the entry's current value.
@@ -38,11 +52,11 @@ final class EntryMetadataPresenter {
     }
 }
 
-/// Attaches the journal picker, the "New Journal" alert, the backdate sheet and the two
+/// Attaches the journal picker, the "New Journal" alert, the backdate sheet and the
 /// failure alerts that `EntryMetadataPresenter` drives. Every change is written when it is
 /// made — the editor that uses this can be popped without warning. `onChanged` runs after
-/// each write, whether or not it succeeded, except on the New Journal path: a throwing
-/// `journalStore.create` returns without calling it.
+/// each write, whether or not it succeeded, except on the New Journal path: a create that
+/// fails shows its own alert and returns without calling it, since nothing changed.
 ///
 /// Attach it to the screen's outer view, never a Form/List Section (a `.sheet` on a Section
 /// silently never presents on iOS 26).
@@ -85,7 +99,7 @@ struct EntryMetadataSheets: ViewModifier {
                     .accessibilityIdentifier("\(idPrefix).newJournalNameField")
                 Button("Create") {
                     Task {
-                        guard let created = try? await model.journalStore.create(name: presenter.draftJournalName) else { return }
+                        guard let created = await presenter.createDraftJournal(in: model.journalStore) else { return }
                         await model.rescan()
                         if !(await model.moveEntry(item.captureID, toJournal: created.id)) {
                             presenter.moveFailed = true
@@ -93,9 +107,15 @@ struct EntryMetadataSheets: ViewModifier {
                         await onChanged()
                     }
                 }
+                .disabled(JournalRegistry.isBlankName(presenter.draftJournalName))
                 Button("Cancel", role: .cancel) {}
             }
             .sheet(isPresented: $presenter.showingBackdatePicker) { backdateSheet }
+            .alert("Couldn’t create the journal", isPresented: $presenter.createFailed) {
+                Button("OK") { presenter.createFailed = false }
+            } message: {
+                Text("The journal didn’t save. Try again.")
+            }
             .alert("Couldn’t move this entry", isPresented: $presenter.moveFailed) {
                 Button("OK") { presenter.moveFailed = false }
             } message: {

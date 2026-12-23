@@ -301,9 +301,14 @@ final class NavigationUITests: XCTestCase {
         // is unambiguous.
         let nameField = app.textFields.firstMatch
         XCTAssertTrue(nameField.waitForExistence(timeout: 10), "no New Journal name field")
+        // #234: a blank name cannot be created, so Create is off until something is typed.
+        let create = app.buttons["Create"].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: 10), "no Create button in the New Journal alert")
+        XCTAssertFalse(create.isEnabled, "Create is enabled on a blank journal name")
         press(nameField)
         nameField.typeText("Second Journal")
-        press(app.buttons["Create"].firstMatch)
+        XCTAssertTrue(create.isEnabled, "Create stayed disabled after a name was typed")
+        press(create)
 
         // `LibraryScreenModel.journals` (what the sidebar reads) and
         // `CaptureScreenModel.journals` (what `createJournal` just appended to, for the

@@ -108,6 +108,10 @@ final class CaptureScreenModel {
     private(set) var journals: [Journal] = []
     private(set) var selectedJournalID: String?
 
+    /// `createJournal` threw for a reason other than a blank name (#234). Settable so the
+    /// alert that shows it can clear it.
+    var journalCreateFailed = false
+
     /// `journals.json` exists and did not decode.
     ///
     /// Distinct from "no journals", which is a fresh install — `JournalStore.load` draws
@@ -568,9 +572,21 @@ final class CaptureScreenModel {
     /// last, same convention as `LibraryScreenModel`'s own mutations
     /// (`setJournalCover`/`trashEntry`): the write is durable before the rescan reads it
     /// back, so the shared library never observes a half-applied change.
+    ///
+    /// A create that throws sets `journalCreateFailed` (#234), which the root view shows as
+    /// an alert. A blank name is the one exception: nothing was attempted, and every alert
+    /// that calls this disables Create for it.
     @discardableResult
     func createJournal(name: String) async -> Journal? {
-        guard let created = try? await journalStore.create(name: name) else { return nil }
+        let created: Journal
+        do {
+            created = try await journalStore.create(name: name)
+        } catch JournalError.emptyName {
+            return nil
+        } catch {
+            journalCreateFailed = true
+            return nil
+        }
         // Re-sort, not append-and-trust: display order, not insertion order (#79).
         journals = (journals + [created]).displayOrdered
         selectedJournalID = created.id

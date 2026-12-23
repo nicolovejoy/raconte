@@ -21,6 +21,7 @@ struct ContentView: View {
 
     var body: some View {
         @Bindable var router = services.router
+        @Bindable var capture = services.capture
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView(services: services)
         } detail: {
@@ -186,7 +187,16 @@ struct ContentView: View {
                     services.router.select(.journal(created.id))
                 }
             }
+            .disabled(JournalRegistry.isBlankName(newJournalName))
             Button("Cancel", role: .cancel) { newJournalName = "" }
+        }
+        // #234: one alert for both callers of `createJournal`, this root prompt and the
+        // capture screen's own. The flag lives on the model, so it is here on the outermost
+        // view whichever screen asked.
+        .alert("Couldn’t create the journal", isPresented: $capture.journalCreateFailed) {
+            Button("OK") { capture.journalCreateFailed = false }
+        } message: {
+            Text("The journal didn’t save. Try again.")
         }
     }
 

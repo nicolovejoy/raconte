@@ -108,6 +108,8 @@ each confirmed by a haptic.
 - The entry is cut into paragraphs at every paragraph tap and voice switch. By
   default there are no labels: the main voice is italic, the other regular.
   Labels are opt-in per journal.
+- Taps are the source of an entry's structure until an editor save carries its
+  own (§5); then the taps are not read.
 
 Details: [markers design](plans/2026-08-05-capture-structure-markers-design.md)
 
@@ -138,8 +140,7 @@ when an entry is opened.
 **Editing.** A full-screen plain-text editor with Done only. Typing goes to
 `draft.json`. When the session ends (Done, 90 s idle, a 60 min cap, or crash
 recovery) the draft is diffed against the text it started from and a human
-revision is minted. An unchanged draft mints nothing. Voice attribution survives
-an edit.
+revision is minted. An unchanged draft mints nothing.
 
 **Audio anchors.** Each span of text remembers the audio frames it came from,
 with a grade:
@@ -153,11 +154,33 @@ An edit can only lower the grade. One ruled exception: retyping a whole word
 
 **Voices and paragraphs after the fact.** The editor shows them as text: a
 blank line starts a paragraph, and `LN:` or `BN:` at the start of a paragraph
-sets its voice. A revision saved from the editor carries its structure in its
-text (`textStructure`), and the reading view takes paragraphs and voices from
-that text. `markers.jsonl` is never written by the editor. Logs already holding
-correction records written by earlier builds still read as before, for
-revisions the editor has not saved.
+sets its voice. An entry's structure has two sources, and the current revision
+decides which one is read:
+
+- **The marker logs** (`markers.jsonl`): your taps from capture, plus any
+  correction records earlier builds wrote. They are the source for every
+  revision without the `textStructure` flag.
+- **The revision's own text**, for a revision flagged `textStructure: 1`. The
+  tags and blank lines are stored in the span text as typed, and the reading
+  view takes paragraphs and voices from that text. For such a revision the
+  marker logs are not read at all.
+
+The flagged text wins outright: a flagged current revision is never merged with
+the marks. `markers.jsonl` is never written or changed by the editor.
+
+What sets the flag:
+
+- A draft saved from a structured editor session flags its revision. A session
+  is structured when it opened with no draft, or with a draft that was.
+  Resuming a draft from an earlier build keeps the session unstructured, so the
+  entry keeps its marks.
+- A draft on a flagged parent stays flagged, so Fix a Name (§10) keeps it.
+- Merge accept and decline carry the current revision's flag.
+- Reverting to a machine revision mints an unflagged revision, so the original
+  marks apply again.
+
+Accepted limitation: builds before this one ignore the flag. They show the tags
+as plain text, with the old marks.
 
 **History and revert.** One screen lists the whole chain and can revert to any
 machine revision. A revert mints a new revision; nothing is destroyed. This is
@@ -219,8 +242,9 @@ debug builds.
 - While a recording runs, the Capture row shows a red dot and the elapsed time.
   The capture coordinator lives at the app root, so leaving the screen does not
   risk the recording.
-- An entry list pushes to an entry, which pushes to the editor or history. Selecting a sidebar place clears that path, so any screen holding
-  edits commits them on the way out.
+- An entry list pushes to an entry, which pushes to the editor or history.
+  Selecting a sidebar place clears that path, so any screen holding edits
+  commits them on the way out.
 - Entry detail names its journal, as a link to that journal's place.
 
 Details: [navigation design](plans/2026-08-17-navigation-redesign-design.md),

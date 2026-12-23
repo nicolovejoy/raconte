@@ -1470,6 +1470,37 @@ final class LibraryScreenModelTests: XCTestCase {
         XCTAssertEqual(seed, "LN: first\n\nsecond")
     }
 
+    /// F6: the whole path through the real store. The editor opens on a marked entry; the
+    /// owner deletes a blank line (two paragraphs become one) and moves a tag to another
+    /// paragraph; Done. The reading view then shows exactly what the edited text says.
+    func testEditingStructureInTheEditorIsWhatTheReadingViewShows() async throws {
+        let model = try await writeMarkedEntry(idA, runs: [
+            TranscriptRun(text: "one", captureFrameStart: 0, captureFrameEnd: 20_000),
+            TranscriptRun(text: "two", captureFrameStart: 40_000, captureFrameEnd: 60_000),
+            TranscriptRun(text: "three", captureFrameStart: 80_000, captureFrameEnd: 100_000),
+        ], marks: [
+            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.littleNico),
+            StructureMarker(seq: 1, frame: 30_000, kind: .voice, voice: StructureMarker.Voice.bigNico),
+            StructureMarker(seq: 2, frame: 70_000, kind: .paragraph),
+        ])
+        let editor = TranscriptEditorModel(captureID: idA, store: model)
+        await editor.open()
+        XCTAssertEqual(editor.text, "LN: one\n\nBN: two\n\nthree", "precondition: the marks as text")
+
+        let edited = "LN: one\ntwo\n\nBN: three"
+        editor.text = edited
+        editor.textChanged()
+        let closed = await editor.done()
+
+        XCTAssertTrue(closed)
+        XCTAssertEqual(try currentRevision(idA).textStructure, 1)
+        let read = await model.transcript(for: idA)
+        let paragraphs = try XCTUnwrap(read.paragraphs)
+        XCTAssertEqual(paragraphs.map(\.text), ["one\ntwo", "three"])
+        XCTAssertEqual(paragraphs.map(\.voice), ["ln", "bn"])
+        XCTAssertEqual(paragraphs, TextStructure.paragraphs(fromText: edited))
+    }
+
     /// F1 control: an unstructured draft equal to the current text still mints nothing.
     func testAnUnstructuredDraftEqualToTheCurrentTextStillMintsNothing() async throws {
         let model = try await writeSingleVoiceEntry(idA)

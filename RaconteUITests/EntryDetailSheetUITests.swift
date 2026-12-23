@@ -86,6 +86,41 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(editorDone.waitForExistence(timeout: 10), "transcript editor never appeared")
     }
 
+    /// The editor writes an entry's structure out as text: on the seed's two-voice entry
+    /// (`UITestMarkerEntrySeed.mergeCaptureID`, library row 2: bn, then ln) it opens on
+    /// both tags, with the help line that explains them.
+    func testEditorOnTheTwoVoiceEntryShowsItsTagsAndTheHelpLine() {
+        let app = launchApp()
+        openPlace(app, "sidebar.allEntries")
+        let rows = app.descendants(matching: .any).matching(identifier: "library.entryLink")
+        let twoVoices = rows.element(boundBy: 2)
+        XCTAssertTrue(twoVoices.waitForExistence(timeout: 20), "the two-voice entry is not in the seed")
+        // Scroll until it can be tapped, never a fixed number of swipes.
+        var swipes = 0
+        while !twoVoices.isHittable, swipes < 10 {
+            app.swipeUp()
+            swipes += 1
+        }
+        twoVoices.tap()
+
+        let edit = app.buttons["detail.toolbarEdit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "no Edit button on the entry")
+        edit.tap()
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        let deadline = Date().addingTimeInterval(15)
+        while !((textView.value as? String ?? "").contains("LN:")), Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        let text = textView.value as? String ?? ""
+        XCTAssertTrue(text.contains("BN:"), "no BN tag in the editor text: \(text)")
+        XCTAssertTrue(text.contains("LN:"), "no LN tag in the editor text: \(text)")
+
+        let help = app.descendants(matching: .any).matching(identifier: "editor.structureHelp").firstMatch
+        XCTAssertTrue(help.waitForExistence(timeout: 10), "the structure help line is missing")
+    }
+
     func testTrashRowReachesTheConfirmationDialog() {
         let app = launchApp()
         openFirstEntry(app)

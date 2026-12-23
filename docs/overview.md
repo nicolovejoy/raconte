@@ -140,7 +140,12 @@ when an entry is opened.
 **Editing.** A full-screen plain-text editor with Done only. Typing goes to
 `draft.json`. When the session ends (Done, 90 s idle, a 60 min cap, or crash
 recovery) the draft is diffed against the text it started from and a human
-revision is minted. An unchanged draft mints nothing.
+revision is minted. A draft whose text equals the current revision's mints
+nothing, with one exception: a structured draft over an unflagged current
+mints a flagged revision, since its text, not the marks, now says the
+structure (deleting the only tag clears that voice). On an entry with marks the
+editor's text carries tags the current text lacks, so typing and deleting a
+character also mints a flagged revision.
 
 **Audio anchors.** Each span of text remembers the audio frames it came from,
 with a grade:
@@ -173,7 +178,9 @@ What sets the flag:
 - A draft saved from a structured editor session flags its revision. A session
   is structured when it opened with no draft, or with a draft that was.
   Resuming a draft from an earlier build keeps the session unstructured, so the
-  entry keeps its marks.
+  entry keeps its marks. So does an opening whose marks could not be read: the
+  editor shows the flat current text and the save stays unflagged. The help
+  line about tags shows only in a structured session.
 - A draft on a flagged parent stays flagged, so Fix a Name (§10) keeps it.
 - Merge accept and decline carry the current revision's flag.
 - Reverting to a machine revision mints an unflagged revision, so the original
@@ -262,6 +269,7 @@ Full-text search over transcripts, in its own place in the sidebar.
   quoted phrase is honoured, and diacritics are folded.
 - Results are in date order, newest first, one highlighted snippet per entry.
   Trash is excluded.
+- A flagged revision (§5) is indexed without its `LN:`/`BN:` tags.
 - Two filter chips: journal (defaults to the last-viewed journal) and date
   range.
 - Opening a result scrolls the entry to the match, highlights every match, and
@@ -277,7 +285,8 @@ Name…" button; the sheet starts from the word just searched.
 - Type the wrong and the right spelling, press Preview, read every place that
   will change, then Replace. It matches whole words, ignoring case, in every
   journal. There is nothing to tick: if one place should not change, cancel and
-  edit that entry by hand.
+  edit that entry by hand. On a flagged revision (§5) a voice tag is never a
+  match.
 - An entry changes through the ordinary edit path: one human revision per entry.
   The earlier text stays in that entry's revision history, but history can
   restore only the machine transcript. For an entry that already had hand edits,

@@ -1530,8 +1530,39 @@ final class LibraryScreenModel {
     /// (every 2 s of typing), and a whole-corpus scan per keystroke-burst is exactly the
     /// cost `chainSnapshot` was kept off the scan path to avoid. The library rows are
     /// refreshed once, by the detail screen, after the editor closes.
-    func writeDraft(captureID: String, text: String, now: Date) async throws {
-        try await revisionStore.writeDraft(captureID: captureID, text: text, now: now)
+    ///
+    /// `structured` goes straight to the store: the editor's session decides it, never this.
+    func writeDraft(captureID: String, text: String, now: Date, structured: Bool) async throws {
+        try await revisionStore.writeDraft(captureID: captureID, text: text, now: now,
+                                           structured: structured)
+    }
+
+    /// The text the editor opens on when there is no draft. Three cases, in order: a flagged
+    /// current revision already carries its paragraphs and voices in its text, so that text
+    /// byte for byte; otherwise the reading view's paragraphs (`transcript(for:)`'s, from the
+    /// marker log) written out by `TextStructure.editorText`; otherwise, with no paragraphs,
+    /// the current text. `""` when there is no current revision (the editor is read-only then
+    /// and never shows it).
+    ///
+    /// `nonisolated async` with a `Task.detached` read, the same shape as `chainSnapshot`.
+    nonisolated func editorSeedText(for captureID: String) async -> String {
+        let capturesRoot = self.capturesRoot
+        return await Task.detached(priority: .userInitiated) {
+            let directory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot,
+                                                           captureID: captureID)
+            guard let load = TranscriptRevisionStore.loadChain(captureDirectory: directory),
+                  let current = TranscriptChain.current(TranscriptChain.ordered(load.revisions))
+            else { return "" }
+            let currentText = TranscriptChain.plainText(current)
+            if current.textStructure != nil { return currentText }
+            let facts = Self.manifestFacts(captureDirectory: directory)
+            let paragraphs = EntryTranscriptLoader.load(
+                captureDirectory: directory,
+                expectedRecords: facts.committedRecords,
+                attribution: .compute(sampleRate: facts.sampleRate)).paragraphs ?? []
+            let structured = TextStructure.editorText(from: paragraphs)
+            return structured.isEmpty ? currentText : structured
+        }.value
     }
 
     /// Fix a Name's guarded write: refuses when a draft exists or the current revision

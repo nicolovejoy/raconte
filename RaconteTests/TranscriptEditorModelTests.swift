@@ -1368,6 +1368,178 @@ final class TranscriptEditorModelTests: XCTestCase {
         XCTAssertEqual(current.parentID, recovered)
         XCTAssertEqual(try canonicalFileCount(), 3, "R0, the recovered revision, and this one")
     }
+
+    // MARK: - Structure in the text (editor structure, Task 4)
+
+    /// An entry with marks: the reading view shows two paragraphs and a voice, the current
+    /// revision's flat text has neither. The fake's seed stands in for what
+    /// `LibraryScreenModel.editorSeedText` builds from the marks.
+    private func markedEntryStore(draft: TranscriptDraft? = nil) -> FakeEditorStore {
+        let store = FakeEditorStore.editable(currentText: "A B", draft: draft)
+        store.seedText = "LN: A\n\nB"
+        return store
+    }
+
+    func testOpenWithNoDraftShowsTheSeedText() async {
+        let model = editor(markedEntryStore())
+        await model.open()
+
+        XCTAssertEqual(model.state, .editing)
+        XCTAssertEqual(model.text, "LN: A\n\nB")
+        XCTAssertFalse(model.hasUnsavedChanges, "the seed is a view of what is saved, not an edit")
+        XCTAssertFalse(model.resumedFromDraft)
+    }
+
+    /// The seed differs from the current text, so any "unchanged?" test against the current
+    /// text would write a draft here and mint a revision nobody asked for.
+    func testOpenAndFinishWithoutTypingWritesNothing() async {
+        let store = markedEntryStore()
+        let debounce = ManualDebounce()
+        let model = editor(store, debounce: debounce)
+        await model.open()
+        // What the view's `.onChange` delivers when `open()` fills the text.
+        model.textChanged()
+        await debounce.fire()
+        await model.flush()
+
+        let closed = await model.done()
+
+        XCTAssertTrue(closed)
+        XCTAssertEqual(store.writeDraftCalls, [])
+        XCTAssertNil(store.draftOnDisk)
+    }
+
+    /// The same, through the pop path the view's `onDisappear` takes.
+    func testOpenAndLeaveWithoutTypingWritesNothing() async {
+        let store = markedEntryStore()
+        let model = editor(store)
+        await model.open()
+
+        let closed = await model.finishIfNeeded()
+
+        XCTAssertTrue(closed)
+        XCTAssertEqual(store.writeDraftCalls, [])
+    }
+
+    func testStructuredSessionWritesStructuredDrafts() async {
+        let store = markedEntryStore()
+        let model = editor(store)
+        await model.open()
+
+        model.text = "LN: A\n\nB and more"
+        model.textChanged()
+        await model.flush()
+
+        XCTAssertEqual(store.writeDraftCalls, ["LN: A\n\nB and more"])
+        XCTAssertEqual(store.writeDraftStructured, [true])
+    }
+
+    /// Review Focus 5, the model half: typing one character and deleting it leaves a draft
+    /// on disk holding the extra character. The deletion must be written, even though the
+    /// text is back to what the session opened on.
+    func testTypeAndDeleteRewritesTheDraftWithTheSeed() async {
+        let store = markedEntryStore()
+        let model = editor(store)
+        await model.open()
+
+        model.text = "LN: A\n\nBx"
+        model.textChanged()
+        await model.flush()
+        model.text = "LN: A\n\nB"
+        model.textChanged()
+        let closed = await model.done()
+
+        XCTAssertTrue(closed)
+        XCTAssertEqual(store.writeDraftCalls, ["LN: A\n\nBx", "LN: A\n\nB"])
+        XCTAssertEqual(store.writeDraftStructured, [true, true])
+        XCTAssertEqual(store.closeDraftCalls, [.sessionEnd])
+    }
+
+    func testResumingAStructuredDraftStaysStructured() async {
+        let draft = TranscriptDraft(captureID: captureID, parentID: "R0",
+                                    openedAt: Date(timeIntervalSince1970: 1_700_000_900),
+                                    lastWriteAt: Date(timeIntervalSince1970: 1_700_000_950),
+                                    text: "LN: A\n\nB, half done", structured: true)
+        let store = markedEntryStore(draft: draft)
+        let model = editor(store)
+        await model.open()
+
+        XCTAssertEqual(model.text, "LN: A\n\nB, half done")
+        XCTAssertTrue(model.resumedFromDraft)
+
+        model.text = "LN: A\n\nB, done"
+        model.textChanged()
+        await model.flush()
+
+        XCTAssertEqual(store.writeDraftStructured, [true])
+    }
+
+    /// A structured draft that holds exactly the seed (a character typed and deleted, then
+    /// the app quit) is not "your unsaved edit": it shows nothing the reading view did not.
+    func testResumingAStructuredDraftEqualToTheSeedIsNotAResume() async {
+        let draft = TranscriptDraft(captureID: captureID, parentID: "R0",
+                                    openedAt: Date(timeIntervalSince1970: 1_700_000_900),
+                                    lastWriteAt: Date(timeIntervalSince1970: 1_700_000_950),
+                                    text: "LN: A\n\nB", structured: true)
+        let model = editor(markedEntryStore(draft: draft))
+        await model.open()
+
+        XCTAssertEqual(model.text, "LN: A\n\nB")
+        XCTAssertFalse(model.resumedFromDraft)
+        XCTAssertFalse(model.hasUnsavedChanges)
+    }
+
+    /// Review Focus 1: a draft the old editor left (flat text, no `structured` key) keeps the
+    /// session unstructured, so saving does not flag the revision and the entry keeps its
+    /// marks.
+    func testResumingAnUnstructuredDraftStaysUnstructured() async {
+        let draft = TranscriptDraft(captureID: captureID, parentID: "R0",
+                                    openedAt: Date(timeIntervalSince1970: 1_700_000_900),
+                                    lastWriteAt: Date(timeIntervalSince1970: 1_700_000_950),
+                                    text: "A B, an old edit")
+        XCTAssertNil(draft.structured, "precondition: decodes as the old editor's draft")
+        let store = markedEntryStore(draft: draft)
+        let model = editor(store)
+        await model.open()
+
+        XCTAssertEqual(model.text, "A B, an old edit", "the draft's text, never the seed")
+        XCTAssertTrue(model.resumedFromDraft)
+
+        model.text = "A B, an old edit, finished"
+        model.textChanged()
+        await model.flush()
+
+        XCTAssertEqual(store.writeDraftStructured, [false])
+    }
+
+    /// The same old draft, closed for real: the minted revision is not flagged, and the
+    /// reading view still takes its structure from the marker log.
+    func testResumingAnOldDraftOnDiskMintsAnUnflaggedRevision() async throws {
+        let r0 = ULID.make()
+        try await store().append(revision(r0, text: "the machine text"), captureID: captureID)
+        try writeDraftFile(text: "the machine text, edited by the old editor",
+                           openedAt: Date(timeIntervalSince1970: 1_700_000_900),
+                           lastWriteAt: Date(timeIntervalSince1970: 1_700_000_950),
+                           parentID: r0)
+        let model = editor(liveModel())
+        await model.open()
+        XCTAssertEqual(model.text, "the machine text, edited by the old editor")
+
+        model.text = "the machine text, edited by the old editor, then the new one"
+        model.textChanged()
+        let closed = await model.done()
+
+        XCTAssertTrue(closed)
+        let current = try XCTUnwrap(currentRevision())
+        XCTAssertEqual(TranscriptChain.plainText(current),
+                       "the machine text, edited by the old editor, then the new one")
+        XCTAssertNil(current.textStructure)
+    }
+
+    func testStructureHelpIsTheSpecCopy() {
+        XCTAssertEqual(TranscriptEditorModel.structureHelp,
+                       "A blank line starts a paragraph. LN: or BN: at the start of a paragraph sets the voice.")
+    }
 }
 
 // MARK: - Doubles
@@ -1469,9 +1641,13 @@ final class GatedCloseEditorStore: TranscriptEditorStore {
         await wrapped.openDraft(for: captureID)
     }
 
-    func writeDraft(captureID: String, text: String, now: Date) async throws {
+    func editorSeedText(for captureID: String) async -> String {
+        await wrapped.editorSeedText(for: captureID)
+    }
+
+    func writeDraft(captureID: String, text: String, now: Date, structured: Bool) async throws {
         writeDraftCalls.append(text)
-        try await wrapped.writeDraft(captureID: captureID, text: text, now: now)
+        try await wrapped.writeDraft(captureID: captureID, text: text, now: now, structured: structured)
     }
 
     @discardableResult
@@ -1576,14 +1752,25 @@ final class FakeEditorStore: TranscriptEditorStore {
         return draftOnDisk
     }
 
-    func writeDraft(captureID: String, text: String, now: Date) async throws {
+    /// What `editorSeedText` answers. `nil` means the snapshot's current text, which is what
+    /// the real store answers for an entry with no marks.
+    var seedText: String?
+
+    func editorSeedText(for captureID: String) async -> String { seedText ?? snapshot.currentText }
+
+    /// The `structured` argument of each write attempt, in the same order as `writeDraftCalls`.
+    private(set) var writeDraftStructured: [Bool] = []
+
+    func writeDraft(captureID: String, text: String, now: Date, structured: Bool) async throws {
         writeDraftCalls.append(text)
+        writeDraftStructured.append(structured)
         if let writeDraftError { throw writeDraftError }
         draftOnDisk = TranscriptDraft(captureID: captureID,
                                       parentID: draftOnDisk?.parentID ?? snapshot.currentRevisionID,
                                       basedOnMachineID: draftOnDisk?.basedOnMachineID,
                                       openedAt: draftOnDisk?.openedAt ?? now,
-                                      lastWriteAt: now, text: text)
+                                      lastWriteAt: now, text: text,
+                                      structured: structured ? true : draftOnDisk?.structured)
     }
 
     @discardableResult

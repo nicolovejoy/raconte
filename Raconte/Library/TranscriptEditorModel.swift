@@ -19,7 +19,12 @@ protocol TranscriptEditorStore: AnyObject {
     /// `transcript/draft.json` as it is on disk RIGHT NOW — the editor's only way to notice
     /// that something else closed the draft beneath it.
     func openDraft(for captureID: String) async -> TranscriptDraft?
-    func writeDraft(captureID: String, text: String, now: Date) async throws
+    /// The text the editor opens on when there is no draft: paragraphs and voices written
+    /// out as editor text (`TextStructure`). See `LibraryScreenModel.editorSeedText(for:)`.
+    func editorSeedText(for captureID: String) async -> String
+    /// `structured: true` marks the draft as carrying paragraphs and voice tags in its text,
+    /// so the revision `closeDraft` mints from it is flagged.
+    func writeDraft(captureID: String, text: String, now: Date, structured: Bool) async throws
     @discardableResult
     func closeDraft(captureID: String, reason: DraftCloseReason, now: Date) async throws -> String?
 }
@@ -148,6 +153,13 @@ final class TranscriptEditorModel {
     /// `draft.json` behind, and `hasUnsavedChanges` claimed work the owner never did.
     @ObservationIgnored private var lastKnownText = ""
 
+    /// Whether this session's text carries paragraphs and voices (`TextStructure`), so every
+    /// write passes `structured: true`. True when the session opened with no draft (on the
+    /// seed) or on a `structured == true` draft. False when it resumed a draft the old editor
+    /// left: that text is flat, and flagging it would drop the entry's marks. A re-open that
+    /// keeps unsaved words keeps the value of the session those words came from.
+    @ObservationIgnored private var sessionIsStructured = false
+
     /// Whether THIS editing session has already been closed — see `finishIfNeeded()`.
     @ObservationIgnored private var hasFinished = false
 
@@ -193,7 +205,8 @@ final class TranscriptEditorModel {
     // MARK: - Open
 
     /// Reads the chain snapshot and decides what this screen is. The editable text comes
-    /// from `draft.text` (resume) or `EntryChainSnapshot.currentText`, and NEVER from
+    /// from `draft.text` (resume) or the store's `editorSeedText` (the current text, or the
+    /// reading view's paragraphs and voices written out as text), and NEVER from
     /// `EntryTranscript.text`: under `AttributionMode.skip` that field is a truncated
     /// snippet, and opening an editor over a truncated snippet would let a Done button
     /// replace a whole entry with its own preview.
@@ -256,6 +269,14 @@ final class TranscriptEditorModel {
         }
 
         machineTranscript = nil
+        // The seed is read only when this session can open on it or compare against it: no
+        // unsaved words to keep, and no draft or a structured one.
+        let draft = unsavedTextToPreserve == nil ? snapshot.openDraft : nil
+        var seed = snapshot.currentText
+        if unsavedTextToPreserve == nil, draft == nil || draft?.structured == true {
+            seed = await store.editorSeedText(for: captureID)
+            guard sessionID == session else { return }
+        }
         if let unsaved = unsavedTextToPreserve {
             // Re-entering after a save that refused (Critical 1): the words never reached
             // disk, so this model's memory is the only copy there is. Reloading the entry over
@@ -265,16 +286,23 @@ final class TranscriptEditorModel {
             sessionDraftOpenedAt = snapshot.openDraft?.openedAt
             resumedFromDraft = false
             hasUnsavedChanges = true
-        } else if let draft = snapshot.openDraft {
+        } else if let draft {
+            // A structured draft is compared with the seed, the text this session would have
+            // opened on; an old flat draft with the flat current text, as before.
+            sessionIsStructured = draft.structured == true
+            let unchanged = sessionIsStructured ? seed : snapshot.currentText
             storedText = draft.text
             sessionDraftOpenedAt = draft.openedAt
-            resumedFromDraft = draft.text != snapshot.currentText
-            hasUnsavedChanges = storedText != snapshot.currentText
+            resumedFromDraft = draft.text != unchanged
+            hasUnsavedChanges = storedText != unchanged
         } else {
-            storedText = snapshot.currentText
+            // The seed differs from the current text whenever the entry has marks, so
+            // "nothing to save" here is by definition, never a comparison with current text.
+            sessionIsStructured = true
+            storedText = seed
             sessionDraftOpenedAt = nil
             resumedFromDraft = false
-            hasUnsavedChanges = storedText != snapshot.currentText
+            hasUnsavedChanges = false
         }
         lastKnownText = storedText
         state = .editing
@@ -363,7 +391,8 @@ final class TranscriptEditorModel {
 
         let pending = storedText
         do {
-            try await store.writeDraft(captureID: captureID, text: pending, now: clock())
+            try await store.writeDraft(captureID: captureID, text: pending, now: clock(),
+                                       structured: sessionIsStructured)
             guard sessionID == session else { return true }
             if storedText == pending { hasUnsavedChanges = false }
             if case .failed = state { state = .editing }
@@ -592,6 +621,10 @@ final class TranscriptEditorModel {
             return "This entry changed while you were editing. Close it and open it again."
         }
     }
+
+    /// The one line of help above the text.
+    static let structureHelp =
+        "A blank line starts a paragraph. LN: or BN: at the start of a paragraph sets the voice."
 
     /// The read-only sentence for each refusal. One place, so the editor and any later
     /// surface (Task 8's history panel) cannot drift on what a state means.

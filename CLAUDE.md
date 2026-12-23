@@ -4,12 +4,12 @@ Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later s
 the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
 intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
 
-## State (2026-12-21)
+## State (2026-12-22)
 
-- `main` is at build 40, uploaded to TestFlight 2026-12-18 (Apple-side processing not
-  confirmed). `/Applications/Raconte.app` is build 41, the same code as `main`, cut
-  from the photo place branch before it merged. The bump to 41 is not on `main`; it rides in
-  on PR #235.
+- `main` is at build 41 (the bump rode in on PR #235). TestFlight has build 40, uploaded
+  2026-12-18 (Apple-side processing not confirmed). `/Applications/Raconte.app` is build 41,
+  cut from the photo place branch before it merged, so it does NOT carry PR #235: the next
+  Mac smoke build is 42.
 - On `main`, owner-smoked on the Mac: Fix a Name (PR #225, replaces the find and replace
   screen), the entry screen's Edit button (PR #226), the photos beside the transcript editor
   (PR #227; plan `docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 1) and the entry
@@ -19,11 +19,12 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - On `main`, not yet smoked: the Mac's direct file chooser (#210, PR #214) and the multi-shot
   camera (#195, PR #223; iOS only, in TestFlight build 40). Deferred follow-ups:
   #220 and #222.
-- Open PRs, neither smoked: #235 (Find, and the journal and date, in the transcript editor;
-  refs #230 and #137, closes neither; plan
-  `docs/plans/2026-12-21-editor-find-and-metadata-plan.md`) and #233 (a typed line break and
-  a paragraph mark make one break in the reading view). Both branch from the same `main`:
-  merge one, wait for green, update the other.
+- On `main` since 2026-12-22, not yet smoked: Find, and the journal and date, in the
+  transcript editor (PR #235; refs #230 and #137, closes neither; plan
+  `docs/plans/2026-12-21-editor-find-and-metadata-plan.md`).
+- Also on `main` since 2026-12-22, not yet smoked: a typed line break and a paragraph mark
+  make one break in the reading view (PR #233). It merged minutes after #235 from the same
+  base, so main's own CI run is the first test of the two together.
 - Filed 2026-12-21: #230 (Find in the editor), #231 (basic formatting), #232 (typed entries),
   #234 (a failed New Journal create is silent).
 - #219 and #170 are closed. Crop: #201, #203 and #206 are closed.
@@ -34,8 +35,9 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
-1. **PR #235 and PR #233** (owner): smoke and merge, one at a time. After #235's smoke, close
-   #230 by hand.
+1. **Editor Find and metadata smoke** (owner, Mac build 42, not yet cut): the steps in
+   PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
+   smoke passes, close #230 by hand.
 2. **Mac file chooser smoke** (owner, #210, Mac build 41): the 8 steps in PR #214's body.
 3. **iPad look at both photo columns** (owner, TestFlight build 40): the editor and the entry
    screen, never yet seen on an iPad. Keeping their place needs a later upload.

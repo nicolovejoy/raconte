@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Task 5 (PR 2, ink & paper redesign, issue #55): one `⋯` sheet gathering everything
 /// that used to be scattered across the entry detail body — journal, backdate, add
-/// image, edit transcript, mark voices, revision history, trash. All seven actions are
+/// image, edit transcript, revision history, trash. All of these actions are
 /// closures; this view owns no state and makes no write of its own. `EntryDetailView`
 /// still owns every destination (editor push, backdate sheet, image picker, trash
 /// confirmation) — this sheet only dismisses itself and asks the detail screen to open
@@ -13,7 +13,7 @@ import SwiftUI
 /// never presents on iOS 26).
 ///
 /// Task 6 removed the old in-body sections this duplicated (journal/backdate/trash rows,
-/// the "Capture Image…"/"Edit transcript…"/"Mark voices…"/"Revision history…" buttons) —
+/// the "Capture Image…"/"Edit transcript…"/"Revision history…" buttons) —
 /// this sheet is now their only home.
 struct EntryInfoSheet: View {
     let item: EntryListItem
@@ -24,7 +24,6 @@ struct EntryInfoSheet: View {
     /// #105: nil hides the row — an entry with nothing to copy (no transcript text at
     /// all) gets no "Copy transcript" row rather than one that does nothing.
     let onCopyTranscript: (() -> Void)?
-    let onMarkVoices: () -> Void
     let onRevisionHistory: () -> Void
     let onTrash: () -> Void
 
@@ -66,10 +65,6 @@ struct EntryInfoSheet: View {
                         trailingValue: nil,
                         identifier: "detail.copyTranscriptButton", action: onCopyTranscript)
                 }
-                hairline
-                row(systemImage: "person.wave.2", label: "Mark voices",
-                    trailingValue: nil,
-                    identifier: "detail.markVoicesButton", action: onMarkVoices)
                 hairline
                 row(systemImage: "clock.arrow.circlepath", label: "Revision history",
                     trailingValue: nil,

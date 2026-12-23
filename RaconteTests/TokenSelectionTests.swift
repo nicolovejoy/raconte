@@ -1,9 +1,8 @@
 import XCTest
 @testable import Raconte
 
-/// T7 Mark Voices (issue #56) Task 6 — the drag gesture's pure math, fully unit-tested
-/// so `VoiceMarkingView` itself can stay dumb (SwiftUI body rendering isn't reachable
-/// from `RaconteTests`).
+/// The drag gesture's pure math for selecting a range of word tokens, fully unit-tested.
+/// `TokenSelection` has no production caller since the per-paragraph token strips were removed.
 final class TokenSelectionTests: XCTestCase {
 
     // MARK: - tokenIndex

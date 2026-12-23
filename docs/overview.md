@@ -151,10 +151,13 @@ with a grade:
 An edit can only lower the grade. One ruled exception: retyping a whole word
 ("Ellen" to "LN") keeps that word's own frames.
 
-**Mark voices.** A separate mode: tap a paragraph to flip its voice, or drag
-across words to mark a range. Every action appends to `markers.jsonl`, and a
-later append at the same spot wins. Raw taps are never touched. Two things have
-no UI yet: retracting a stray tap, and adding a bare paragraph break (#59, #60).
+**Voices and paragraphs after the fact.** The editor shows them as text: a
+blank line starts a paragraph, and `LN:` or `BN:` at the start of a paragraph
+sets its voice. A revision saved from the editor carries its structure in its
+text (`textStructure`), and the reading view takes paragraphs and voices from
+that text. `markers.jsonl` is never written by the editor. Logs already holding
+correction records written by earlier builds still read as before, for
+revisions the editor has not saved.
 
 **History and revert.** One screen lists the whole chain and can revert to any
 machine revision. A revert mints a new revision; nothing is destroyed. This is
@@ -216,8 +219,7 @@ debug builds.
 - While a recording runs, the Capture row shows a red dot and the elapsed time.
   The capture coordinator lives at the app root, so leaving the screen does not
   risk the recording.
-- An entry list pushes to an entry, which pushes to the editor, Mark voices or
-  history. Selecting a sidebar place clears that path, so any screen holding
+- An entry list pushes to an entry, which pushes to the editor or history. Selecting a sidebar place clears that path, so any screen holding
   edits commits them on the way out.
 - Entry detail names its journal, as a link to that journal's place.
 
@@ -305,7 +307,7 @@ Details: [export package format](export-format.md)
 
 Built and in daily use on iPhone and Mac: capture, live on-device
 transcription, journals, backdates, library, trash, markers and voice rendering,
-the revision chain and its editor, Mark voices, history and revert, the sidebar
+the revision chain and its editor, history and revert, the sidebar
 of places and Home, iCloud sync, quarantine, export and verify, photos with crop
 and rotate, search, and fixing a name everywhere.
 
@@ -320,11 +322,9 @@ Next, in order:
 2. **T8**, the final pass (§5), with #44, #51 and #2. Spec, then plan, then
    build. Biasing so "LN" stops transcribing as "ellen" (#38) goes with it.
 3. **Design sweep**: #170 type hierarchy with #173, then #55 and #86.
-4. **The unified editor** (#60, #59): one editor showing paragraph and voice
-   structure, replacing Mark voices. It comes after T8.
-5. **Migration**: bring in the 36 entries from the old web app, then take it
+4. **Migration**: bring in the 36 entries from the old web app, then take it
    down ([data model and migration](plans/2026-07-29-data-model-and-migration.md)).
-7. **#208**: Edit transcript and Mark voices need work; not yet diagnosed.
+5. **#208**: Edit transcript needs work; not yet diagnosed.
 
 Owner-only, at any time: the M4 acceptance gate (#187), which has never been
 run. Move the app container aside, relaunch, let sync settle, then export,

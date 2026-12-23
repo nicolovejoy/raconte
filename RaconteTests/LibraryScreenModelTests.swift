@@ -830,8 +830,7 @@ final class LibraryScreenModelTests: XCTestCase {
     }
 
     /// Task review fix (Important 1): a deterministic breakpoint hook, matching this
-    /// codebase's own precedent (`TransitionBreakpointController`;
-    /// `FakeVoiceMarkingStore.holdWrites`/`isHolding`/`releaseHold()`), lands a
+    /// codebase's own precedent (`TransitionBreakpointController`), lands a
     /// competing m4a write INSIDE `resolveWorthlessBlockers`'s own window — between the
     /// verdict `deleteJournal` computed and the fresh per-capture gather that method is
     /// about to act on — rather than racing via `Task.yield()` counts, which the task
@@ -1331,14 +1330,12 @@ final class LibraryScreenModelTests: XCTestCase {
 }
 
 /// Test-only park/release helper for `LibraryScreenModel.beforeResolutionHook` (#82 task
-/// review fix). Same shape as `FakeVoiceMarkingStore.holdWrites`/`isHolding`/
-/// `releaseHold()` (`VoiceMarkingModelTests.swift`) and
+/// review fix). Same shape as
 /// `TransitionBreakpointController.arm`/`gate`/`disarm` (`TransitionBreakpointsTests.swift`)
 /// — this codebase's established precedent for deterministically parking a production
 /// call mid-flight rather than racing it via `Task.yield()` counts. `isParked` is the
 /// observable a test polls with a plain `while !park.isParked { await Task.yield() }`
-/// loop (same idiom `VoiceMarkingModelTests` uses for `isHolding`) before acting and
-/// calling `release()`.
+/// loop before acting and calling `release()`.
 @MainActor
 private final class ResolutionPark {
     private(set) var isParked = false

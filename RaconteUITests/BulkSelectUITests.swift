@@ -36,7 +36,7 @@ final class BulkSelectUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier)
     }
 
-    /// Polls, like `EntryPagingUITests`/`VoiceMarkingUITests`' helper of the same name.
+    /// Polls, like `EntryPagingUITests`' helper of the same name.
     private func waitUntil(_ timeout: TimeInterval = 20, _ message: String,
                            file: StaticString = #filePath, line: UInt = #line,
                            _ predicate: () -> Bool) {

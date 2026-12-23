@@ -1,6 +1,6 @@
 import Foundation
 
-/// The ONE voice-display mapping (T7 Mark Voices, issue #56): replaces
+/// The ONE voice-display mapping (issue #56): replaces
 /// `TranscriptAttribution.displayName`/`isItalic`. Owner ruling: labels are per-journal
 /// and opt-in — the DEFAULT render has no label at all, voices are told apart only by
 /// `isItalic` (the main voice) vs regular (the alternative). Pure, no I/O, sibling in

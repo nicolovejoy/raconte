@@ -45,9 +45,9 @@ struct MarkerControlsModel: Equatable, Sendable {
         case .idle, .preparing, .recording, .interrupted, .resuming,
              .stopping, .captured, .finalizing, .complete:
             // #118 §4: the voice switch is present in every recording. The Two-voices
-            // toggle that used to gate it is gone; `VoiceMarkingPlan.openerIfNeeded`
-            // makes a single-voice recording convertible after the fact, so nothing the
-            // gate protected is lost.
+            // toggle that used to gate it is gone; a voice can also be set after the
+            // fact, by typing `LN:` or `BN:` at the start of a paragraph in the
+            // transcript editor, so nothing the gate protected is lost.
             return .init(showsVoiceControl: true,
                          showsParagraphControl: true,
                          // Only `.recording` has a frame to anchor a marker to; a tap in any

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Task 5 (#55): the `⋯` info sheet gathering journal/backdate/add-image/edit/mark-voices/
+/// Task 5 (#55): the `⋯` info sheet gathering journal/backdate/add-image/edit/
 /// revision-history/trash. Drives the sheet only — the destinations it hands off to
 /// (editor, backdate sheet, image picker, trash confirmation) are exercised end-to-end
 /// by their own test classes; this class checks the sheet opens, carries the right
@@ -52,6 +52,26 @@ final class EntryDetailSheetUITests: XCTestCase {
         // state's own body.
         let editorDone = app.buttons["editor.done"].firstMatch
         XCTAssertTrue(editorDone.waitForExistence(timeout: 10), "transcript editor never appeared")
+    }
+
+    /// Voices are marked in the transcript editor (`LN:` / `BN:` at the start of a
+    /// paragraph) and nowhere else: the info sheet carries no Mark voices row, and
+    /// still carries the Edit transcript row that replaces it.
+    func testInfoSheetOffersNoMarkVoicesRow() {
+        let app = launchApp()
+        openFirstEntry(app)
+
+        let more = app.buttons["detail.moreButton"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "`⋯` toolbar button missing on detail")
+        more.tap()
+
+        let sheet = app.descendants(matching: .any).matching(identifier: "detail.infoSheet").firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "info sheet did not present")
+
+        let edit = app.buttons["detail.editButton"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit transcript row missing from the info sheet")
+        XCTAssertFalse(app.buttons["detail.markVoicesButton"].firstMatch.exists,
+                       "the info sheet still offers a Mark voices row")
     }
 
     func testToolbarEditReachesTheEditorDirectly() {

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Raconte
 
-/// T7 Mark Voices (issue #56): `VoiceDisplay` is the one place voice-id -> rendering
+/// Issue #56: `VoiceDisplay` is the one place voice-id -> rendering
 /// decisions are made, replacing `TranscriptAttribution.displayName`/`isItalic`. Pure,
 /// no I/O — every case here is a value-in, value-out assertion.
 final class VoiceDisplayTests: XCTestCase {

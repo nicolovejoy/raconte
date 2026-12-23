@@ -22,8 +22,8 @@ enum TranscriptAttribution {
         /// property of the cut, not of a single side of it.
         var hasApproximateBoundary: Bool
         /// Indices into the `spans` array passed to `attribute(spans:snapped:)` that
-        /// this paragraph was assembled from (T7 Task 3, #56) — lets a later marking UI
-        /// map a rendered paragraph back to span indices. Only the span path populates
+        /// this paragraph was assembled from (T7 Task 3, #56) — maps a rendered paragraph
+        /// back to span indices. Only the span path populates
         /// this; the committed/pieces path (`attribute(committed:snapped:)`) has no span
         /// array to index into and always leaves it `nil`. Defaulted so every existing
         /// memberwise call site (fixtures, `paragraph(pieces:...)`) compiles unchanged.
@@ -206,10 +206,8 @@ enum TranscriptAttribution {
     /// design note on `attribute(spans:snapped:)` above for why zero-length is excluded
     /// even though `.inherited` alone would say "usable".
     ///
-    /// Not `private` (T7 Task 6): `MarkerCorrectionWriter`'s boundary-add needs the
-    /// IDENTICAL "is this word offerable" rule — brief case 3 says a word whose span
-    /// has no usable bounds is not offerable, and that is exactly this predicate. Two
-    /// implementations of "placeable" would be free to silently disagree.
+    /// Not `private`: `TranscriptSpliceTests` pins that a Fix a Name correction keeps its
+    /// span placeable, using this same predicate rather than a second copy of it.
     static func isPlaceableSpan(_ span: TranscriptSpan) -> Bool {
         guard span.anchor.hasUsableBounds,
               let start = span.frameStart, let end = span.frameEnd else { return false }

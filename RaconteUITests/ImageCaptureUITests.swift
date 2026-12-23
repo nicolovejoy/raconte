@@ -6,9 +6,8 @@ import XCTest
 ///
 /// No existing `LibraryUITests`/`EntryDetailUITests` class exists in this suite
 /// (checked before adding this file — `JournalEditorUITests`, `NavigationUITests`,
-/// `CaptureUITests`/`CaptureControlsUITests`, `TranscriptEditorUITests`,
-/// `VoiceMarkingUITests` are the only classes, none of them library/entry-detail
-/// homed), so this is a new file rather than an addition to one of those.
+/// `CaptureUITests`/`CaptureControlsUITests`, `TranscriptEditorUITests` are the only
+/// classes, none of them library/entry-detail homed), so this is a new file rather than an addition to one of those.
 ///
 /// The thumbnail-appears/removal-round-trip cases use `UITestImageSeed`
 /// (`RACONTE_UITEST_SEED_IMAGE_ENTRY`) rather than actually driving the real

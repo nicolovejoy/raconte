@@ -12,8 +12,8 @@ struct Journal: Codable, Sendable, Equatable, Identifiable, Hashable {
     var id: String
     var name: String
     var createdAt: Date
-    /// Voice id -> display label ("bn" -> "Grandpa"). Additive (T7 Mark Voices, issue
-    /// #56, owner ruling): the default render has NO label at all — voices are told
+    /// Voice id -> display label ("bn" -> "Grandpa"). Additive (issue #56,
+    /// owner ruling): the default render has NO label at all — voices are told
     /// apart by `VoiceDisplay.isItalic` (main voice) vs regular. A label is opt-in per
     /// journal, empty by default. See the house decoder rule below: this field decodes
     /// leniently, unlike `id`/`name`/`createdAt`.
@@ -318,7 +318,7 @@ struct JournalRegistry: Codable, Sendable, Equatable {
         }
     }
 
-    /// Replaces a journal's voice labels wholesale (T7 Mark Voices, issue #56). Mirrors
+    /// Replaces a journal's voice labels wholesale (issue #56). Mirrors
     /// `rename`'s shape exactly: find-by-id-or-throw, mutate in place, hand back the
     /// stored result. Values are trimmed, and a value that is empty after trimming is
     /// dropped rather than stored as a blank label — the same "no label configured"

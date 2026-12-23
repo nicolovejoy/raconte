@@ -41,7 +41,6 @@ let paperScreenFiles = [
     "Raconte/Library/UI/JournalPickerSheet.swift",
     "Raconte/Library/UI/JournalSpanEditor.swift",
     "Raconte/Library/UI/JournalEditorView.swift",
-    "Raconte/Library/UI/VoiceMarkingView.swift",
     "Raconte/Library/UI/VoiceAttributedText.swift",
     "Raconte/Capture/UI/PlaybackProgressLine.swift",
     "Raconte/App/ExportConfirmationSheet.swift",

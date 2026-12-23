@@ -86,6 +86,18 @@ struct EntryChainSnapshot: Sendable, Equatable {
 
     // MARK: - Build
 
+    /// True when the entry never had audio: `manifest.json` decodes, is finalized, and
+    /// records zero frames. That is what `BlankEntryMinter` writes, and any capture that
+    /// finalized with no audio qualifies too. Any read or decode failure is `false`: an
+    /// entry we cannot read is never opened for typing.
+    static func neverHadAudio(captureDirectory: URL) -> Bool {
+        let url = SegmentLayout.manifestURL(captureDirectory: captureDirectory)
+        guard let data = try? Data(contentsOf: url),
+              let manifest = try? CaptureCoding.decoder().decode(Manifest.self, from: data)
+        else { return false }
+        return manifest.final.verifiedAt != nil && manifest.final.durationFrames == 0
+    }
+
     /// Builds the snapshot for one capture directory. No actor hop of its own — every
     /// primitive this touches (`TranscriptRevisionStore.listing`/`.rawLoad`/`.readDraft`,
     /// `EntryMetadataStore.read(url:)`, `TranscriptChain.*`) is `nonisolated
@@ -117,17 +129,6 @@ struct EntryChainSnapshot: Sendable, Equatable {
     /// best-effort reads (a stray draft or the chain's raw disk footprint can be
     /// meaningful even when a specific revision file is corrupt), so both are always
     /// attempted regardless of which branch below is taken.
-    /// True when the entry never had audio: `manifest.json` decodes, is finalized, and
-    /// records zero frames, which is what `BlankEntryMinter` writes. Any read or decode
-    /// failure is `false`: an entry we cannot read is never opened for typing.
-    static func neverHadAudio(captureDirectory: URL) -> Bool {
-        let url = SegmentLayout.manifestURL(captureDirectory: captureDirectory)
-        guard let data = try? Data(contentsOf: url),
-              let manifest = try? CaptureCoding.decoder().decode(Manifest.self, from: data)
-        else { return false }
-        return manifest.final.verifiedAt != nil && manifest.final.durationFrames == 0
-    }
-
     static func build(captureDirectory: URL) -> EntryChainSnapshot {
         let sidecarURL = SegmentLayout.entryMetadataURL(captureDirectory: captureDirectory)
         var trashed = false

@@ -390,6 +390,28 @@ final class TranscriptEditorModelTests: XCTestCase {
         XCTAssertEqual(EntryTranscriptLoader.fullText(captureDirectory: captureDirectory), .text(typed))
     }
 
+    /// A draft left on a blank entry (typed, flushed, never Done) is resumed by a fresh
+    /// editor, structured, so its save is still flagged.
+    func testADraftOnABlankEntryResumesStructured() async throws {
+        mintBlankEntry()
+        let typed = "words typed before leaving\n\nand a second paragraph"
+
+        let first = editor(liveModel())
+        await first.open()
+        first.text = typed
+        first.textChanged()
+        await first.flush()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: draftURL.path))
+
+        let second = editor(liveModel())
+        await second.open()
+
+        XCTAssertEqual(second.state, .editing)
+        XCTAssertTrue(second.resumedFromDraft)
+        XCTAssertTrue(second.isStructuredSession)
+        XCTAssertEqual(second.text, typed)
+    }
+
     func testOpeningABlankEntryAndTypingNothingWritesNothing() async throws {
         mintBlankEntry()
 

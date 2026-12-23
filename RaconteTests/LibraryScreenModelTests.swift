@@ -1262,7 +1262,8 @@ final class LibraryScreenModelTests: XCTestCase {
         let paragraphs = try XCTUnwrap(read.paragraphs)
         XCTAssertEqual(paragraphs.count, 2, "precondition: the marks make two paragraphs")
 
-        let seed = await model.editorSeedText(for: idA)
+        let seedRead = await model.editorSeedText(for: idA)
+        let seed = try XCTUnwrap(seedRead)
 
         XCTAssertEqual(seed, TextStructure.editorText(from: paragraphs))
         XCTAssertEqual(seed, "LN: first paragraph\n\nsecond paragraph")
@@ -1289,6 +1290,16 @@ final class LibraryScreenModelTests: XCTestCase {
         XCTAssertEqual(seed, text)
     }
 
+    /// A chain that cannot be read answers `nil`, never `""`: an empty seed would open an
+    /// empty, editable box over the entry.
+    func testEditorSeedTextIsNilWhenThereIsNoChain() async throws {
+        try writeCapture(idA, capturedAt: 1_000)
+
+        let seed = await model().editorSeedText(for: idA)
+
+        XCTAssertNil(seed)
+    }
+
     /// Review Focus 5: an entry with marks, opened, one character typed and deleted, closed.
     /// The draft then holds the seed, which differs from the flat current text, so the close
     /// mints a flagged revision. It must read back as the paragraphs and voices the reading
@@ -1297,7 +1308,8 @@ final class LibraryScreenModelTests: XCTestCase {
         let model = try await writeMarkedEntry(idA)
         let readBefore = await model.transcript(for: idA)
         let before = try XCTUnwrap(readBefore.paragraphs)
-        let seed = await model.editorSeedText(for: idA)
+        let seedRead = await model.editorSeedText(for: idA)
+        let seed = try XCTUnwrap(seedRead)
 
         try await model.writeDraft(captureID: idA, text: seed + "x",
                                    now: Date(timeIntervalSince1970: 2_000), structured: true)

@@ -1456,7 +1456,7 @@ final class TranscriptEditorModelTests: XCTestCase {
     }
 
     func testResumingAStructuredDraftStaysStructured() async {
-        let draft = TranscriptDraft(captureID: captureID, parentID: "R0",
+        let draft = TranscriptDraft(captureID: captureID, parentID: ULID.make(),
                                     openedAt: Date(timeIntervalSince1970: 1_700_000_900),
                                     lastWriteAt: Date(timeIntervalSince1970: 1_700_000_950),
                                     text: "LN: A\n\nB, half done", structured: true)
@@ -1477,7 +1477,7 @@ final class TranscriptEditorModelTests: XCTestCase {
     /// A structured draft that holds exactly the seed (a character typed and deleted, then
     /// the app quit) is not "your unsaved edit": it shows nothing the reading view did not.
     func testResumingAStructuredDraftEqualToTheSeedIsNotAResume() async {
-        let draft = TranscriptDraft(captureID: captureID, parentID: "R0",
+        let draft = TranscriptDraft(captureID: captureID, parentID: ULID.make(),
                                     openedAt: Date(timeIntervalSince1970: 1_700_000_900),
                                     lastWriteAt: Date(timeIntervalSince1970: 1_700_000_950),
                                     text: "LN: A\n\nB", structured: true)
@@ -1493,7 +1493,7 @@ final class TranscriptEditorModelTests: XCTestCase {
     /// session unstructured, so saving does not flag the revision and the entry keeps its
     /// marks.
     func testResumingAnUnstructuredDraftStaysUnstructured() async {
-        let draft = TranscriptDraft(captureID: captureID, parentID: "R0",
+        let draft = TranscriptDraft(captureID: captureID, parentID: ULID.make(),
                                     openedAt: Date(timeIntervalSince1970: 1_700_000_900),
                                     lastWriteAt: Date(timeIntervalSince1970: 1_700_000_950),
                                     text: "A B, an old edit")
@@ -1534,6 +1534,68 @@ final class TranscriptEditorModelTests: XCTestCase {
         XCTAssertEqual(TranscriptChain.plainText(current),
                        "the machine text, edited by the old editor, then the new one")
         XCTAssertNil(current.textStructure)
+    }
+
+    /// A failed seed read is not an empty transcript. The editor keeps the current text, and
+    /// opening then leaving still writes nothing.
+    func testFailedSeedReadKeepsTheCurrentText() async {
+        let store = FakeEditorStore.editable(currentText: "A B")
+        store.seedReadFails = true
+        let model = editor(store)
+        await model.open()
+
+        XCTAssertEqual(model.state, .editing)
+        XCTAssertEqual(model.text, "A B")
+        XCTAssertFalse(model.hasUnsavedChanges)
+
+        let closed = await model.done()
+        XCTAssertTrue(closed)
+        XCTAssertEqual(store.writeDraftCalls, [])
+    }
+
+    /// A re-open that keeps unsaved words keeps the session's structure: the words were
+    /// typed into the seed, so they are still structured when they finally save.
+    func testReopenWithUnsavedWordsStaysStructured() async {
+        let store = markedEntryStore()
+        let model = editor(store)
+        await model.open()
+        model.text = "LN: A\n\nB and more"
+        model.textChanged()
+        store.writeDraftError = TranscriptRevisionStoreError.allocationCollision
+        let wrote = await model.flush()
+        XCTAssertFalse(wrote, "precondition: the save failed, so the words are unsaved")
+
+        await model.open()
+        XCTAssertEqual(model.text, "LN: A\n\nB and more", "precondition: the words survived")
+        store.writeDraftError = nil
+        await model.flush()
+
+        XCTAssertEqual(store.writeDraftCalls.last, "LN: A\n\nB and more")
+        XCTAssertEqual(store.writeDraftStructured.last, true)
+    }
+
+    /// The mirror: words typed into an old flat draft stay unstructured across the re-open.
+    func testReopenWithUnsavedWordsStaysUnstructured() async {
+        let draft = TranscriptDraft(captureID: captureID, parentID: ULID.make(),
+                                    openedAt: Date(timeIntervalSince1970: 1_700_000_900),
+                                    lastWriteAt: Date(timeIntervalSince1970: 1_700_000_950),
+                                    text: "A B, an old edit")
+        let store = markedEntryStore(draft: draft)
+        let model = editor(store)
+        await model.open()
+        model.text = "A B, an old edit, more"
+        model.textChanged()
+        store.writeDraftError = TranscriptRevisionStoreError.allocationCollision
+        let wrote = await model.flush()
+        XCTAssertFalse(wrote, "precondition: the save failed, so the words are unsaved")
+
+        await model.open()
+        XCTAssertEqual(model.text, "A B, an old edit, more", "precondition: the words survived")
+        store.writeDraftError = nil
+        await model.flush()
+
+        XCTAssertEqual(store.writeDraftCalls.last, "A B, an old edit, more")
+        XCTAssertEqual(store.writeDraftStructured.last, false)
     }
 
     func testStructureHelpIsTheSpecCopy() {
@@ -1641,7 +1703,7 @@ final class GatedCloseEditorStore: TranscriptEditorStore {
         await wrapped.openDraft(for: captureID)
     }
 
-    func editorSeedText(for captureID: String) async -> String {
+    func editorSeedText(for captureID: String) async -> String? {
         await wrapped.editorSeedText(for: captureID)
     }
 
@@ -1756,7 +1818,12 @@ final class FakeEditorStore: TranscriptEditorStore {
     /// the real store answers for an entry with no marks.
     var seedText: String?
 
-    func editorSeedText(for captureID: String) async -> String { seedText ?? snapshot.currentText }
+    /// Makes `editorSeedText` answer `nil`: the second read failing after the snapshot.
+    var seedReadFails = false
+
+    func editorSeedText(for captureID: String) async -> String? {
+        seedReadFails ? nil : (seedText ?? snapshot.currentText)
+    }
 
     /// The `structured` argument of each write attempt, in the same order as `writeDraftCalls`.
     private(set) var writeDraftStructured: [Bool] = []

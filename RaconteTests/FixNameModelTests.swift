@@ -197,7 +197,7 @@ final class ReplaceLibraryFake: ReplaceLibrary {
         try await writeDraft(captureID: captureID, text: text, now: now, structured: false)
     }
 
-    func editorSeedText(for captureID: String) async -> String { snapshots[captureID]!.currentText }
+    func editorSeedText(for captureID: String) async -> String? { snapshots[captureID]!.currentText }
 
     func writeDraft(captureID: String, text: String, now: Date, structured: Bool) async throws {
         if holdWrites {

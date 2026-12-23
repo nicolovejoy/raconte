@@ -20,8 +20,9 @@ protocol TranscriptEditorStore: AnyObject {
     /// that something else closed the draft beneath it.
     func openDraft(for captureID: String) async -> TranscriptDraft?
     /// The text the editor opens on when there is no draft: paragraphs and voices written
-    /// out as editor text (`TextStructure`). See `LibraryScreenModel.editorSeedText(for:)`.
-    func editorSeedText(for captureID: String) async -> String
+    /// out as editor text (`TextStructure`). `nil` when the read failed; the editor then
+    /// keeps the snapshot's current text. See `LibraryScreenModel.editorSeedText(for:)`.
+    func editorSeedText(for captureID: String) async -> String?
     /// `structured: true` marks the draft as carrying paragraphs and voice tags in its text,
     /// so the revision `closeDraft` mints from it is flagged.
     func writeDraft(captureID: String, text: String, now: Date, structured: Bool) async throws
@@ -274,8 +275,10 @@ final class TranscriptEditorModel {
         let draft = unsavedTextToPreserve == nil ? snapshot.openDraft : nil
         var seed = snapshot.currentText
         if unsavedTextToPreserve == nil, draft == nil || draft?.structured == true {
-            seed = await store.editorSeedText(for: captureID)
+            // A failed read keeps the current text: never an empty box over a transcript.
+            let read = await store.editorSeedText(for: captureID)
             guard sessionID == session else { return }
+            seed = read ?? snapshot.currentText
         }
         if let unsaved = unsavedTextToPreserve {
             // Re-entering after a save that refused (Critical 1): the words never reached
@@ -296,7 +299,7 @@ final class TranscriptEditorModel {
             resumedFromDraft = draft.text != unchanged
             hasUnsavedChanges = storedText != unchanged
         } else {
-            // The seed differs from the current text whenever the entry has marks, so
+            // The seed can differ from the current text when the entry has marks, so
             // "nothing to save" here is by definition, never a comparison with current text.
             sessionIsStructured = true
             storedText = seed

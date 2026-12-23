@@ -1541,18 +1541,23 @@ final class LibraryScreenModel {
     /// current revision already carries its paragraphs and voices in its text, so that text
     /// byte for byte; otherwise the reading view's paragraphs (`transcript(for:)`'s, from the
     /// marker log) written out by `TextStructure.editorText`; otherwise, with no paragraphs,
-    /// the current text. `""` when there is no current revision (the editor is read-only then
-    /// and never shows it).
+    /// the current text.
+    ///
+    /// `nil` when the chain cannot be read or has no current revision. Not `""`: this is a
+    /// second read after `chainSnapshot`, and it can fail where the first did not (an
+    /// unreadable listing, a race with trash or recovery). An empty seed would open an empty,
+    /// editable box over an entry with a transcript, and the first keystroke would replace
+    /// it. On `nil` the editor keeps the snapshot's current text.
     ///
     /// `nonisolated async` with a `Task.detached` read, the same shape as `chainSnapshot`.
-    nonisolated func editorSeedText(for captureID: String) async -> String {
+    nonisolated func editorSeedText(for captureID: String) async -> String? {
         let capturesRoot = self.capturesRoot
-        return await Task.detached(priority: .userInitiated) {
+        return await Task.detached(priority: .userInitiated) { () -> String? in
             let directory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot,
                                                            captureID: captureID)
             guard let load = TranscriptRevisionStore.loadChain(captureDirectory: directory),
                   let current = TranscriptChain.current(TranscriptChain.ordered(load.revisions))
-            else { return "" }
+            else { return nil }
             let currentText = TranscriptChain.plainText(current)
             if current.textStructure != nil { return currentText }
             let facts = Self.manifestFacts(captureDirectory: directory)

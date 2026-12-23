@@ -235,8 +235,7 @@ actor JournalStore {
         return outcome.coverAction
     }
 
-    /// Sets (or clears, via an empty dict) a journal's voice labels (T7 Mark Voices,
-    /// issue #56). Same load -> mutate -> save shape as `rename`; the pure trim/drop
+    /// Sets (or clears, via an empty dict) a journal's voice labels (issue #56). Same load -> mutate -> save shape as `rename`; the pure trim/drop
     /// rule lives on `JournalRegistry.setVoiceLabels`.
     @discardableResult
     func setVoiceLabels(id: String, labels: [String: String]) async throws -> Journal {

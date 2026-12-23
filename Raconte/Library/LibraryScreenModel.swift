@@ -236,12 +236,10 @@ final class LibraryScreenModel {
     /// `bootstrap()` re-walking the whole corpus, not a correctness one.
     private var headStampRan = false
 
-    /// M4 (marker-correction push hook). Nil everywhere sync is off — unit tests, the
-    /// UI-test harness, and any build whose composition root refused to construct an
-    /// engine. Matches `EntryMetadataStore`/`JournalStore`/`TranscriptRevisionStore`'s
-    /// identical seam; this model needs its own copy because the `VoiceMarkingStore`
-    /// conformance below writes through the stateless `MarkerCorrectionWriter` directly
-    /// rather than through one of those already-wired actors.
+    /// Nil everywhere sync is off — unit tests, the UI-test harness, and any build whose
+    /// composition root refused to construct an engine. Matches `EntryMetadataStore`/
+    /// `JournalStore`/`TranscriptRevisionStore`'s identical seam; this model needs its own
+    /// copy because the image and delete paths it owns write outside those actors.
     private var syncHooks: (any SyncHooks)?
 
     private static func seconds(_ duration: Duration) -> TimeInterval {
@@ -277,10 +275,10 @@ final class LibraryScreenModel {
             // T7 Task 4.6: an entry with a real chain to edit, since nothing is ever
             // transcribed under the synthetic harness. No-op unless asked for.
             UITestEntrySeed.seedIfRequested(capturesRoot: capturesRoot)
-            // T7 Mark Voices, issue #56, Task 6: two more entries with real
-            // frame-bounded spans (one already voice-marked, one not), since the
-            // editor's fixture above is deliberately frameless. No-op unless asked for.
-            UITestVoiceMarkingSeed.seedIfRequested(capturesRoot: capturesRoot)
+            // Three more entries with real frame-bounded spans (two with a marker log,
+            // one without), since the editor's fixture above is deliberately frameless.
+            // The library tests that need several rows use them. No-op unless asked for.
+            UITestMarkerEntrySeed.seedIfRequested(capturesRoot: capturesRoot)
             // Image capture plan Task 7: a blank entry with one real image already
             // attached, for the library-row-thumbnail and remove-round-trip UI tests.
             // No-op unless asked for.
@@ -1530,8 +1528,49 @@ final class LibraryScreenModel {
     /// (every 2 s of typing), and a whole-corpus scan per keystroke-burst is exactly the
     /// cost `chainSnapshot` was kept off the scan path to avoid. The library rows are
     /// refreshed once, by the detail screen, after the editor closes.
-    func writeDraft(captureID: String, text: String, now: Date) async throws {
-        try await revisionStore.writeDraft(captureID: captureID, text: text, now: now)
+    ///
+    /// `structured` goes straight to the store: the editor's session decides it, never this.
+    func writeDraft(captureID: String, text: String, now: Date, structured: Bool) async throws {
+        try await revisionStore.writeDraft(captureID: captureID, text: text, now: now,
+                                           structured: structured)
+    }
+
+    /// The text the editor opens on when there is no draft. Three cases, in order: a flagged
+    /// current revision already carries its paragraphs and voices in its text, so that text
+    /// byte for byte; otherwise the reading view's paragraphs (`transcript(for:)`'s, from the
+    /// marker log) written out by `TextStructure.editorText`; otherwise, with no paragraphs,
+    /// the current text.
+    ///
+    /// `nil` when the chain cannot be read or has no current revision, and, for an unflagged
+    /// current, when its `markers.jsonl` is unreadable. Not `""`: this is a
+    /// second read after `chainSnapshot`, and it can fail where the first did not (an
+    /// unreadable listing, a race with trash or recovery). An empty seed would open an empty,
+    /// editable box over an entry with a transcript, and the first keystroke would replace
+    /// it. On `nil` the editor keeps the snapshot's current text.
+    ///
+    /// `nonisolated async` with a `Task.detached` read, the same shape as `chainSnapshot`.
+    nonisolated func editorSeedText(for captureID: String) async -> String? {
+        let capturesRoot = self.capturesRoot
+        return await Task.detached(priority: .userInitiated) { () -> String? in
+            let directory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot,
+                                                           captureID: captureID)
+            guard let load = TranscriptRevisionStore.loadChain(captureDirectory: directory),
+                  let current = TranscriptChain.current(TranscriptChain.ordered(load.revisions))
+            else { return nil }
+            let currentText = TranscriptChain.plainText(current)
+            if current.textStructure != nil { return currentText }
+            // Marks that cannot be read are not "no marks": seeding the flat text would let
+            // the structured session flag it and detach the entry from its marks for good.
+            // The same own-log readability rule the loader applies (`snappedMarkers`).
+            if MarkerLogReader.load(captureDirectory: directory).isUnreadable { return nil }
+            let facts = Self.manifestFacts(captureDirectory: directory)
+            let paragraphs = EntryTranscriptLoader.load(
+                captureDirectory: directory,
+                expectedRecords: facts.committedRecords,
+                attribution: .compute(sampleRate: facts.sampleRate)).paragraphs ?? []
+            let structured = TextStructure.editorText(from: paragraphs)
+            return structured.isEmpty ? currentText : structured
+        }.value
     }
 
     /// Fix a Name's guarded write: refuses when a draft exists or the current revision
@@ -1570,79 +1609,4 @@ extension LibraryScreenModel: TranscriptEditorStore {}
 /// out trashed entries.
 extension LibraryScreenModel: ReplaceLibrary {
     var replaceableEntries: [EntryListItem] { allEntries }
-}
-
-/// The mark-voices screen writes through this model, never straight to
-/// `MarkerCorrectionWriter`/`EntryTranscript.voiceMarkingLayout` — one store instance
-/// per file, app-wide. Lives here rather than in `VoiceMarkingModel.swift` because it
-/// needs `manifestFacts`, `private` to this file.
-extension LibraryScreenModel: VoiceMarkingStore {
-    nonisolated func voiceMarkingLayout(for captureID: String) async -> EntryTranscript.VoiceMarkingLayout {
-        let capturesRoot = self.capturesRoot
-        return await Task.detached(priority: .userInitiated) {
-            let directory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot, captureID: captureID)
-            let facts = Self.manifestFacts(captureDirectory: directory)
-            return EntryTranscript.voiceMarkingLayout(captureDirectory: directory, sampleRate: facts.sampleRate)
-        }.value
-    }
-
-    /// `current`'s own spans — the exact frame source `addVoiceBoundary` anchors to.
-    /// `nil` when there is no readable current revision. Was `MarkerCorrectionStore
-    /// .currentSpans` before that protocol was retired (T7 Mark Voices, issue #56,
-    /// Task 6); kept as a private helper here since only this extension calls it now.
-    private nonisolated func currentSpans(for captureID: String) async -> [TranscriptSpan]? {
-        let capturesRoot = self.capturesRoot
-        return await Task.detached(priority: .userInitiated) {
-            let directory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot, captureID: captureID)
-            guard let chain = TranscriptRevisionStore.loadChain(captureDirectory: directory),
-                  let current = TranscriptChain.current(TranscriptChain.ordered(chain.revisions))
-            else { return nil }
-            return current.spans
-        }.value
-    }
-
-    /// Re-reads `current`'s spans rather than trusting a caller-supplied array — the
-    /// screen's own `spans` could be one action stale (another marking session, or the
-    /// editor, changed the chain since this screen last opened), and writing against a
-    /// stale span array could anchor to the wrong frame silently.
-    ///
-    /// M4 (marker-correction push hook, design §3's chokepoint the T10 review left
-    /// unwired): fires `noteLocalChange(.markerStream(captureID:deviceID:))` naming
-    /// THIS device's own stream, strictly after `MarkerCorrectionWriter.addVoiceBoundary`
-    /// has already durably appended — same "fire only on a write that actually landed"
-    /// discipline `EntryMetadataStore.update`/`TranscriptRevisionStore.append` follow.
-    /// No eligibility re-check here: `markerStreamRecordToPush`'s own
-    /// `FinalizeArtifactPush.isFinalized` gate is the one and only place that decision is
-    /// made (same reasoning `TranscriptRevisionStore.append` documents for `.revision`),
-    /// so a capture-time correction — structurally unreachable through THIS screen, which
-    /// only ever opens on a capture whose `current` revision is already readable, i.e.
-    /// already finalized — would be refused at push time regardless.
-    @discardableResult
-    func addVoiceBoundary(atSpanIndex spanIndex: Int, voice: String, captureID: String) async throws -> Int64 {
-        guard let spans = await currentSpans(for: captureID) else {
-            throw MarkerCorrectionWriter.BoundaryAddError.noUsableBounds
-        }
-        let capturesRoot = self.capturesRoot
-        let frame = try await Task.detached(priority: .userInitiated) {
-            let directory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot, captureID: captureID)
-            return try MarkerCorrectionWriter.addVoiceBoundary(atSpanIndex: spanIndex, spans: spans,
-                                                                voice: voice, captureDirectory: directory)
-        }.value
-        await syncHooks?.noteLocalChange(.markerStream(captureID: captureID, deviceID: DeviceIdentity.stable()))
-        return frame
-    }
-
-    /// No span prerequisite (see `MarkerCorrectionWriter.addOpeningVoice`'s own doc
-    /// comment) — writes unconditionally at frame 0.
-    ///
-    /// M4 (marker-correction push hook): same fire-after-durable-write discipline as
-    /// `addVoiceBoundary` above — see that method's doc comment for the full reasoning.
-    func addOpeningVoice(voice: String, captureID: String) async throws {
-        let capturesRoot = self.capturesRoot
-        try await Task.detached(priority: .userInitiated) {
-            let directory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot, captureID: captureID)
-            try MarkerCorrectionWriter.addOpeningVoice(voice: voice, captureDirectory: directory)
-        }.value
-        await syncHooks?.noteLocalChange(.markerStream(captureID: captureID, deviceID: DeviceIdentity.stable()))
-    }
 }

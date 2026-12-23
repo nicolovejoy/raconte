@@ -830,8 +830,7 @@ final class LibraryScreenModelTests: XCTestCase {
     }
 
     /// Task review fix (Important 1): a deterministic breakpoint hook, matching this
-    /// codebase's own precedent (`TransitionBreakpointController`;
-    /// `FakeVoiceMarkingStore.holdWrites`/`isHolding`/`releaseHold()`), lands a
+    /// codebase's own precedent (`TransitionBreakpointController`), lands a
     /// competing m4a write INSIDE `resolveWorthlessBlockers`'s own window — between the
     /// verdict `deleteJournal` computed and the fresh per-capture gather that method is
     /// about to act on — rather than racing via `Task.yield()` counts, which the task
@@ -1199,17 +1198,331 @@ final class LibraryScreenModelTests: XCTestCase {
             .revisions.map(\.source), [.machineLive, .userEdit],
                        "the draft path does pay the actor cost: it promotes, then closes the draft")
     }
+
+    // MARK: - Editor seed text (editor structure, Task 4)
+
+    /// A promoted entry whose marker log has one voice mark (LN at the start) and one
+    /// paragraph mark between its two runs: the reading view shows two paragraphs in LN's
+    /// voice, the current revision's text is flat.
+    private func writeMarkedEntry(_ id: String) async throws -> LibraryScreenModel {
+        try await writeMarkedEntry(id, runs: [
+            TranscriptRun(text: "first paragraph", captureFrameStart: 0, captureFrameEnd: 20_000),
+            TranscriptRun(text: "second paragraph", captureFrameStart: 40_000, captureFrameEnd: 60_000),
+        ], marks: [
+            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.littleNico),
+            StructureMarker(seq: 1, frame: 30_000, kind: .paragraph),
+        ])
+    }
+
+    /// The same, with the record's runs and the marker log given.
+    private func writeMarkedEntry(_ id: String, runs: [TranscriptRun],
+                                  marks: [StructureMarker]) async throws -> LibraryScreenModel {
+        try writeCapture(id, capturedAt: 1_000)
+        let finalDir = SegmentLayout.finalDirectory(captureDirectory: captureDir(id))
+        try FileManager.default.createDirectory(at: finalDir, withIntermediateDirectories: true)
+        try Data("not really an m4a".utf8).write(
+            to: SegmentLayout.finalRecordingURL(captureDirectory: captureDir(id)))
+        let writer = LiveTranscriptWriter(captureDirectory: captureDir(id))
+        try writer.open()
+        try writer.append(TranscriptRecord(
+            seq: 0, text: runs.map(\.text).joined(separator: " "),
+            captureFrameStart: runs.first?.captureFrameStart ?? 0,
+            captureFrameEnd: runs.last?.captureFrameEnd ?? 0,
+            runs: runs,
+            generator: "SpeechTranscriber", locale: "en_US"))
+        try writer.close()
+        let markers = MarkerLogWriter(captureDirectory: captureDir(id))
+        try markers.open()
+        for mark in marks { try markers.append(mark) }
+        try markers.close()
+
+        let model = model()
+        guard case .promoted = await model.promoteIfNeeded(id) else {
+            XCTFail("precondition: the live transcript promotes into revision zero")
+            return model
+        }
+        return model
+    }
+
+    func testEditorSeedTextOfAFlaggedEntryIsItsText() async throws {
+        try writeCapture(idA, capturedAt: 1_000)
+        let model = model()
+        // Untrimmed and with a tag that only repeats the voice before it: rebuilding the text
+        // from its paragraphs would trim it and drop the second tag, so only the revision's
+        // own text, byte for byte, passes.
+        let text = " LN: hello\n\nLN: there "
+        try await model.revisionStore.append(
+            TranscriptRevision(id: ULID.make(), source: .userEdit,
+                               createdAt: Date(timeIntervalSince1970: 1_000),
+                               spans: [TranscriptSpan(text: text, anchor: .none)],
+                               textStructure: 1),
+            captureID: idA)
+
+        let seed = await model.editorSeedText(for: idA)
+
+        XCTAssertEqual(seed, text)
+    }
+
+    func testEditorSeedTextOfAMarkedEntryShowsItsParagraphsAndVoices() async throws {
+        let model = try await writeMarkedEntry(idA)
+        let read = await model.transcript(for: idA)
+        let paragraphs = try XCTUnwrap(read.paragraphs)
+        XCTAssertEqual(paragraphs.count, 2, "precondition: the marks make two paragraphs")
+
+        let seedRead = await model.editorSeedText(for: idA)
+        let seed = try XCTUnwrap(seedRead)
+
+        XCTAssertEqual(seed, TextStructure.editorText(from: paragraphs))
+        XCTAssertEqual(seed, "LN: first paragraph\n\nsecond paragraph")
+        XCTAssertTrue(seed.contains("\n\n"))
+        XCTAssertTrue(seed.contains("LN: "))
+        let currentText = await model.chainSnapshot(for: idA).currentText
+        XCTAssertNotEqual(seed, currentText)
+    }
+
+    func testEditorSeedTextWithNoMarksIsTheCurrentText() async throws {
+        try writeCapture(idA, capturedAt: 1_000)
+        let model = model()
+        let text = " plain words, no marks "
+        try await model.revisionStore.append(
+            TranscriptRevision(id: ULID.make(), source: .machineLive,
+                               createdAt: Date(timeIntervalSince1970: 1_000),
+                               spans: [TranscriptSpan(text: text, anchor: .none)]),
+            captureID: idA)
+        let read = await model.transcript(for: idA)
+        XCTAssertNil(read.paragraphs, "precondition: no marker log")
+
+        let seed = await model.editorSeedText(for: idA)
+
+        XCTAssertEqual(seed, text)
+    }
+
+    /// A chain that cannot be read answers `nil`, never `""`: an empty seed would open an
+    /// empty, editable box over the entry.
+    func testEditorSeedTextIsNilWhenThereIsNoChain() async throws {
+        try writeCapture(idA, capturedAt: 1_000)
+
+        let seed = await model().editorSeedText(for: idA)
+
+        XCTAssertNil(seed)
+    }
+
+    /// Review Focus 5: an entry with marks, opened, one character typed and deleted, closed.
+    /// The draft then holds the seed, which differs from the flat current text, so the close
+    /// mints a flagged revision. It must read back as the paragraphs and voices the reading
+    /// view showed before.
+    func testTypeAndDeleteOnAMarkedEntryKeepsItsParagraphsAndVoices() async throws {
+        let model = try await writeMarkedEntry(idA)
+        let readBefore = await model.transcript(for: idA)
+        let before = try XCTUnwrap(readBefore.paragraphs)
+        let seedRead = await model.editorSeedText(for: idA)
+        let seed = try XCTUnwrap(seedRead)
+
+        try await model.writeDraft(captureID: idA, text: seed + "x",
+                                   now: Date(timeIntervalSince1970: 2_000), structured: true)
+        try await model.writeDraft(captureID: idA, text: seed,
+                                   now: Date(timeIntervalSince1970: 2_001), structured: true)
+        let minted = try await model.closeDraft(captureID: idA, reason: .sessionEnd,
+                                                now: Date(timeIntervalSince1970: 2_002))
+
+        XCTAssertNotNil(minted, "the seed is not the flat current text, so a revision is minted")
+        let current = try XCTUnwrap(TranscriptChain.current(TranscriptChain.ordered(
+            try XCTUnwrap(TranscriptRevisionStore.loadChain(captureDirectory: captureDir(idA))).revisions)))
+        XCTAssertEqual(current.textStructure, 1)
+        XCTAssertEqual(TranscriptChain.plainText(current), seed)
+        let readAfter = await model.transcript(for: idA)
+        let after = try XCTUnwrap(readAfter.paragraphs)
+        XCTAssertEqual(after.map(\.voice), before.map(\.voice))
+        XCTAssertEqual(after.map(\.text), before.map(\.text))
+    }
+
+    // MARK: - Final review fixes
+
+    /// One run, one voice mark at its start: the reading view shows one paragraph in BN's
+    /// voice over the flat text `one two three`.
+    private func writeSingleVoiceEntry(_ id: String) async throws -> LibraryScreenModel {
+        try await writeMarkedEntry(id, runs: [
+            TranscriptRun(text: "one two three", captureFrameStart: 0, captureFrameEnd: 20_000),
+        ], marks: [
+            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.bigNico),
+        ])
+    }
+
+    private func currentRevision(_ id: String) throws -> TranscriptRevision {
+        let chain = try XCTUnwrap(TranscriptRevisionStore.loadChain(captureDirectory: captureDir(id)))
+        return try XCTUnwrap(TranscriptChain.current(TranscriptChain.ordered(chain.revisions)))
+    }
+
+    /// F1: the editor opens on `BN: one two three`; the owner deletes `BN: ` and leaves. The
+    /// structured draft now equals the flat current text, and it must still be saved: the
+    /// reading view would otherwise keep the voice he removed.
+    func testRemovingTheOnlyTagFromAMarkedEntryClearsItsVoice() async throws {
+        let model = try await writeSingleVoiceEntry(idA)
+        let readBefore = await model.transcript(for: idA)
+        XCTAssertEqual(readBefore.paragraphs?.map(\.voice), ["bn"], "precondition: the mark gives a voice")
+        let currentText = await model.chainSnapshot(for: idA).currentText
+        XCTAssertEqual(currentText, "one two three")
+
+        try await model.writeDraft(captureID: idA, text: currentText,
+                                   now: Date(timeIntervalSince1970: 2_000), structured: true)
+        let minted = try await model.closeDraft(captureID: idA, reason: .sessionEnd,
+                                                now: Date(timeIntervalSince1970: 2_001))
+
+        XCTAssertNotNil(minted)
+        XCTAssertEqual(try currentRevision(idA).textStructure, 1)
+        let readAfter = await model.transcript(for: idA)
+        let after = readAfter.paragraphs ?? []
+        XCTAssertEqual(after.map(\.text), ["one two three"])
+        XCTAssertEqual(after.map(\.voice), [nil])
+    }
+
+    /// F1's crash-retry half: a close that minted and crashed before deleting the draft
+    /// leaves the same draft on disk. The retry finds a flagged current with the same text
+    /// and mints nothing.
+    func testRetryingACloseThatAlreadyMintedTheFlaggedRevisionMintsNothing() async throws {
+        let model = try await writeSingleVoiceEntry(idA)
+        let currentText = await model.chainSnapshot(for: idA).currentText
+        try await model.writeDraft(captureID: idA, text: currentText,
+                                   now: Date(timeIntervalSince1970: 2_000), structured: true)
+        let draftURL = SegmentLayout.transcriptDraftURL(captureDirectory: captureDir(idA))
+        let leftBehind = try Data(contentsOf: draftURL)
+        let first = try await model.closeDraft(captureID: idA, reason: .sessionEnd,
+                                               now: Date(timeIntervalSince1970: 2_001))
+        XCTAssertNotNil(first, "precondition: the first close mints the flagged revision")
+        let countAfterFirst = TranscriptRevisionStore.loadChain(captureDirectory: captureDir(idA))?.revisions.count
+
+        try leftBehind.write(to: draftURL)
+        let second = try await model.closeDraft(captureID: idA, reason: .sessionEnd,
+                                                now: Date(timeIntervalSince1970: 2_002))
+
+        XCTAssertNil(second)
+        XCTAssertEqual(TranscriptRevisionStore.loadChain(captureDirectory: captureDir(idA))?.revisions.count,
+                       countAfterFirst)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: draftURL.path))
+    }
+
+    /// F2 end to end, through the real store: Fix a Name on a flagged entry changes the word
+    /// and leaves the voice tag, so the paragraph keeps its voice.
+    func testFixANameOnAFlaggedEntryLeavesItsTag() async throws {
+        try writeCapture(idA, capturedAt: 1_000)
+        let model = model()
+        try await model.revisionStore.append(
+            TranscriptRevision(id: ULID.make(), source: .userEdit,
+                               createdAt: Date(timeIntervalSince1970: 1_000),
+                               spans: [TranscriptSpan(text: "LN: LN said hi", anchor: .none)],
+                               textStructure: 1),
+            captureID: idA)
+        await model.rescan()
+        let fix = FixNameModel(library: model, wrong: "LN", clock: { Date(timeIntervalSince1970: 2_000) })
+        fix.right = "Ellen"
+        await fix.preview()
+        XCTAssertEqual(fix.hitCount, 1)
+
+        await fix.replace()
+
+        XCTAssertEqual(fix.phase, .done(.init(replacedHits: 1, replacedEntries: 1, skippedEntries: 0)))
+        let current = try currentRevision(idA)
+        XCTAssertEqual(TranscriptChain.plainText(current), "LN: Ellen said hi")
+        XCTAssertEqual(current.textStructure, 1)
+        let read = await model.transcript(for: idA)
+        XCTAssertEqual(read.paragraphs?.map(\.voice), ["ln"])
+        XCTAssertEqual(read.paragraphs?.map(\.text), ["Ellen said hi"])
+    }
+
+    /// Makes `markers.jsonl` unreadable the way the marker-log tests do (permissions 000);
+    /// the returned closure restores it. Skips when running as root.
+    private func makeMarkerLogUnreadable(_ id: String) throws -> () -> Void {
+        let url = SegmentLayout.markerLogURL(captureDirectory: captureDir(id))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+        let restore = { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+        if FileManager.default.isReadableFile(atPath: url.path) {
+            _ = restore()
+            throw XCTSkip("running as root — permissions cannot be made to bite")
+        }
+        return { _ = restore() }
+    }
+
+    /// F4: marks that cannot be read are not "no marks". Seeding the flat text would let the
+    /// structured session flag it and detach the entry from its marks for good.
+    func testEditorSeedTextIsNilWhenTheMarkerLogIsUnreadable() async throws {
+        let model = try await writeMarkedEntry(idA)
+        let restore = try makeMarkerLogUnreadable(idA)
+        defer { restore() }
+
+        let seed = await model.editorSeedText(for: idA)
+
+        XCTAssertNil(seed)
+    }
+
+    /// F4 control: a flagged current never consults the marker log, so an unreadable one does
+    /// not stop it seeding its own text.
+    func testEditorSeedTextOfAFlaggedEntryIgnoresAnUnreadableMarkerLog() async throws {
+        let model = try await writeMarkedEntry(idA)
+        try await model.writeDraft(captureID: idA, text: "LN: first\n\nsecond",
+                                   now: Date(timeIntervalSince1970: 2_000), structured: true)
+        try await model.closeDraft(captureID: idA, reason: .sessionEnd, now: Date(timeIntervalSince1970: 2_001))
+        XCTAssertEqual(try currentRevision(idA).textStructure, 1, "precondition: flagged")
+        let restore = try makeMarkerLogUnreadable(idA)
+        defer { restore() }
+
+        let seed = await model.editorSeedText(for: idA)
+
+        XCTAssertEqual(seed, "LN: first\n\nsecond")
+    }
+
+    /// F6: the whole path through the real store. The editor opens on a marked entry; the
+    /// owner deletes a blank line (two paragraphs become one) and moves a tag to another
+    /// paragraph; Done. The reading view then shows exactly what the edited text says.
+    func testEditingStructureInTheEditorIsWhatTheReadingViewShows() async throws {
+        let model = try await writeMarkedEntry(idA, runs: [
+            TranscriptRun(text: "one", captureFrameStart: 0, captureFrameEnd: 20_000),
+            TranscriptRun(text: "two", captureFrameStart: 40_000, captureFrameEnd: 60_000),
+            TranscriptRun(text: "three", captureFrameStart: 80_000, captureFrameEnd: 100_000),
+        ], marks: [
+            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.littleNico),
+            StructureMarker(seq: 1, frame: 30_000, kind: .voice, voice: StructureMarker.Voice.bigNico),
+            StructureMarker(seq: 2, frame: 70_000, kind: .paragraph),
+        ])
+        let editor = TranscriptEditorModel(captureID: idA, store: model)
+        await editor.open()
+        XCTAssertEqual(editor.text, "LN: one\n\nBN: two\n\nthree", "precondition: the marks as text")
+
+        let edited = "LN: one\ntwo\n\nBN: three"
+        editor.text = edited
+        editor.textChanged()
+        let closed = await editor.done()
+
+        XCTAssertTrue(closed)
+        XCTAssertEqual(try currentRevision(idA).textStructure, 1)
+        let read = await model.transcript(for: idA)
+        let paragraphs = try XCTUnwrap(read.paragraphs)
+        XCTAssertEqual(paragraphs.map(\.text), ["one\ntwo", "three"])
+        XCTAssertEqual(paragraphs.map(\.voice), ["ln", "bn"])
+        XCTAssertEqual(paragraphs, TextStructure.paragraphs(fromText: edited))
+    }
+
+    /// F1 control: an unstructured draft equal to the current text still mints nothing.
+    func testAnUnstructuredDraftEqualToTheCurrentTextStillMintsNothing() async throws {
+        let model = try await writeSingleVoiceEntry(idA)
+        let currentText = await model.chainSnapshot(for: idA).currentText
+        try await model.writeDraft(captureID: idA, text: currentText,
+                                   now: Date(timeIntervalSince1970: 2_000), structured: false)
+
+        let minted = try await model.closeDraft(captureID: idA, reason: .sessionEnd,
+                                                now: Date(timeIntervalSince1970: 2_001))
+
+        XCTAssertNil(minted)
+        XCTAssertNil(try currentRevision(idA).textStructure)
+    }
 }
 
 /// Test-only park/release helper for `LibraryScreenModel.beforeResolutionHook` (#82 task
-/// review fix). Same shape as `FakeVoiceMarkingStore.holdWrites`/`isHolding`/
-/// `releaseHold()` (`VoiceMarkingModelTests.swift`) and
+/// review fix). Same shape as
 /// `TransitionBreakpointController.arm`/`gate`/`disarm` (`TransitionBreakpointsTests.swift`)
 /// — this codebase's established precedent for deterministically parking a production
 /// call mid-flight rather than racing it via `Task.yield()` counts. `isParked` is the
 /// observable a test polls with a plain `while !park.isParked { await Task.yield() }`
-/// loop (same idiom `VoiceMarkingModelTests` uses for `isHolding`) before acting and
-/// calling `release()`.
+/// loop before acting and calling `release()`.
 @MainActor
 private final class ResolutionPark {
     private(set) var isParked = false

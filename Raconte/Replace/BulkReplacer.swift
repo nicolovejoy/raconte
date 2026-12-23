@@ -27,7 +27,7 @@ struct ReplaceResult: Sendable, Equatable {
 }
 
 /// The editor's store plus the guarded draft write Fix a Name needs. The editor
-/// keeps calling the unguarded `writeDraft(captureID:text:now:)`.
+/// keeps calling the unguarded `writeDraft(captureID:text:now:structured:)`.
 protocol BulkReplaceStore: TranscriptEditorStore {
     /// Writes the draft only if no draft exists and the chain's current revision is
     /// `expectedParentID`, checked and written in one step. Throws

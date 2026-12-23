@@ -4,10 +4,9 @@ import SwiftUI
 /// `EntryDetailView.transcriptDisplay` precedent: every rule lives in the model, where
 /// `RaconteTests` can reach it, and this file only draws.
 ///
-/// **One flattened text view** (T7 plan ruling Q2) over the chain's current text. No
-/// per-paragraph views, no inline BN/LN or ¶ decorations, no markers at all — marker
-/// correction is its own mode (Task 6). Structure disappears while editing and reappears on
-/// save. That is v1's biggest visible compromise and it is deliberate.
+/// **One plain text view** (T7 plan ruling Q2). Paragraphs and voices are in the text itself:
+/// a blank line between paragraphs and an `LN:` or `BN:` tag where the voice changes
+/// (`TextStructure`), explained by the one help line above the text. No per-paragraph views.
 ///
 /// **No Cancel** (ruling Q1). Design §2.5 has no discard, so a Cancel that actually meant
 /// Done would be a lie; navigating away IS Done. The undo story is revision history + revert
@@ -206,6 +205,12 @@ struct TranscriptEditorView: View {
                 notice("The last save didn’t take: \(reason)")
                     .foregroundStyle(.red)
                     .accessibilityIdentifier("editor.saveError")
+            }
+
+            // Only a structured session reads tags; elsewhere a typed `LN:` is literal text.
+            if model.isStructuredSession {
+                notice(TranscriptEditorModel.structureHelp)
+                    .accessibilityIdentifier("editor.structureHelp")
             }
 
             TextEditor(text: $model.text)

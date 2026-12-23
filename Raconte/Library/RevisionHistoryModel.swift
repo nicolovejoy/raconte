@@ -1,10 +1,10 @@
 import Foundation
 
-/// The disk seam the revision-history panel reads/writes through (T7 Task 8). Mirrors
-/// `VoiceMarkingStore`'s shape: the read is the SAME `chainSnapshot` every other T7
-/// screen already uses (no new read — see `EntryChainSnapshot.orderedChain`'s doc
-/// comment), and `revert` is a plain `async throws` passthrough to
-/// `TranscriptRevisionStore.revert` via `LibraryScreenModel`.
+/// The disk seam the revision-history panel reads/writes through (T7 Task 8). The
+/// read is the SAME `chainSnapshot` every other T7 screen already uses (no new read —
+/// see `EntryChainSnapshot.orderedChain`'s doc comment), and `revert` is a plain
+/// `async throws` passthrough to `TranscriptRevisionStore.revert` via
+/// `LibraryScreenModel`.
 @MainActor
 protocol RevisionHistoryStore: AnyObject {
     func chainSnapshot(for captureID: String) async -> EntryChainSnapshot
@@ -15,7 +15,7 @@ protocol RevisionHistoryStore: AnyObject {
 /// The revision-history panel's whole behaviour (T7 Task 8, design §12.8 + §6.5).
 /// `RevisionHistoryView` is a thin binding over this — SwiftUI body rendering is not
 /// reachable from `RaconteTests`, so anything with a rule in it lives here, per the
-/// editor's and marker-correction screen's own precedent.
+/// editor's own precedent.
 ///
 /// **This panel is the whole undo story** (T7 plan ruling Q1): the editor has no
 /// discard and no revert button, so revert-from-here is the only way back. It offers
@@ -167,9 +167,8 @@ final class RevisionHistoryModel {
     /// cannot silently drift from what the store actually enforces on disk.
     ///
     /// `row.canRevert` gates the CALLER (the view disables the row), not this method —
-    /// mirrors `VoiceMarkingModel.markRange`'s "never trust that the UI already
-    /// enforced it" reasoning, and lets a test drive a disallowed revert without a
-    /// SwiftUI harness.
+    /// the model never trusts that the UI already enforced it, and a test can drive a
+    /// disallowed revert without a SwiftUI harness.
     func revert(_ row: Row) async {
         do {
             _ = try await store.revert(captureID: captureID, toRevisionID: row.id, now: clock())
@@ -230,5 +229,5 @@ final class RevisionHistoryModel {
 
 /// The history panel reads/writes through this model, never straight to
 /// `TranscriptRevisionStore` — same one-store-instance-per-file reasoning as
-/// `TranscriptEditorStore`/`VoiceMarkingStore`'s conformances.
+/// `TranscriptEditorStore`'s conformance.
 extension LibraryScreenModel: RevisionHistoryStore {}

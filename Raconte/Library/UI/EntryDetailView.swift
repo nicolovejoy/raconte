@@ -46,7 +46,7 @@ struct EntryDetailView: View {
     /// #194: the arrival scroll to the first match has happened. It happens once per screen.
     @State private var arrivedAtMatch = false
     @State private var showingTrashConfirmation = false
-    /// Task 5 (#55): the `⋯` sheet gathering journal/backdate/add-image/edit/mark-voices/
+    /// Task 5 (#55): the `⋯` sheet gathering journal/backdate/add-image/edit/
     /// revision-history/trash. Task 6 removed the old in-body sections this duplicated —
     /// it is now their only home.
     @State private var showingInfoSheet = false
@@ -58,7 +58,7 @@ struct EntryDetailView: View {
     /// presentation to finish before a second one can begin, so the follow-on flag
     /// flips in `.sheet`'s `onDismiss:`, never inline in the row's own action.
     private enum InfoSheetAction {
-        case journal, backdate, addImage, editTranscript, copyTranscript, markVoices, revisionHistory, trash
+        case journal, backdate, addImage, editTranscript, copyTranscript, revisionHistory, trash
     }
     @State private var pendingInfoAction: InfoSheetAction?
     /// The editor is a full-screen push, not a sheet (T7 Task 4, ruling Q9). Its model is
@@ -73,13 +73,8 @@ struct EntryDetailView: View {
     @State private var editSaveFailed = false
     @State private var editSaveFailureReason = ""
     @State private var editorModel: TranscriptEditorModel
-    /// Mark voices is its OWN mode (T7 Mark Voices, issue #56, Task 6 — replaces the
-    /// old "Correct markers" screen) — a separate pushed screen, never inline in the
-    /// editor. Same "built once in init" reasoning as `editorModel` above.
-    @State private var showingVoiceMarking = false
-    @State private var voiceMarkingModel: VoiceMarkingModel
     /// The whole undo story (T7 Task 8, ruling Q1) — a separate pushed screen, same
-    /// "built once in init" reasoning as `editorModel`/`voiceMarkingModel` above.
+    /// "built once in init" reasoning as `editorModel` above.
     @State private var showingRevisionHistory = false
     @State private var revisionHistoryModel: RevisionHistoryModel
 
@@ -129,8 +124,6 @@ struct EntryDetailView: View {
         _item = State(initialValue: item)
         _editorModel = State(initialValue: TranscriptEditorModel(captureID: item.captureID,
                                                                  store: model))
-        _voiceMarkingModel = State(initialValue: VoiceMarkingModel(captureID: item.captureID,
-                                                                    store: model))
         _revisionHistoryModel = State(initialValue: RevisionHistoryModel(captureID: item.captureID,
                                                                           store: model))
     }
@@ -153,7 +146,7 @@ struct EntryDetailView: View {
                 }
                 // #194: one scroll, when the first cursor lands. After that only ‹ and ›
                 // scroll: `.task` re-runs on every return from the editor, revision history
-                // or voice marking, and must not take the owner away from where he was reading.
+                // and must not take the owner away from where he was reading.
                 .onChange(of: cursor != nil) { _, landed in
                     guard landed, !arrivedAtMatch, let cursor else { return }
                     arrivedAtMatch = true
@@ -282,26 +275,11 @@ struct EntryDetailView: View {
                 await refresh()
             }
         }
-        .navigationDestination(isPresented: $showingVoiceMarking) {
-            VoiceMarkingView(model: voiceMarkingModel, voiceLabels: item.journal?.voiceLabels ?? [:])
-        }
-        // Every marking action writes and commits immediately (no draft, no debounce —
-        // see `VoiceMarkingModel`'s doc comment), so unlike the editor there is nothing
-        // to finish on the way out; a refresh once the screen closes is enough for the
-        // transcript section to pick up the new voices.
-        .onChange(of: showingVoiceMarking) { _, shown in
-            guard !shown else { return }
-            Task {
-                await model.rescan()
-                await refresh()
-            }
-        }
         .navigationDestination(isPresented: $showingRevisionHistory) {
             RevisionHistoryView(model: revisionHistoryModel)
         }
         // A revert changes `current` — refresh once the panel closes so the transcript
-        // section shows what reverting actually landed, same reasoning as the marker
-        // correction close above.
+        // section shows what reverting actually landed.
         .onChange(of: showingRevisionHistory) { _, shown in
             guard !shown else { return }
             Task {
@@ -323,7 +301,6 @@ struct EntryDetailView: View {
                 onAddImage: { pendingInfoAction = .addImage; showingInfoSheet = false },
                 onEditTranscript: { pendingInfoAction = .editTranscript; showingInfoSheet = false },
                 onCopyTranscript: transcript.copyText == nil ? nil : { pendingInfoAction = .copyTranscript; showingInfoSheet = false },
-                onMarkVoices: { pendingInfoAction = .markVoices; showingInfoSheet = false },
                 onRevisionHistory: { pendingInfoAction = .revisionHistory; showingInfoSheet = false },
                 onTrash: { pendingInfoAction = .trash; showingInfoSheet = false }
             )
@@ -649,7 +626,6 @@ struct EntryDetailView: View {
             }
         case .editTranscript: showingEditor = true
         case .copyTranscript: if let text = transcript.copyText { Clipboard.copy(text) }
-        case .markVoices: showingVoiceMarking = true
         case .revisionHistory: showingRevisionHistory = true
         case .trash: showingTrashConfirmation = true
         }
@@ -916,7 +892,7 @@ struct EntryDetailView: View {
     /// spoken, which the library row already marks and this screen used not to.
     ///
     /// Voice-attributed paragraphs (T7 plan step 3, restyled per owner ask 2026-08-08;
-    /// labels made per-journal and opt-in by T7 Mark Voices, issue #56 — see
+    /// labels made per-journal and opt-in, issue #56 — see
     /// `VoiceDisplay`): a voice label is prefixed inline to the prose, one line, only
     /// when the entry's journal has configured a non-empty label for that voice
     /// (`VoiceDisplay.label`) — the DEFAULT render has no prefix at all. The main voice's
@@ -1000,7 +976,7 @@ struct EntryDetailView: View {
                         // bare "star" after the prose with nothing to say what it meant. As a
                         // sibling the text copies clean and the mark carries its own label.
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            // T7 Mark Voices (#56): VoiceOver must not lose the voice
+                            // Issue #56: VoiceOver must not lose the voice
                             // distinction just because visual labels are off — the
                             // common case now that labels are opt-in. Applied only when
                             // a voice is actually in force; an unattributed paragraph
@@ -1009,7 +985,7 @@ struct EntryDetailView: View {
                             // Task 6 review Important 2: this used to be `.accessibility
                             // Label` on the inner `Text` conditionally, inside a `Group`
                             // with no element boundary of its own. With exactly one
-                            // paragraph — the common case pre-Mark-Voices, and post-flip
+                            // paragraph — the common case before voices are set, and
                             // whenever a paragraph merges into its neighbour's voice —
                             // iOS's accessibility tree flattened the whole `Group` (and
                             // its explicit label) into the OUTER `detail.transcript.text`
@@ -1067,7 +1043,7 @@ struct EntryDetailView: View {
                 .accessibilityIdentifier("detail.transcript.text")
             }
 
-            // Task 6 (#55): edit / mark-voices / revision-history all moved to the `⋯`
+            // Task 6 (#55): edit / revision-history all moved to the `⋯`
             // info sheet (`EntryInfoSheet`) — the detail screen stays the reader, the
             // transcript above is never editable in place, and no in-body button is
             // left here for any of the three.
@@ -1086,7 +1062,7 @@ struct EntryDetailView: View {
     /// styling within one line — then italicized as a whole when
     /// `VoiceDisplay.isItalic(voice:)` says so. The prefix appears ONLY when
     /// `VoiceDisplay.label` finds a non-nil, non-empty configured label for the
-    /// paragraph's voice in `voiceLabels` (T7 Mark Voices, issue #56, owner ruling: the
+    /// paragraph's voice in `voiceLabels` (issue #56, owner ruling: the
     /// default render has no label at all — voices are told apart by italic vs regular
     /// until the owner opts a journal into labels). Unattributed paragraphs
     /// (`voice == nil`) never get a prefix.

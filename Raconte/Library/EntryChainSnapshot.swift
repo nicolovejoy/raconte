@@ -80,6 +80,9 @@ struct EntryChainSnapshot: Sendable, Equatable {
     /// function's doc comment): the history panel and the diagnostics screen must never
     /// disagree about one entry's chain size.
     var chainByteSize: Int64                // #39
+    /// `current` is flagged `textStructure`: `currentText` carries voice tags and blank
+    /// lines that are structure, not words. Fix a Name reads it so a tag is never a hit.
+    var currentTextIsStructured = false
 
     // MARK: - Build
 
@@ -235,7 +238,8 @@ struct EntryChainSnapshot: Sendable, Equatable {
                                       openDraft: openDraft,
                                       detachedMachineRevisions: detachedSummaries,
                                       orderedChain: orderedRows,
-                                      chainByteSize: byteSize)
+                                      chainByteSize: byteSize,
+                                      currentTextIsStructured: current.textStructure != nil)
         }
     }
 }

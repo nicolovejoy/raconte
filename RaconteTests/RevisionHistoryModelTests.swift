@@ -3,8 +3,7 @@ import XCTest
 
 /// T7 Task 8: the revision-history panel's whole behaviour. `RevisionHistoryView` is a
 /// thin binding over `RevisionHistoryModel`, so every rule lives here (SwiftUI body
-/// rendering is not reachable from `RaconteTests`), per the editor's and
-/// marker-correction screen's own precedent.
+/// rendering is not reachable from `RaconteTests`), per the editor's own precedent.
 ///
 /// Two fixture styles, deliberately: `buildRows` (8.1) is pure and tested directly off
 /// hand-built `EntryChainSnapshot` values (no disk at all — mirrors
@@ -588,7 +587,7 @@ final class RevisionHistoryModelTests: XCTestCase {
 
 /// Fake `RevisionHistoryStore` for the pure model-behaviour tests (`open()`'s
 /// pass-through fields, `revert()`'s success/failure branches) — mirrors
-/// `FakeVoiceMarkingStore`/`FakeEditorStore`'s own shape.
+/// `FakeEditorStore`'s own shape.
 @MainActor
 private final class FakeRevisionHistoryStore: RevisionHistoryStore {
     var snapshot = EntryChainSnapshot(editability: .editable, currentRevisionID: nil, currentText: "",

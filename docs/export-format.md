@@ -42,7 +42,9 @@ a curated subset).
 `transcript.md` is the one derived, human-readable file: one per entry, rendered fresh
 from that entry's current transcript revision by `TranscriptMarkdown.render` — a small
 YAML-ish frontmatter block (`captureID`, `revisionID`, `source`, `createdAt`, `journalID`,
-`originalDate`) followed by a blank line and the revision's plain text.
+`originalDate`) followed by a blank line and the revision's plain text. A revision may
+carry `textStructure: 1` (its paragraphs and voices are in its text); its `transcript.md`
+then carries that text as stored, `LN:`/`BN:` tags and blank lines included.
 
 `raconte-export.json` is the manifest — see below — built from what the exporter itself
 just wrote, not copied from anywhere.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The two label fields themselves (T7 Mark Voices, issue #56), with no save/write
+/// The two label fields themselves (issue #56), with no save/write
 /// discipline of its own — `JournalEditorView` (Task 6), its one caller, writes each
 /// field through on focus loss.
 struct JournalVoiceLabelsSection: View {

@@ -11,8 +11,8 @@ final class MarkerControlsModelTests: XCTestCase {
     }
 
     /// #118 §4: the pre-record gate existed only to arm the live switch; nothing is lost
-    /// by dropping it because `VoiceMarkingPlan.openerIfNeeded` synthesizes a frame-0
-    /// opener for any entry lacking one. What the gate cost was live thumb-marking on a
+    /// by dropping it because the transcript editor sets a voice after the fact (`LN:` or
+    /// `BN:` at the start of a paragraph). What the gate cost was live thumb-marking on a
     /// journal's first two-voice reading, which arriving-recording made unreachable.
     func testVoiceControlIsShownInEveryPhase() {
         for phase in CaptureState.allCases {

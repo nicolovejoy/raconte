@@ -12,9 +12,8 @@ enum SegmentLayout {
     static let liveTranscriptFileName = "live.jsonl"
     static let markerLogFileName = "markers.jsonl"
     /// M4 T10: a foreign device's marker stream, materialized by ingest as a sibling of
-    /// `markers.jsonl` — never written by this device's own `MarkerLogWriter`/
-    /// `MarkerCorrectionWriter`, which only ever append to the bare `markers.jsonl`
-    /// name above. `foreignMarkerLogURL`/`foreignStreamDeviceID(fromFileName:)` below
+    /// `markers.jsonl` — never written by this device's own `MarkerLogWriter`, which only
+    /// ever appends to the bare `markers.jsonl` name above. `foreignMarkerLogURL`/`foreignStreamDeviceID(fromFileName:)` below
     /// are the inverse pair (build/parse), matching `canonicalTranscriptURL`/
     /// `canonicalRevision(fromFileName:)`'s convention for `canonical-<n>.json`.
     static let foreignMarkerLogPrefix = "markers-"

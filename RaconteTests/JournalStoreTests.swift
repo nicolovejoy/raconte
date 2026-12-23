@@ -221,7 +221,7 @@ final class JournalStoreTests: XCTestCase {
         XCTAssertFalse(registryURL.path.hasPrefix(capturesRoot.path))
     }
 
-    // MARK: voiceLabels (T7 Mark Voices, issue #56)
+    // MARK: voiceLabels (issue #56)
     //
     // Additive and lenient, like `EntryMetadata.multiVoice`/`detectedDate`: every
     // registry on disk predates this field, and a damaged label map must not take a

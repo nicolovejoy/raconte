@@ -133,3 +133,20 @@ func finishReceipt(_ app: XCUIApplication, _ what: String = "recording",
                     .firstMatch.exists,
                    "\(what): the receipt survived opening its entry", file: file, line: line)
 }
+
+/// The entry screen's transcript text, whichever layout is showing it. Plain text is one
+/// static text identified `detail.transcript.text`. The paragraph layout (marks, or a
+/// revision flagged `textStructure`, which is any edit made in the structured editor) makes
+/// `detail.transcript.text` a container of `detail.transcript.paragraph.<i>` texts; their
+/// labels are joined with a blank line. A voiced paragraph's label starts with its voice
+/// name. `nil` while neither is on screen.
+func entryTranscriptText(_ app: XCUIApplication) -> String? {
+    let plain = app.staticTexts["detail.transcript.text"].firstMatch
+    if plain.exists { return plain.label }
+    let container = app.descendants(matching: .any).matching(identifier: "detail.transcript.text").firstMatch
+    guard container.exists else { return nil }
+    let paragraphs = container.descendants(matching: .any).matching(NSPredicate(
+        format: "identifier BEGINSWITH 'detail.transcript.paragraph.' AND NOT (identifier ENDSWITH '.approximateMark')"))
+    let labels = paragraphs.allElementsBoundByIndex.map { $0.label }
+    return labels.isEmpty ? nil : labels.joined(separator: "\n\n")
+}

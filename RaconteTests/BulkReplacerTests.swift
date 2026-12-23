@@ -190,7 +190,9 @@ final class BulkReplaceFakeStore: BulkReplaceStore {
     /// The `expectedParentID` each guarded write carried, by capture id.
     private(set) var expectedParents: [String: String] = [:]
 
-    func writeDraft(captureID: String, text: String, now: Date) async throws {
+    func editorSeedText(for captureID: String) async -> String? { snapshots[captureID]!.currentText }
+
+    func writeDraft(captureID: String, text: String, now: Date, structured: Bool) async throws {
         unguardedWrites += 1
     }
 

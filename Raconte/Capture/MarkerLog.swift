@@ -54,8 +54,7 @@ final class MarkerLogWriter {
     private var tornTail = false
     /// M4 T1: stamps `StructureMarker.at` at append time — the same "the writer, not the
     /// caller, assigns identity" shape as `nextSeq` above. `CaptureCoordinator` passes
-    /// its own injected clock (the capture-tap path); `MarkerCorrectionWriter` wraps its
-    /// own per-call `now: Date` parameter into a closure (the correction path). Default
+    /// its own injected clock (the capture-tap path). Default
     /// matches every other clock in this codebase's leaf types.
     private let now: @Sendable () -> Date
 

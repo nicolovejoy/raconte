@@ -1,6 +1,6 @@
 import XCTest
 
-/// Task 5 (#55): the `⋯` info sheet gathering journal/backdate/add-image/edit/mark-voices/
+/// Task 5 (#55): the `⋯` info sheet gathering journal/backdate/add-image/edit/
 /// revision-history/trash. Drives the sheet only — the destinations it hands off to
 /// (editor, backdate sheet, image picker, trash confirmation) are exercised end-to-end
 /// by their own test classes; this class checks the sheet opens, carries the right
@@ -54,6 +54,26 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(editorDone.waitForExistence(timeout: 10), "transcript editor never appeared")
     }
 
+    /// Voices are marked in the transcript editor (`LN:` / `BN:` at the start of a
+    /// paragraph) and nowhere else: the info sheet carries no Mark voices row, and
+    /// still carries the Edit transcript row that replaces it.
+    func testInfoSheetOffersNoMarkVoicesRow() {
+        let app = launchApp()
+        openFirstEntry(app)
+
+        let more = app.buttons["detail.moreButton"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "`⋯` toolbar button missing on detail")
+        more.tap()
+
+        let sheet = app.descendants(matching: .any).matching(identifier: "detail.infoSheet").firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "info sheet did not present")
+
+        let edit = app.buttons["detail.editButton"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit transcript row missing from the info sheet")
+        XCTAssertFalse(app.buttons["detail.markVoicesButton"].firstMatch.exists,
+                       "the info sheet still offers a Mark voices row")
+    }
+
     func testToolbarEditReachesTheEditorDirectly() {
         let app = launchApp()
         openFirstEntry(app)
@@ -64,6 +84,41 @@ final class EntryDetailSheetUITests: XCTestCase {
 
         let editorDone = app.buttons["editor.done"].firstMatch
         XCTAssertTrue(editorDone.waitForExistence(timeout: 10), "transcript editor never appeared")
+    }
+
+    /// The editor writes an entry's structure out as text: on the seed's two-voice entry
+    /// (`UITestMarkerEntrySeed.mergeCaptureID`, library row 2: bn, then ln) it opens on
+    /// both tags, with the help line that explains them.
+    func testEditorOnTheTwoVoiceEntryShowsItsTagsAndTheHelpLine() {
+        let app = launchApp()
+        openPlace(app, "sidebar.allEntries")
+        let rows = app.descendants(matching: .any).matching(identifier: "library.entryLink")
+        let twoVoices = rows.element(boundBy: 2)
+        XCTAssertTrue(twoVoices.waitForExistence(timeout: 20), "the two-voice entry is not in the seed")
+        // Scroll until it can be tapped, never a fixed number of swipes.
+        var swipes = 0
+        while !twoVoices.isHittable, swipes < 10 {
+            app.swipeUp()
+            swipes += 1
+        }
+        twoVoices.tap()
+
+        let edit = app.buttons["detail.toolbarEdit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "no Edit button on the entry")
+        edit.tap()
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        let deadline = Date().addingTimeInterval(15)
+        while !((textView.value as? String ?? "").contains("LN:")), Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        let text = textView.value as? String ?? ""
+        XCTAssertTrue(text.contains("BN:"), "no BN tag in the editor text: \(text)")
+        XCTAssertTrue(text.contains("LN:"), "no LN tag in the editor text: \(text)")
+
+        let help = app.descendants(matching: .any).matching(identifier: "editor.structureHelp").firstMatch
+        XCTAssertTrue(help.waitForExistence(timeout: 10), "the structure help line is missing")
     }
 
     func testTrashRowReachesTheConfirmationDialog() {

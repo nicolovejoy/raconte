@@ -32,7 +32,7 @@ final class EntryPagingUITests: XCTestCase {
         app.buttons[identifier].firstMatch
     }
 
-    /// Polls, like `VoiceMarkingUITests`'s helper of the same name — no shared helper
+    /// Polls, like `BulkSelectUITests`'s helper of the same name — no shared helper
     /// file exists yet for this small a duplication.
     private func waitUntil(_ timeout: TimeInterval = 20, _ message: String,
                            file: StaticString = #filePath, line: UInt = #line,
@@ -116,7 +116,7 @@ final class EntryPagingUITests: XCTestCase {
     ///
     /// The marker seed's row 0 (`captureID`, voice `bn`, words "one two three") and row 1
     /// (`unmarkedCaptureID`, no voice, words "alpha beta gamma" — deliberately DISTINCT
-    /// from row 0's, `UITestVoiceMarkingSeed.unmarkedWords`) are adjacent in paging order
+    /// from row 0's, `UITestMarkerEntrySeed.unmarkedWords`) are adjacent in paging order
     /// (same deterministic captureID-descending tiebreak the class doc above already
     /// relies on), so a stale-transcript bug is directly observable: without the `.id`
     /// pin, paging from row 0 to row 1 would leave `detail.transcript.paragraph.0`

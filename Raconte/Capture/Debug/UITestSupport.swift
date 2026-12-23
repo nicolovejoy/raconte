@@ -106,7 +106,7 @@ enum UITestReplaceSeed {
 /// for the library-row-thumbnail and remove-round-trip UI tests. Seeded on disk directly,
 /// synchronously, rather than through `ImageStore.addImage` (an actor method): this runs
 /// from `LibraryScreenModel.live()`, itself synchronous, so there is no `await` to spend
-/// here — same reasoning `UITestEntrySeed`/`UITestVoiceMarkingSeed` give for writing their
+/// here — same reasoning `UITestEntrySeed`/`UITestMarkerEntrySeed` give for writing their
 /// fixtures by hand instead of going through the real (async) stores. Hand-replicates
 /// `ImageStore`'s own crash-ordering (orig, then sidecar, then thumbnail) even though a
 /// seed never crashes mid-write — consistency with the real writer, not defensiveness.
@@ -158,34 +158,25 @@ enum UITestImageSeed {
     }
 }
 
-/// A pre-made entry with real frame-bounded spans PLUS an existing `markers.jsonl`, for
-/// the mark-voices screen's UI test (T7 Mark Voices, issue #56, Task 6 — was the old
-/// marker-correction screen's fixture, `UITestMarkerCorrectionSeed`, renamed to match;
-/// same env gate so CI wiring is untouched). `UITestEntrySeed`'s single span is
-/// `.none`-anchored (no frames at all — it never needed any for the editor), so it
-/// cannot exercise anything here: every word in it is non-placeable, and there is
-/// nothing for a voice marker to snap against. A SEPARATE capture id from
-/// `UITestEntrySeed` rather than changing the shared fixture — the editor's own UI
-/// tests assert the exact seeded text and span shape.
+/// Three pre-made entries with real frame-bounded spans, two of them with a
+/// `markers.jsonl`, for the library UI tests that need several rows (paging, bulk
+/// select, trash linger, the entry info sheet), which count on there being three.
+/// `UITestEntrySeed`'s single span is `.none`-anchored (no frames at all — it never
+/// needed any for the editor), so it cannot stand in: a SEPARATE capture id rather than
+/// changing the shared fixture, since the editor's own UI tests assert the exact seeded
+/// text and span shape.
 ///
 /// Three separate spans (`.inherited`, real bounds — the same shape promotion gives a
-/// capture with no runs, design §4.2) rather than one multi-run span, so each word is
-/// independently placeable. One pre-existing raw tap, a `.voice` opener (bn) at frame 0,
-/// so the seeded entry already renders `voiceMarking.paragraph.0.bn` for the flip test.
+/// capture with no runs, design §4.2) rather than one multi-run span. `captureID` has one
+/// raw tap, a `.voice` opener (bn) at frame 0.
 ///
 /// `unmarkedCaptureID` is a SECOND seeded entry, same three words, with NO `markers
-/// .jsonl` at all — the "voices unmarked" case (`testMarkVoicesOnAnUnmarkedEntryOffers
-/// MarkingAndWrites`), which `hasAnyVoiceMarker == false` and `governingVoice`'s
-/// gap-case rule both need a genuinely marker-free fixture to exercise. `mergeCaptureID`
-/// is a THIRD, documented at its declaration below.
-enum UITestVoiceMarkingSeed {
+/// .jsonl` at all. `mergeCaptureID` is a THIRD, documented at its declaration below.
+enum UITestMarkerEntrySeed {
     static let captureID = "01KYX77KK5QM15915EZBVXTQZ6"
     static let unmarkedCaptureID = "01KYX77KK5QM15915EZBVXTQZ2"
-    /// A THIRD seeded entry (gate-review fix #1, the drag-path UI test): six words,
-    /// two voices already declared (bn at word 0, ln at word 3) so opening the screen
-    /// shows two paragraphs — flipping paragraph 0 into paragraph 1's voice (ln) then
-    /// merges them into ONE block on reload, the shape needed to drag a range WITHIN a
-    /// merged block rather than a freshly-opened one. Tail digit `0` (not `1`/`2`, both
+    /// A THIRD seeded entry: six words, two voices already declared (bn at word 0, ln at
+    /// word 3), so it reads as two paragraphs. Tail digit `0` (not `1`/`2`, both
     /// already used for the two 3-word fixtures below) sorts LAST among the three under
     /// `EntryListItem.sortedByEffectiveDate`'s captureID-descending tiebreak, so it
     /// always lands at library row 2 and never disturbs the existing row 0/1 assumptions.
@@ -249,9 +240,7 @@ enum UITestVoiceMarkingSeed {
     }
 
     /// bn at word 0, ln at word 3 (`mergeWords`' index 3, "four") — two paragraphs
-    /// (words 0-2 bn, words 3-5 ln) already on open, so `testDragMarksARangeWithinAMerged
-    /// Block` can flip paragraph 0 into ln and get one 6-word merged block before ever
-    /// touching the drag gesture under test.
+    /// (words 0-2 bn, words 3-5 ln).
     private static func seedMerge(capturesRoot: URL) {
         let captureDirectory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot,
                                                               captureID: mergeCaptureID)

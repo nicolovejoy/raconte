@@ -449,6 +449,22 @@ final class TranscriptRevisionStoreTests: XCTestCase {
         XCTAssertEqual(head?.revisionCount, 1)
     }
 
+    func testHeadSnippetOfAFlaggedRevisionHasNoTags() async throws {
+        var flagged = revision("R0", text: "LN: A\n\nBN: B")
+        flagged.textStructure = 1
+        try await store().append(flagged, captureID: captureID)
+
+        let head = TranscriptRevisionStore.validatedHead(captureDirectory: captureDirectory)
+        XCTAssertEqual(head?.current?.snippet, "A B")
+    }
+
+    func testHeadSnippetOfAnUnflaggedRevisionKeepsTagLikeText() async throws {
+        try await store().append(revision("R0", text: "LN: A\n\nBN: B"), captureID: captureID)
+
+        let head = TranscriptRevisionStore.validatedHead(captureDirectory: captureDirectory)
+        XCTAssertEqual(head?.current?.snippet, "LN: A BN: B")
+    }
+
     func testValidatedHeadOnCorruptHeadJSONRebuilds() async throws {
         try await store().append(revision("R0"), captureID: captureID)
         try Data("{ not json".utf8).write(to: SegmentLayout.transcriptHeadURL(captureDirectory: captureDirectory))

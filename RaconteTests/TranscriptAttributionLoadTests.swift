@@ -251,6 +251,92 @@ final class TranscriptAttributionLoadTests: XCTestCase {
         XCTAssertEqual(transcript.text, "intro words answer words")
     }
 
+    // MARK: - A flagged revision carries its structure in its text
+
+    /// A capture whose current revision is flagged (`textStructure == 1`), built through the
+    /// real store: live log (two timed records), promote, then a STRUCTURED draft closed.
+    private func makeFlaggedEntry(_ id: String, text: String) async throws {
+        try writeManifest(id)
+        try writeLiveTranscript(id, [
+            ("intro words", 0, 20_000),
+            ("reply words", 40_000, 60_000),
+        ])
+        try writeFinalAudio(id)
+        _ = await store().promoteIfNeeded(captureID: id)
+        try await store().writeDraft(captureID: id, text: text, now: Date(timeIntervalSince1970: 2_000),
+                                     structured: true)
+        let minted = try await store().closeDraft(captureID: id, reason: .sessionEnd,
+                                                  now: Date(timeIntervalSince1970: 2_100))
+        let chain = try XCTUnwrap(TranscriptRevisionStore.loadChain(captureDirectory: captureDir(id)))
+        let revision = try XCTUnwrap(chain.revisions.first { $0.id == minted })
+        XCTAssertEqual(revision.textStructure, 1, "fixture: the current revision must be flagged")
+    }
+
+    private func loadComputed(_ id: String) -> EntryTranscript {
+        EntryTranscriptLoader.load(captureDirectory: captureDir(id), expectedRecords: nil,
+                                   attribution: .compute(sampleRate: 48_000))
+    }
+
+    func testFlaggedRevisionParagraphsComeFromItsText() async throws {
+        try await makeFlaggedEntry(idA, text: "LN: A\n\nBN: B")
+
+        let transcript = loadComputed(idA)
+
+        let paragraphs = try XCTUnwrap(transcript.paragraphs)
+        XCTAssertEqual(paragraphs.map(\.voice), ["ln", "bn"])
+        XCTAssertEqual(paragraphs.map(\.text), ["A", "B"])
+    }
+
+    /// Marks that cut the other way: bn first, a paragraph mark inside the first record's
+    /// span, then ln. Were they applied, the voices would read `bn`, `ln` (the reverse of
+    /// the text's own `ln`, `bn`).
+    func testFlaggedRevisionIgnoresTheMarkerLog() async throws {
+        try await makeFlaggedEntry(idA, text: "LN: A\n\nBN: B")
+        try writeMarkers(idA, [
+            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.bigNico),
+            StructureMarker(seq: 1, frame: 10_000, kind: .paragraph),
+            StructureMarker(seq: 2, frame: 30_000, kind: .voice, voice: StructureMarker.Voice.littleNico),
+        ])
+
+        let transcript = loadComputed(idA)
+
+        let paragraphs = try XCTUnwrap(transcript.paragraphs)
+        XCTAssertEqual(paragraphs.map(\.voice), ["ln", "bn"])
+        XCTAssertEqual(paragraphs.map(\.text), ["A", "B"])
+    }
+
+    func testFlaggedRevisionIgnoresAnUnreadableMarkerLog() async throws {
+        try await makeFlaggedEntry(idA, text: "LN: A\n\nBN: B")
+        try Data([0xFF, 0xFE, 0x00, 0x7B, 0x80]).write(to: markerLogURL(idA))
+
+        let transcript = loadComputed(idA)
+
+        let paragraphs = try XCTUnwrap(transcript.paragraphs)
+        XCTAssertEqual(paragraphs.map(\.voice), ["ln", "bn"])
+        XCTAssertEqual(paragraphs.map(\.text), ["A", "B"])
+        XCTAssertEqual(transcript.state, .present)
+        XCTAssertEqual(transcript.text, "LN: A\n\nBN: B", "text is the stored text, tags and all")
+    }
+
+    func testUnflaggedRevisionStillUsesTheMarkerLog() async throws {
+        try writeManifest(idA)
+        try writeLiveTranscript(idA, [
+            ("intro words", 0, 20_000),
+            ("reply words", 40_000, 60_000),
+        ])
+        try await promoteThenEdit(idA, editedText: "intro words answer words")
+        try writeMarkers(idA, [
+            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.bigNico),
+            StructureMarker(seq: 1, frame: 30_000, kind: .voice, voice: StructureMarker.Voice.littleNico),
+        ])
+
+        let transcript = loadComputed(idA)
+
+        let paragraphs = try XCTUnwrap(transcript.paragraphs)
+        XCTAssertEqual(paragraphs.map(\.voice), [StructureMarker.Voice.bigNico, StructureMarker.Voice.littleNico],
+                       "the mark at frame 30000 cuts the unflagged revision")
+    }
+
     // MARK: - Performance contract: the scanner never reads markers.jsonl
 
     func testLibraryScanDoesNotComputeAttribution() async throws {
@@ -428,11 +514,11 @@ final class TranscriptAttributionLoadTests: XCTestCase {
         XCTAssertEqual(retracted.text, "first part second part", "the underlying transcript text is unaffected")
     }
 
-    /// 6.4b, end to end: `MarkerCorrectionWriter.addBoundary` runs against the SAME
-    /// `current.spans` the spans-based attribution path (Task 5) reads, and the
-    /// resulting paragraph split lands where the picked word's own span starts — not
-    /// at the group's start. Three separate `live.jsonl` records (not runs) so
-    /// promotion yields three separate placeable spans
+    /// Correction records already on disk (written by earlier builds) are still read: a
+    /// `correctionBoundaryAdd` anchored at the frame where a span of `current.spans`, the
+    /// spans-based attribution path's input (Task 5), starts splits the rendered
+    /// paragraphs there — not at the group's start. Three separate `live.jsonl` records
+    /// (not runs) so promotion yields three separate placeable spans
     /// (`TranscriptRevisionStore.spans(fromCommitted:)`'s no-runs branch) — the real
     /// chain, not a hand-built fixture, so a bug in how promotion assembles spans
     /// would also be caught.
@@ -465,9 +551,9 @@ final class TranscriptAttributionLoadTests: XCTestCase {
         let before = await model().transcript(for: idA)
         XCTAssertNil(before.paragraphs, "no markers.jsonl at all yet — nothing to attribute")
 
-        let written = try MarkerCorrectionWriter.addBoundary(atSpanIndex: 1, spans: current.spans,
-                                                              captureDirectory: captureDir(idA))
+        let written = try XCTUnwrap(current.spans[1].frameStart)
         XCTAssertEqual(written, 20_000, "span 1's (\"two\") own start frame")
+        try writeMarkers(idA, [StructureMarker(seq: 0, frame: written, kind: .correctionBoundaryAdd)])
 
         let after = await model().transcript(for: idA)
         let paragraphs = try XCTUnwrap(after.paragraphs, "the boundary-add must have created something to attribute")
@@ -504,9 +590,9 @@ final class TranscriptAttributionLoadTests: XCTestCase {
         let current = try XCTUnwrap(TranscriptChain.current(TranscriptChain.ordered(chain.revisions)))
         XCTAssertEqual(current.spans.map(\.text), ["one", "two", "three", "four"])
 
-        let written = try MarkerCorrectionWriter.addBoundary(atSpanIndex: 2, spans: current.spans,
-                                                              captureDirectory: captureDir(idA))
+        let written = try XCTUnwrap(current.spans[2].frameStart)
         XCTAssertEqual(written, 20_000, "span 2's (\"three\") own start frame")
+        try writeMarkers(idA, [StructureMarker(seq: 0, frame: written, kind: .correctionBoundaryAdd)])
 
         let after = await model().transcript(for: idA)
         let paragraphs = try XCTUnwrap(after.paragraphs,
@@ -520,8 +606,9 @@ final class TranscriptAttributionLoadTests: XCTestCase {
 
     // MARK: - Task 1 (#56): voice-carrying boundary adds, end to end
 
-    /// `MarkerCorrectionWriter.addOpeningVoice` + `.addVoiceBoundary` running against a
-    /// real promoted chain, loaded through `EntryTranscriptLoader.load(...,
+    /// A frame-0 voice-carrying `correctionBoundaryAdd` plus one at a span's own start,
+    /// both already on disk, read against a real promoted chain, loaded through
+    /// `EntryTranscriptLoader.load(...,
     /// attribution: .compute(...))` — the same abutting-words fixture as
     /// `testAddBoundaryOnAbuttingWordsIsNotSnapped` above (device-observed norm for
     /// in-record runs), so this also re-proves the voice-carrying add is never snapped:
@@ -542,12 +629,13 @@ final class TranscriptAttributionLoadTests: XCTestCase {
         let current = try XCTUnwrap(TranscriptChain.current(TranscriptChain.ordered(chain.revisions)))
         XCTAssertEqual(current.spans.map(\.text), ["one", "two", "three", "four"])
 
-        try MarkerCorrectionWriter.addOpeningVoice(voice: StructureMarker.Voice.bigNico,
-                                                   captureDirectory: captureDir(idA))
-        let written = try MarkerCorrectionWriter.addVoiceBoundary(
-            atSpanIndex: 2, spans: current.spans, voice: StructureMarker.Voice.littleNico,
-            captureDirectory: captureDir(idA))
+        let written = try XCTUnwrap(current.spans[2].frameStart)
         XCTAssertEqual(written, 20_000, "span 2's (\"three\") own start frame")
+        try writeMarkers(idA, [
+            StructureMarker(seq: 0, frame: 0, kind: .correctionBoundaryAdd, voice: StructureMarker.Voice.bigNico),
+            StructureMarker(seq: 1, frame: written, kind: .correctionBoundaryAdd,
+                            voice: StructureMarker.Voice.littleNico),
+        ])
 
         let transcript = EntryTranscriptLoader.load(captureDirectory: captureDir(idA), expectedRecords: nil,
                                                     attribution: .compute(sampleRate: 48_000))
@@ -561,165 +649,5 @@ final class TranscriptAttributionLoadTests: XCTestCase {
         XCTAssertFalse(paragraphs.contains { $0.hasApproximateBoundary },
                        "a voice-carrying add is exact, word-anchored, and must never be snapped — "
                        + "same guarantee as a plain boundary-add")
-    }
-
-    // MARK: - Task 3 (#56): EntryTranscript.voiceMarkingLayout
-
-    /// The key departure from the reading path (task-3-brief.md): an entry with NO
-    /// markers.jsonl at all is still `.ready` — marking mode exists precisely for
-    /// entries with no markers yet. One nil-voice paragraph spanning every span,
-    /// `hasAnyVoiceMarker == false`.
-    func testVoiceMarkingLayoutReadyOnAnEntryWithNoMarkerFile() async throws {
-        try writeManifest(idA)
-        try writeFinalAudio(idA)
-        try writeLiveTranscript(idA, [("hello there", 0, 20_000)])
-        _ = await store().promoteIfNeeded(captureID: idA)
-        // No markers.jsonl written at all.
-
-        let layout = EntryTranscript.voiceMarkingLayout(captureDirectory: captureDir(idA), sampleRate: 48_000)
-
-        guard case .ready(let spans, let paragraphs, let hasAnyVoiceMarker) = layout else {
-            return XCTFail("expected .ready, got \(layout)")
-        }
-        XCTAssertFalse(spans.isEmpty, "a promoted entry has real spans to mark onto")
-        XCTAssertEqual(paragraphs.count, 1)
-        XCTAssertNil(paragraphs[0].voice)
-        XCTAssertEqual(paragraphs[0].text, "hello there")
-        XCTAssertFalse(hasAnyVoiceMarker)
-    }
-
-    /// An unreadable `markers.jsonl` is its own answer — distinct from "no log at all" —
-    /// so marking mode refuses rather than silently offering to mark on top of taps that
-    /// are still really there on disk.
-    func testVoiceMarkingLayoutUnreadableMarkerLogIsItsOwnAnswer() async throws {
-        try writeManifest(idA)
-        try writeFinalAudio(idA)
-        try writeLiveTranscript(idA, [("hello there", 0, 20_000)])
-        _ = await store().promoteIfNeeded(captureID: idA)
-        try writeMarkers(idA, [StructureMarker(seq: 0, frame: 0, kind: .voice, voice: "bn")])
-
-        let logURL = markerLogURL(idA)
-        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: logURL.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: logURL.path) }
-        try XCTSkipIf(FileManager.default.isReadableFile(atPath: logURL.path),
-                      "running as root — permissions cannot be made to bite")
-
-        let layout = EntryTranscript.voiceMarkingLayout(captureDirectory: captureDir(idA), sampleRate: 48_000)
-
-        guard case .markersUnreadable = layout else {
-            return XCTFail("expected .markersUnreadable, got \(layout)")
-        }
-    }
-
-    /// No promotion at all (no `transcript/` canonical chain) — marking needs a
-    /// revision's own spans, and unlike the reading path there is no live.jsonl
-    /// fallback: `.unavailable`, not a degraded read of the machine transcript.
-    func testVoiceMarkingLayoutUnavailableWithoutACanonicalRevision() async throws {
-        try writeManifest(idA)
-        try writeLiveTranscript(idA, [("hello there", 0, 20_000)])
-        // Deliberately no store().promoteIfNeeded(captureID:) call.
-
-        let layout = EntryTranscript.voiceMarkingLayout(captureDirectory: captureDir(idA), sampleRate: 48_000)
-
-        XCTAssertEqual(layout, .unavailable)
-    }
-
-    /// WYSIWYG guarantee: the SAME fixture through the reading path
-    /// (`EntryTranscriptLoader.load(..., attribution: .compute)`) and through
-    /// `voiceMarkingLayout` must produce identical paragraph texts and voices — marking
-    /// mode must show exactly what the detail screen already renders, not a
-    /// differently-computed approximation of it.
-    func testVoiceMarkingLayoutParagraphsMatchTheReadingPath() async throws {
-        try writeManifest(idA)
-        try writeFinalAudio(idA)
-        try writeLiveTranscript(idA, [
-            ("intro words", 0, 20_000),
-            ("reply words", 40_000, 60_000),
-        ])
-        _ = await store().promoteIfNeeded(captureID: idA)
-        try writeMarkers(idA, [
-            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.bigNico),
-            StructureMarker(seq: 1, frame: 30_000, kind: .voice, voice: StructureMarker.Voice.littleNico),
-        ])
-
-        let reading = EntryTranscriptLoader.load(captureDirectory: captureDir(idA), expectedRecords: nil,
-                                                 attribution: .compute(sampleRate: 48_000))
-        let layout = EntryTranscript.voiceMarkingLayout(captureDirectory: captureDir(idA), sampleRate: 48_000)
-
-        guard case .ready(_, let markingParagraphs, let hasAnyVoiceMarker) = layout else {
-            return XCTFail("expected .ready, got \(layout)")
-        }
-        let readingParagraphs = try XCTUnwrap(reading.paragraphs)
-        XCTAssertEqual(markingParagraphs.map(\.text), readingParagraphs.map(\.text))
-        XCTAssertEqual(markingParagraphs.map(\.voice), readingParagraphs.map(\.voice))
-        XCTAssertTrue(hasAnyVoiceMarker)
-    }
-
-    /// Review Important 1 (task-3-report re-review): `hasAnyVoiceMarker` was pinned in
-    /// only one direction — `testVoiceMarkingLayoutReadyOnAnEntryWithNoMarkerFile`
-    /// exercises the `.absent` branch, which passes a LITERAL `false`
-    /// (`EntryTranscript.swift:109`), never the COMPUTED value at `:394`
-    /// (`effective.contains { $0.marker.kind == .voice }`). This fixture forces the
-    /// `.present` branch with a non-empty effective list that contains NO `.voice`
-    /// kind at all — a `.paragraph`-only marker log — so `hasAnyVoiceMarker` can only
-    /// read `false` here if the computed fold actually ran and found nothing voiced.
-    /// Hardcoding `hasAnyVoiceMarker = true` at `:394` fails this test (see task-3
-    /// report's mutation-check evidence).
-    func testVoiceMarkingLayoutParagraphOnlyMarkersComputeHasAnyVoiceMarkerFalse() async throws {
-        try writeManifest(idA)
-        try writeFinalAudio(idA)
-        try writeLiveTranscript(idA, [
-            ("first part", 0, 96_000),
-            ("second part", 96_000, 192_000),
-        ])
-        _ = await store().promoteIfNeeded(captureID: idA)
-        try writeMarkers(idA, [StructureMarker(seq: 0, frame: 96_000, kind: .paragraph)])
-
-        let layout = EntryTranscript.voiceMarkingLayout(captureDirectory: captureDir(idA), sampleRate: 48_000)
-
-        guard case .ready(_, let paragraphs, let hasAnyVoiceMarker) = layout else {
-            return XCTFail("expected .ready, got \(layout)")
-        }
-        XCTAssertEqual(paragraphs.count, 2, "the paragraph marker itself still splits — the log is genuinely used")
-        XCTAssertFalse(hasAnyVoiceMarker,
-                       "a present, non-empty marker log with only .paragraph markers carries no voice "
-                       + "signal — this must come from the computed fold, not the .absent branch's literal false")
-    }
-
-    /// Review Important 1's second half: the spec clause "voice-carrying boundary adds
-    /// count" toward `hasAnyVoiceMarker`. `MarkerCorrections.effectiveMarkers` folds a
-    /// voice-carrying `.correctionBoundaryAdd` into a SYNTHESIZED `.voice` record
-    /// (`MarkerCorrections.swift`'s Task 1 rule) — there is no raw `.voice` tap and no
-    /// `.correctionVoice` anywhere on disk, only the one boundary-add. If
-    /// `hasAnyVoiceMarker` were computed off raw records instead of the fold's output,
-    /// this would wrongly read `false`.
-    func testVoiceMarkingLayoutVoiceCarryingBoundaryAddAloneComputesHasAnyVoiceMarkerTrue() async throws {
-        try writeManifest(idA)
-        try writeFinalAudio(idA)
-        try writeLiveTranscript(idA, [
-            ("one", 0, 10_000),
-            ("two", 10_000, 20_000),
-        ])
-        _ = await store().promoteIfNeeded(captureID: idA)
-
-        let chain = try XCTUnwrap(TranscriptRevisionStore.loadChain(captureDirectory: captureDir(idA)))
-        let current = try XCTUnwrap(TranscriptChain.current(TranscriptChain.ordered(chain.revisions)))
-        XCTAssertEqual(current.spans.map(\.text), ["one", "two"], "sanity: one span per record")
-
-        // The ONLY marker record ever written: no raw .voice tap, no addOpeningVoice,
-        // no .correctionVoice — just the single voice-carrying boundary-add.
-        let written = try MarkerCorrectionWriter.addVoiceBoundary(
-            atSpanIndex: 1, spans: current.spans, voice: StructureMarker.Voice.littleNico,
-            captureDirectory: captureDir(idA))
-        XCTAssertEqual(written, 10_000, "span 1's (\"two\") own start frame")
-
-        let layout = EntryTranscript.voiceMarkingLayout(captureDirectory: captureDir(idA), sampleRate: 48_000)
-
-        guard case .ready(_, let paragraphs, let hasAnyVoiceMarker) = layout else {
-            return XCTFail("expected .ready, got \(layout)")
-        }
-        XCTAssertEqual(paragraphs.map(\.text), ["one", "two"], "sanity: the add actually split the paragraph")
-        XCTAssertTrue(hasAnyVoiceMarker,
-                     "a voice-carrying boundary-add is the ONLY voice signal in this log, and must still count")
     }
 }

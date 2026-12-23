@@ -197,8 +197,12 @@ private final class RevisionStoreEditorAdapter: BulkReplaceStore {
         hidesDraft ? nil : TranscriptRevisionStore.readDraft(captureDirectory: directory(captureID))
     }
 
-    func writeDraft(captureID: String, text: String, now: Date) async throws {
-        try await store.writeDraft(captureID: captureID, text: text, now: now)
+    func editorSeedText(for captureID: String) async -> String? {
+        await chainSnapshot(for: captureID).currentText
+    }
+
+    func writeDraft(captureID: String, text: String, now: Date, structured: Bool) async throws {
+        try await store.writeDraft(captureID: captureID, text: text, now: now, structured: structured)
     }
 
     func writeDraft(captureID: String, text: String, now: Date, expectedParentID: String) async throws {

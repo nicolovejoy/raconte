@@ -65,74 +65,6 @@ struct EntryTranscript: Sendable, Equatable {
     }
 }
 
-extension EntryTranscript {
-    /// Marking mode's one read primitive (T7 Task 3, #56): what a "mark voices" screen
-    /// needs to render and let the owner tap voice/paragraph structure onto an entry.
-    /// Composes the same internals the reading path (`EntryTranscriptLoader.load`)
-    /// uses — `TranscriptRevisionStore.loadChain` for the current revision's spans,
-    /// `LiveTranscriptReader` for the marker-snap intervals, `EntryTranscriptLoader
-    /// .snappedMarkers` for the fold + snap-vs-exact split, and
-    /// `TranscriptAttribution.attribute(spans:snapped:)` for the actual grouping —
-    /// never duplicating any of those rules.
-    ///
-    /// The one deliberate departure from the reading path (brief's "key difference"):
-    /// an ABSENT or EMPTY marker log is `.ready`, not "nothing to show" — marking
-    /// exists precisely for entries that have no markers yet, so a single nil-voice
-    /// paragraph spanning every span is the correct starting point to mark ONTO, not a
-    /// dead end.
-    enum VoiceMarkingLayout: Equatable {
-        /// No readable canonical revision to mark onto — the entry was never
-        /// promoted, or every canonical file is unreadable / the chain listing itself
-        /// failed (`TranscriptRevisionStore.loadChain` returning `nil`, or a non-nil
-        /// chain with no attached current revision). Marking needs a revision's
-        /// SPANS, not the raw machine transcript, so — unlike the reading path —
-        /// there is no live.jsonl fallback here.
-        case unavailable
-        /// `markers.jsonl` exists but couldn't be read. A silent "no markers yet"
-        /// answer here would risk marking directly on top of taps that are still
-        /// really there on disk — refuse instead, distinctly from `.unavailable`.
-        case markersUnreadable(String)
-        case ready(spans: [TranscriptSpan],
-                   paragraphs: [TranscriptAttribution.Paragraph],
-                   hasAnyVoiceMarker: Bool)
-    }
-
-    static func voiceMarkingLayout(captureDirectory: URL, sampleRate: Double) -> VoiceMarkingLayout {
-        guard let chainLoad = TranscriptRevisionStore.loadChain(captureDirectory: captureDirectory),
-              let current = TranscriptChain.current(TranscriptChain.ordered(chainLoad.revisions))
-        else {
-            return .unavailable
-        }
-
-        // Same `live.jsonl` read `EntryTranscriptLoader.load`'s `.compute` branch uses —
-        // `snappedMarkers` still needs `committed` to derive the real audio gaps a raw
-        // tap snaps against, unaffected by any later edit to `current`.
-        let loaded = LiveTranscriptReader.load(captureDirectory: captureDirectory)
-        var committed: [TranscriptResult] = []
-        if case .present = loaded.source {
-            committed = LiveTranscriptReader.consolidate(loaded.records).committed
-        }
-
-        switch EntryTranscriptLoader.snappedMarkers(captureDirectory: captureDirectory,
-                                                     committed: committed, sampleRate: sampleRate) {
-        case .unreadable(let reason):
-            return .markersUnreadable(reason)
-        case .absent:
-            // The departure from the reading path: absent is READY, not nil — one
-            // nil-voice paragraph spanning every span, the correct starting point to
-            // mark onto.
-            let paragraphs = TranscriptAttribution.attribute(spans: current.spans, snapped: [])
-            return .ready(spans: current.spans, paragraphs: paragraphs, hasAnyVoiceMarker: false)
-        case .present(let snapped, let hasAnyVoiceMarker):
-            // Covers both "markers exist but folded to nothing usable" (snapped == [])
-            // and the ordinary populated case — both are `.ready`, matching the same
-            // departure as the `.absent` case above.
-            let paragraphs = TranscriptAttribution.attribute(spans: current.spans, snapped: snapped)
-            return .ready(spans: current.spans, paragraphs: paragraphs, hasAnyVoiceMarker: hasAnyVoiceMarker)
-        }
-    }
-}
-
 /// Whether `EntryTranscriptLoader.load` also computes voice attribution.
 ///
 /// The scanner (`LibraryScanner.transcriptSummary`) must keep the `.skip` default —
@@ -162,7 +94,9 @@ enum EntryTranscriptLoader {
     /// snap-then-attribute chain — see `AttributionMode`. Marker-source rules (design
     /// §7): an absent or unreadable marker log, or a log with nothing usable in it, or
     /// an attribution result with nothing in it, are all `paragraphs == nil` — never
-    /// inferred as "single voice".
+    /// inferred as "single voice". The exception: when `current` is flagged
+    /// `textStructure`, `.compute` takes paragraphs and voices from `current`'s own text
+    /// and does not read `markers.jsonl` at all.
     ///
     /// Synchronous and nonisolated: it touches disk, so callers on the main actor must
     /// reach it through an `async` hop (`LibraryScreenModel.transcript(for:)`).
@@ -302,9 +236,20 @@ enum EntryTranscriptLoader {
             // force `nil` for anything but `.machineLive` (and silently drop the
             // owner's two-voice structure on his very first edit) is gone. See
             // `spanParagraphs`'s doc comment above for why `committed` is still read.
-            let attributed = spanParagraphs(current.spans, committed: committed)
+            let plainText = TranscriptChain.plainText(current)
+            let attributed: [TranscriptAttribution.Paragraph]?
+            if current.textStructure != nil {
+                // A flagged revision carries its paragraphs and voices in its own text
+                // (`TextStructure`). The marker log is not read at all: its marks belong
+                // to the machine transcript's timing, and an unreadable or foreign log
+                // must not touch a structure the owner wrote out in words.
+                let fromText = TextStructure.paragraphs(fromText: plainText)
+                attributed = fromText.isEmpty ? nil : fromText
+            } else {
+                attributed = spanParagraphs(current.spans, committed: committed)
+            }
             return EntryTranscript(state: .present,
-                                   text: TranscriptChain.plainText(current),
+                                   text: plainText,
                                    degradations: liveLogDegradation(canonicalDegradation),
                                    paragraphs: attributed)
 
@@ -346,11 +291,14 @@ enum EntryTranscriptLoader {
     /// ordered chain, spans joined by `TranscriptChain.plainText`), else the live log's
     /// consolidated committed text. No attribution, no snippet truncation. Read-only. Takes
     /// no `expectedRecords`: in `load` that value only drives a degradation flag and never
-    /// the text.
+    /// the text. One difference: a flagged (`textStructure`) current is indexed without its
+    /// voice tags (`TextStructure.strippingTags`), so a search for `LN` does not find every
+    /// flagged entry. The editor never reads this: it needs the text byte for byte.
     static func fullText(captureDirectory: URL) -> FullText {
         let chain = TranscriptRevisionStore.loadChain(captureDirectory: captureDirectory)
         if let chain, let current = TranscriptChain.current(TranscriptChain.ordered(chain.revisions)) {
-            let text = TranscriptChain.plainText(current)
+            let plain = TranscriptChain.plainText(current)
+            let text = current.textStructure != nil ? TextStructure.strippingTags(plain) : plain
             return text.isEmpty ? .empty : .text(text)
         }
         // No readable revision: the live log, the same fallback `load` takes.
@@ -418,22 +366,13 @@ enum EntryTranscriptLoader {
     /// `SnappedMarker` at its own frame, `approximate: false` — the honest answer,
     /// since nothing was approximated.
     ///
-    /// Three-way answer (T7 Task 3, #56), not the collapsed nil/non-nil `attributedParagraphs`
-    /// below actually needs: `EntryTranscript.voiceMarkingLayout` has to tell "no log at
-    /// all" (`.absent`) apart from "log exists but is unreadable" (its own
-    /// `.markersUnreadable` answer, refuse-to-mark) — a distinction `attributedParagraphs`
-    /// has never needed, since both collapse to `nil` on the reading path. It also needs
-    /// `hasAnyVoiceMarker` without re-deriving `MarkerCorrections.effectiveMarkers` itself
-    /// — computed here, once, alongside the fold that already produces it.
-    ///
-    /// Not `private` (T7 Task 3): `EntryTranscript.voiceMarkingLayout` is a DIFFERENT type
-    /// declared later in this same file and must call this directly rather than
-    /// reimplement the fold + snap-vs-exact split — copying it would be a second
-    /// implementation of the same rule, free to silently disagree with this one.
+    /// Three-way answer: no log at all (`.absent`), a log that exists but is unreadable
+    /// (`.unreadable`), and a usable one (`.present`). The two attribution paths below
+    /// collapse the first two to `nil`.
     enum MarkerAttributionInputs {
         case absent
         case unreadable(String)
-        case present(snapped: [MarkerSnapping.SnappedMarker], hasAnyVoiceMarker: Bool)
+        case present(snapped: [MarkerSnapping.SnappedMarker])
     }
 
     /// M4 T10: this device's own stream (readability three-answer, unchanged) plus every
@@ -441,7 +380,7 @@ enum EntryTranscriptLoader {
     /// `MarkerStreamMerge.merge` before `MarkerCorrections`/`MarkerSnapping` ever see a
     /// marker — so a field-add or a correction that landed on a PEER device is not
     /// silently invisible here (the exact hazard design §7.4 exists to close). Own-stream
-    /// readability still governs `.absent`/`.unreadable`: this device's marking UI writes
+    /// readability still governs `.absent`/`.unreadable`: capture on this device writes
     /// only to its own `markers.jsonl`, so a torn/unreadable own log must still refuse
     /// exactly as before M4 — a readable foreign stream cannot paper over that.
     ///
@@ -495,9 +434,8 @@ enum EntryTranscriptLoader {
     private static func presentAttributionInputs(merged: [StructureMarker], committed: [TranscriptResult],
                                                   sampleRate: Double) -> MarkerAttributionInputs {
         let effective = MarkerCorrections.effectiveMarkers(merged)
-        let hasAnyVoiceMarker = effective.contains { $0.marker.kind == .voice }
         guard !effective.isEmpty else {
-            return .present(snapped: [], hasAnyVoiceMarker: hasAnyVoiceMarker)
+            return .present(snapped: [])
         }
         let intervals = MarkerSnapping.intervals(fromCommitted: committed)
         let window = MarkerSnapping.windowFrames(sampleRate: sampleRate)
@@ -507,17 +445,17 @@ enum EntryTranscriptLoader {
         let exact = effective.filter(\.isExact).map { em in
             MarkerSnapping.SnappedMarker(marker: em.marker, snappedFrame: em.marker.frame, approximate: false)
         }
-        return .present(snapped: snapped + exact, hasAnyVoiceMarker: hasAnyVoiceMarker)
+        return .present(snapped: snapped + exact)
     }
 
     /// The live-log fallback path's attribution (`fallbackToLiveLog`, above): no
     /// canonical revision exists to attribute over, so this reads straight off
     /// `committed`, unchanged since before T7 Task 5.
     private static func attributedParagraphs(captureDirectory: URL,
-                                              committed: [TranscriptResult],
-                                              sampleRate: Double) -> [TranscriptAttribution.Paragraph]? {
-        guard case .present(let snapped, _) = snappedMarkers(captureDirectory: captureDirectory,
-                                                              committed: committed, sampleRate: sampleRate),
+                                             committed: [TranscriptResult],
+                                             sampleRate: Double) -> [TranscriptAttribution.Paragraph]? {
+        guard case .present(let snapped) = snappedMarkers(captureDirectory: captureDirectory,
+                                                          committed: committed, sampleRate: sampleRate),
               !snapped.isEmpty else { return nil }
         let paragraphs = TranscriptAttribution.attribute(committed: committed, snapped: snapped)
         // Markers with no transcript (hazard 4): `attribute` returns `[]`, which must
@@ -532,11 +470,11 @@ enum EntryTranscriptLoader {
     /// which never change regardless of a later edit; only the paragraph GROUPING step
     /// (`TranscriptAttribution.attribute(spans:snapped:)`) reads `spans` instead.
     private static func attributedParagraphs(captureDirectory: URL,
-                                              spans: [TranscriptSpan],
-                                              committed: [TranscriptResult],
-                                              sampleRate: Double) -> [TranscriptAttribution.Paragraph]? {
-        guard case .present(let snapped, _) = snappedMarkers(captureDirectory: captureDirectory,
-                                                              committed: committed, sampleRate: sampleRate),
+                                             spans: [TranscriptSpan],
+                                             committed: [TranscriptResult],
+                                             sampleRate: Double) -> [TranscriptAttribution.Paragraph]? {
+        guard case .present(let snapped) = snappedMarkers(captureDirectory: captureDirectory,
+                                                          committed: committed, sampleRate: sampleRate),
               !snapped.isEmpty else { return nil }
         let paragraphs = TranscriptAttribution.attribute(spans: spans, snapped: snapped)
         return paragraphs.isEmpty ? nil : paragraphs

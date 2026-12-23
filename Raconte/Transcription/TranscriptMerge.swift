@@ -32,7 +32,8 @@ enum TranscriptMerge {
             throw TranscriptMergeError.notMachineLineage(machine.id)
         }
         return mint(spans: adopt(machine.spans, from: machine), id: id, createdAt: createdAt,
-                    parentID: current.id, basedOnMachineID: machine.id, deviceID: deviceID)
+                    parentID: current.id, basedOnMachineID: machine.id, deviceID: deviceID,
+                    textStructure: current.textStructure)
     }
 
     /// Decline: spans byte-identical to current's, `basedOnMachineID` advanced to the
@@ -48,13 +49,16 @@ enum TranscriptMerge {
             throw TranscriptMergeError.notMachineLineage(machine.id)
         }
         return mint(spans: adopt(current.spans, from: current), id: id, createdAt: createdAt,
-                    parentID: current.id, basedOnMachineID: machine.id, deviceID: deviceID)
+                    parentID: current.id, basedOnMachineID: machine.id, deviceID: deviceID,
+                    textStructure: current.textStructure)
     }
 
     /// Revert: adopt the reverted-to machine revision's spans verbatim (design §6.5) —
     /// same shape as `accept`, restoring an earlier machine revision's `.exact` anchors
     /// legitimately (they arrive with their own frames, not synthesized). `parentID` =
-    /// current's id, `basedOnMachineID` = the reverted-to machine revision's id.
+    /// current's id, `basedOnMachineID` = the reverted-to machine revision's id. The
+    /// revision it mints is never flagged `textStructure`: the machine text carries no
+    /// tags, so the original marks apply to it again.
     static func revert(current: TranscriptRevision, toMachine machine: TranscriptRevision,
                        id: String, createdAt: Date, deviceID: String?) throws -> TranscriptRevision {
         guard !machine.source.isHumanLineage else {
@@ -118,13 +122,13 @@ enum TranscriptMerge {
     /// final step `closeDraft` performs after minting.
     private static func mint(spans: [TranscriptSpan], id: String, createdAt: Date,
                              parentID: String, basedOnMachineID: String,
-                             deviceID: String?) -> TranscriptRevision {
+                             deviceID: String?, textStructure: Int? = nil) -> TranscriptRevision {
         var finalSpans = spans
         for index in finalSpans.indices where finalSpans[index].sourceRevisionID == id {
             finalSpans[index].sourceRevisionID = nil
         }
         return TranscriptRevision(id: id, source: .merge, createdAt: createdAt, spans: finalSpans,
                                   parentID: parentID, basedOnMachineID: basedOnMachineID,
-                                  deviceID: deviceID)
+                                  deviceID: deviceID, textStructure: textStructure)
     }
 }

@@ -58,6 +58,36 @@ final class FixNameModelTests: XCTestCase {
         XCTAssertEqual(library.written, [a: "Ellen came. Ellen left."])
     }
 
+    /// F2: on a flagged revision the text carries its voice tags, and a tag is not a name.
+    func testATagOnAFlaggedEntryIsNotAHit() async {
+        let library = ReplaceLibraryFake()
+        library.replaceableEntries = [EntryListItem(captureID: a, capturedAt: now)]
+        library.put(a, text: "LN: LN said hi", structured: true)
+        let model = FixNameModel(library: library, wrong: "LN", clock: { [now] in now })
+        model.right = "Ellen"
+        await model.preview()
+
+        let hits = model.previews.flatMap(\.hits)
+        XCTAssertEqual(hits.count, 1)
+        XCTAssertEqual(hits.first?.utf16Range, 4..<6, "the second LN, never the tag")
+        XCTAssertEqual(model.hitCount, 1)
+
+        await model.replace()
+        XCTAssertEqual(library.written, [a: "LN: Ellen said hi"])
+    }
+
+    /// F2 control: the same text on an unflagged revision is plain words, tag-like start and all.
+    func testATagLikeStartOnAnUnflaggedEntryIsAHit() async {
+        let library = ReplaceLibraryFake()
+        library.replaceableEntries = [EntryListItem(captureID: a, capturedAt: now)]
+        library.put(a, text: "LN: LN said hi")
+        let model = FixNameModel(library: library, wrong: "LN", clock: { [now] in now })
+        model.right = "Ellen"
+        await model.preview()
+
+        XCTAssertEqual(model.hitCount, 2)
+    }
+
     func testReplaceWritesEveryHitAndRescansOnce() async {
         let library = makeLibrary()
         let model = await previewed(library, right: " Ellen ")
@@ -155,11 +185,13 @@ final class ReplaceLibraryFake: ReplaceLibrary {
     private(set) var written: [String: String] = [:]
 
     /// A fresh revision id with this text, as if the entry had been edited elsewhere.
-    func put(_ captureID: String, text: String, editability: EntryChainSnapshot.Editability = .editable) {
+    func put(_ captureID: String, text: String, editability: EntryChainSnapshot.Editability = .editable,
+             structured: Bool = false) {
         snapshots[captureID] = EntryChainSnapshot(
             editability: editability, currentRevisionID: ULID.make(), currentText: text,
             currentSource: .machineLive, revisionCount: 1, isForked: false, openDraft: nil,
-            detachedMachineRevisions: [], orderedChain: [], chainByteSize: 0)
+            detachedMachineRevisions: [], orderedChain: [], chainByteSize: 0,
+            currentTextIsStructured: structured)
     }
 
     /// Every `rescan()` call.
@@ -194,10 +226,12 @@ final class ReplaceLibraryFake: ReplaceLibrary {
     }
 
     func writeDraft(captureID: String, text: String, now: Date, expectedParentID: String) async throws {
-        try await writeDraft(captureID: captureID, text: text, now: now)
+        try await writeDraft(captureID: captureID, text: text, now: now, structured: false)
     }
 
-    func writeDraft(captureID: String, text: String, now: Date) async throws {
+    func editorSeedText(for captureID: String) async -> String? { snapshots[captureID]!.currentText }
+
+    func writeDraft(captureID: String, text: String, now: Date, structured: Bool) async throws {
         if holdWrites {
             await withCheckedContinuation { heldWrites.append($0) }
         }

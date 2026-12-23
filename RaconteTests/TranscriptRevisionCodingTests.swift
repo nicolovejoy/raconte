@@ -372,6 +372,34 @@ final class TranscriptRevisionCodingTests: XCTestCase {
         XCTAssertTrue(json.contains("\"confidence\""))
     }
 
+    // MARK: - textStructure / structured
+
+    func testRevisionWithoutTextStructureKeyDecodesNil() throws {
+        let json = #"{"id":"R1","source":"userEdit","createdAt":"2023-11-14T22:13:20.000Z","spans":[]}"#
+        let revision = try CaptureCoding.decoder().decode(TranscriptRevision.self, from: Data(json.utf8))
+        XCTAssertNil(revision.textStructure)
+    }
+
+    func testRevisionRoundTripsTextStructure() throws {
+        var revision = fullRevision()
+        revision.textStructure = 1
+        let data = try CaptureCoding.encoder().encode(revision)
+        XCTAssertTrue(String(data: data, encoding: .utf8)!.contains("\"textStructure\""))
+        XCTAssertEqual(try CaptureCoding.decoder().decode(TranscriptRevision.self, from: data).textStructure, 1)
+
+        let plain = try CaptureCoding.encoder().encode(fullRevision())
+        XCTAssertFalse(String(data: plain, encoding: .utf8)!.contains("textStructure"))
+    }
+
+    func testDraftWithoutStructuredKeyDecodesNil() throws {
+        let json = #"{"captureID":"C1","openedAt":"2023-11-14T22:13:20.000Z","lastWriteAt":"2023-11-14T22:13:20.000Z","text":"hi"}"#
+        let draft = try CaptureCoding.decoder().decode(TranscriptDraft.self, from: Data(json.utf8))
+        XCTAssertNil(draft.structured)
+
+        let data = try CaptureCoding.encoder().encode(draft)
+        XCTAssertFalse(String(data: data, encoding: .utf8)!.contains("structured"))
+    }
+
     // MARK: - 1.5 Mirror tripwires
 
     /// A tripwire, not a style check. `TranscriptRevision` gets hand-enumerated in its
@@ -380,7 +408,7 @@ final class TranscriptRevisionCodingTests: XCTestCase {
     /// `init(from:)` and `encode(to:)` above, then bump the count.
     func testTranscriptRevisionFieldCountIsPinned() {
         let revision = fullRevision()
-        XCTAssertEqual(Mirror(reflecting: revision).children.count, 12,
+        XCTAssertEqual(Mirror(reflecting: revision).children.count, 13,
                        "TranscriptRevision gained or lost a field — see its init(from:)/encode(to:)")
     }
 

@@ -310,6 +310,8 @@ actor TranscriptRevisionStore {
     nonisolated static func headSummary(for revision: TranscriptRevision, fileNumber: Int,
                                         isForked: Bool) -> TranscriptHeadSummary {
         let plain = TranscriptChain.plainText(revision)
+        // A flagged revision stores its voice tags in its text; the row shows words only.
+        let preview = revision.textStructure != nil ? TextStructure.strippingTags(plain) : plain
         let firstLineFull = plain.split(separator: "\n", maxSplits: 1,
                                         omittingEmptySubsequences: false).first
             .map(String.init) ?? plain
@@ -327,7 +329,7 @@ actor TranscriptRevisionStore {
                                      // first) — so a truncated preview is visibly
                                      // truncated and a multi-line transcript doesn't
                                      // collapse to its opening line.
-                                     snippet: EntrySnippet.make(from: plain) ?? "")
+                                     snippet: EntrySnippet.make(from: preview) ?? "")
     }
 
     /// Best-effort read of the persisted `head.json`, or `nil` if it's absent or
@@ -867,8 +869,13 @@ actor TranscriptRevisionStore {
     /// when a draft file already exists and with `.currentRevisionChanged` when the chain's
     /// current revision is a different one. Both checks run inside this synchronous actor
     /// method, so nothing can land between the check and the write.
+    ///
+    /// **`structured`.** `true` marks the draft as carrying paragraphs and voice tags in
+    /// its text; `closeDraft` then flags the revision it mints. Once a draft is
+    /// structured a later write with the default `false` does not clear it.
     func writeDraft(captureID: String, text: String, now: Date, expectedParentID: String? = nil,
-                    currentTextComparisonRan: (@Sendable () -> Void)? = nil) throws {
+                    currentTextComparisonRan: (@Sendable () -> Void)? = nil,
+                    structured: Bool = false) throws {
         let captureDirectory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot, captureID: captureID)
         try guardWritable(captureDirectory: captureDirectory)
 
@@ -915,11 +922,13 @@ actor TranscriptRevisionStore {
         if let existing = Self.readDraft(captureDirectory: captureDirectory) {
             draft = TranscriptDraft(captureID: captureID, parentID: existing.parentID,
                                     basedOnMachineID: existing.basedOnMachineID,
-                                    openedAt: existing.openedAt, lastWriteAt: now, text: text)
+                                    openedAt: existing.openedAt, lastWriteAt: now, text: text,
+                                    structured: structured ? true : existing.structured)
         } else {
             draft = TranscriptDraft(captureID: captureID, parentID: current?.id,
                                     basedOnMachineID: Self.basedOnMachineID(forDraftOpenedAgainst: current),
-                                    openedAt: now, lastWriteAt: now, text: text)
+                                    openedAt: now, lastWriteAt: now, text: text,
+                                    structured: structured ? true : nil)
         }
 
         let data = try CaptureCoding.encoder().encode(draft)
@@ -932,7 +941,10 @@ actor TranscriptRevisionStore {
     /// `text == CURRENT's plainText` (read fresh, not `draft.parentID`'s revision — the
     /// F7 crash-duplicate rule) deletes the draft and mints nothing: if a prior close
     /// already durably minted the revision and only crashed before deleting the draft
-    /// file, current now equals `draft.text` and this call is a safe no-op retry.
+    /// file, current now equals `draft.text` and this call is a safe no-op retry. The one
+    /// exception: a `structured` draft over an UNFLAGGED current mints even when the text
+    /// is equal, since flagging is itself the change (the voices come from the text, not
+    /// the marks). The retry property holds: after that mint the current is flagged.
     ///
     /// Otherwise mints a `userEdit` revision via `TranscriptSplice`, diffed against the
     /// revision named by `draft.parentID` (a synthetic empty revision stands in when
@@ -958,7 +970,13 @@ actor TranscriptRevisionStore {
         let currentRevision = TranscriptChain.current(ordered)
         let currentText = currentRevision.map(TranscriptChain.plainText) ?? ""
 
-        if draft.text == currentText {
+        // A structured draft over an unflagged current is a change even when the words match:
+        // its text says the structure (a removed tag is a removed voice), while the unflagged
+        // current takes its structure from the marker log. Once that flagged revision is
+        // minted the current is flagged and equal, so a retry of the same close mints nothing.
+        let changesStructure = draft.structured == true
+            && currentRevision != nil && currentRevision?.textStructure == nil
+        if draft.text == currentText, !changesStructure {
             try FileManager.default.removeItem(at: draftURL)
             return nil
         }
@@ -985,9 +1003,13 @@ actor TranscriptRevisionStore {
         let effectiveReason: DraftCloseReason =
             now.timeIntervalSince(draft.openedAt) > policy.hourCapSeconds ? .hourCap : reason
 
+        // Flagged when the draft says so, or when the revision it edits already is: Fix a
+        // Name writes unstructured drafts, and on a flagged entry the tags must survive.
+        let flagged = draft.structured == true || parentForSplice.textStructure != nil
         let revision = TranscriptRevision(id: newID, source: .userEdit, createdAt: mintedAt, spans: spans,
                                           parentID: draft.parentID, basedOnMachineID: draft.basedOnMachineID,
-                                          deviceID: deviceIDProvider(), closedBy: effectiveReason)
+                                          deviceID: deviceIDProvider(), closedBy: effectiveReason,
+                                          textStructure: flagged ? 1 : nil)
 
         try await append(revision, captureID: captureID)
         try FileManager.default.removeItem(at: draftURL)

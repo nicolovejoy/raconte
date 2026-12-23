@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// A leading-aligned wrapping layout for `VoiceMarkingView`'s per-paragraph token
-/// strips — SwiftUI has no built-in wrap layout. Deliberately dumb: no unit test (it's
-/// exercised by the UI test), all the gesture math it exists to support lives in
-/// `TokenSelection` below, which IS unit-tested.
+/// A leading-aligned wrapping layout for a strip of word tokens — SwiftUI has no built-in
+/// wrap layout. Nothing uses it now: the per-paragraph token strips belonged to a
+/// voices screen, which is gone. Deliberately dumb: no unit test, all the gesture math it
+/// exists to support lives in `TokenSelection` below, which IS unit-tested.
 struct TokenFlowLayout: Layout {
     var horizontalSpacing: CGFloat = 4
     var verticalSpacing: CGFloat = 6
@@ -48,8 +48,8 @@ struct TokenFlowLayout: Layout {
     }
 }
 
-/// The drag gesture's pure math (T7 Mark Voices, issue #56, Task 6) — fully
-/// unit-tested (`TokenSelectionTests`) so `VoiceMarkingView` itself never needs to be.
+/// The drag gesture's pure math for selecting a range of word tokens — fully
+/// unit-tested (`TokenSelectionTests`). Nothing uses it now (see `TokenFlowLayout`).
 enum TokenSelection {
     /// The token whose rect (expanded 3pt vertically, to tolerate a drag wandering
     /// slightly onto the neighbouring wrapped line) contains `point`. When more than

@@ -1,7 +1,7 @@
 # Raconte: how it works
 
 The system as it stands. Reasons and history are in the linked design docs.
-Updated 2026-11-26, at build 32.
+Updated 2026-12-22, at build 44.
 
 ## The one idea
 
@@ -108,6 +108,8 @@ each confirmed by a haptic.
 - The entry is cut into paragraphs at every paragraph tap and voice switch. By
   default there are no labels: the main voice is italic, the other regular.
   Labels are opt-in per journal.
+- Taps are the source of an entry's structure until an editor save carries its
+  own (§5); then the taps are not read.
 
 Details: [markers design](plans/2026-08-05-capture-structure-markers-design.md)
 
@@ -138,8 +140,11 @@ when an entry is opened.
 **Editing.** A full-screen plain-text editor with Done only. Typing goes to
 `draft.json`. When the session ends (Done, 90 s idle, a 60 min cap, or crash
 recovery) the draft is diffed against the text it started from and a human
-revision is minted. An unchanged draft mints nothing. Voice attribution survives
-an edit.
+revision is minted. A draft whose text equals the current revision's mints
+nothing, with one exception: a structured draft over an unflagged current
+mints a flagged revision, since its text, not the marks, now says the
+structure (deleting the only tag clears that voice). So on any unflagged
+entry, typing and deleting a character mints one flagged revision.
 
 **Audio anchors.** Each span of text remembers the audio frames it came from,
 with a grade:
@@ -151,10 +156,37 @@ with a grade:
 An edit can only lower the grade. One ruled exception: retyping a whole word
 ("Ellen" to "LN") keeps that word's own frames.
 
-**Mark voices.** A separate mode: tap a paragraph to flip its voice, or drag
-across words to mark a range. Every action appends to `markers.jsonl`, and a
-later append at the same spot wins. Raw taps are never touched. Two things have
-no UI yet: retracting a stray tap, and adding a bare paragraph break (#59, #60).
+**Voices and paragraphs after the fact.** The editor shows them as text: a
+blank line starts a paragraph, and `LN:` or `BN:` at the start of a paragraph
+sets its voice. An entry's structure has two sources, and the current revision
+decides which one is read:
+
+- **The marker logs** (`markers.jsonl`): your taps from capture, plus any
+  correction records earlier builds wrote. They are the source for every
+  revision without the `textStructure` flag.
+- **The revision's own text**, for a revision flagged `textStructure: 1`. The
+  tags and blank lines are stored in the span text as typed, and the reading
+  view takes paragraphs and voices from that text. For such a revision the
+  marker logs are not read at all.
+
+The flagged text wins outright: a flagged current revision is never merged with
+the marks. `markers.jsonl` is never written or changed by the editor.
+
+What sets the flag:
+
+- A draft saved from a structured editor session flags its revision. A session
+  is structured when it opened with no draft, or with a draft that was.
+  Resuming a draft from an earlier build keeps the session unstructured, so the
+  entry keeps its marks. So does an opening whose marks could not be read: the
+  editor shows the flat current text and the save stays unflagged. The help
+  line about tags shows only in a structured session.
+- A draft on a flagged parent stays flagged, so Fix a Name (§10) keeps it.
+- Merge accept and decline carry the current revision's flag.
+- Reverting to a machine revision mints an unflagged revision, so the original
+  marks apply again.
+
+Accepted limitation: builds before this one ignore the flag. They show the tags
+as plain text, with the old marks.
 
 **History and revert.** One screen lists the whole chain and can revert to any
 machine revision. A revert mints a new revision; nothing is destroyed. This is
@@ -216,9 +248,9 @@ debug builds.
 - While a recording runs, the Capture row shows a red dot and the elapsed time.
   The capture coordinator lives at the app root, so leaving the screen does not
   risk the recording.
-- An entry list pushes to an entry, which pushes to the editor, Mark voices or
-  history. Selecting a sidebar place clears that path, so any screen holding
-  edits commits them on the way out.
+- An entry list pushes to an entry, which pushes to the editor or history.
+  Selecting a sidebar place clears that path, so any screen holding edits
+  commits them on the way out.
 - Entry detail names its journal, as a link to that journal's place.
 
 Details: [navigation design](plans/2026-08-17-navigation-redesign-design.md),
@@ -236,6 +268,7 @@ Full-text search over transcripts, in its own place in the sidebar.
   quoted phrase is honoured, and diacritics are folded.
 - Results are in date order, newest first, one highlighted snippet per entry.
   Trash is excluded.
+- A flagged revision (§5) is indexed without its `LN:`/`BN:` tags.
 - Two filter chips: journal (defaults to the last-viewed journal) and date
   range.
 - Opening a result scrolls the entry to the match, highlights every match, and
@@ -251,7 +284,8 @@ Name…" button; the sheet starts from the word just searched.
 - Type the wrong and the right spelling, press Preview, read every place that
   will change, then Replace. It matches whole words, ignoring case, in every
   journal. There is nothing to tick: if one place should not change, cancel and
-  edit that entry by hand.
+  edit that entry by hand. On a flagged revision (§5) a voice tag is never a
+  match.
 - An entry changes through the ordinary edit path: one human revision per entry.
   The earlier text stays in that entry's revision history, but history can
   restore only the machine transcript. For an entry that already had hand edits,
@@ -305,11 +339,11 @@ Details: [export package format](export-format.md)
 
 Built and in daily use on iPhone and Mac: capture, live on-device
 transcription, journals, backdates, library, trash, markers and voice rendering,
-the revision chain and its editor, Mark voices, history and revert, the sidebar
+the revision chain and its editor, history and revert, the sidebar
 of places and Home, iCloud sync, quarantine, export and verify, photos with crop
 and rotate, search, and fixing a name everywhere.
 
-The current build is **35** (Mac). TestFlight is at 33.
+The current build is **44** (Mac). TestFlight is at 40.
 [builds.md](builds.md) lists what each build carries; About → App → Build reads
 the number back.
 
@@ -320,11 +354,9 @@ Next, in order:
 2. **T8**, the final pass (§5), with #44, #51 and #2. Spec, then plan, then
    build. Biasing so "LN" stops transcribing as "ellen" (#38) goes with it.
 3. **Design sweep**: #170 type hierarchy with #173, then #55 and #86.
-4. **The unified editor** (#60, #59): one editor showing paragraph and voice
-   structure, replacing Mark voices. It comes after T8.
-5. **Migration**: bring in the 36 entries from the old web app, then take it
+4. **Migration**: bring in the 36 entries from the old web app, then take it
    down ([data model and migration](plans/2026-07-29-data-model-and-migration.md)).
-7. **#208**: Edit transcript and Mark voices need work; not yet diagnosed.
+5. **#208**: Edit transcript needs work; not yet diagnosed.
 
 Owner-only, at any time: the M4 acceptance gate (#187), which has never been
 run. Move the app container aside, relaunch, let sync settle, then export,

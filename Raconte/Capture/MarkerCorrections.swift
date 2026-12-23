@@ -5,6 +5,10 @@ import Foundation
 /// render. Pure: no I/O, no clock — a value fold over whatever
 /// `MarkerLogReader.load` returned.
 ///
+/// No code writes correction records any more (the screen that wrote them is gone), but
+/// `markers.jsonl` files written by earlier builds still hold them and every reader
+/// still folds them here, so an entry marked by an older build reads the same.
+///
 /// Locked decision 5 (verbatim law): raw taps are NEVER modified. Corrections are
 /// additive records appended to `markers.jsonl`; this fold is what turns "append-only
 /// log of raw taps + corrections" into "the list attribution should actually use" at
@@ -29,12 +33,12 @@ import Foundation
 ///   had `kind == .voice`, and a correction is always written after the tap it
 ///   corrects, so frame-only matching and seq-precedence happened to agree. Once a
 ///   synthesized `.voice` marker can share a frame with a `.correctionVoice` — frame 0
-///   is a certainty, since `MarkerCorrectionWriter.addOpeningVoice` always writes it —
-///   the two can appear in either order, and only seq decides which one is newer. If
+///   is a certainty, since an opening-voice record (a voice-carrying boundary add)
+///   always sat there in logs written by earlier builds — the two can appear in either order, and only seq decides which one is newer. If
 ///   more than one `.correctionVoice` targets the same frame, the highest-seq one is
 ///   the candidate (today's practical last-wins, made explicit).
 /// - `.correctionBoundaryAdd` synthesizes a brand-new effective marker at its own
-///   `frame` (computed by `MarkerCorrectionWriter` from a picked word's span start,
+///   `frame` (a picked word's span start in logs written by earlier builds,
 ///   never a scrubbed time) — a boundary the owner never tapped at capture time. Kind
 ///   depends on whether the record carries a voice (Task 1, #56): non-nil `voice`
 ///   synthesizes `.voice` (a boundary AND a voice assignment in one record); nil
@@ -43,7 +47,7 @@ enum MarkerCorrections {
     /// One entry in the effective list. `isExact` distinguishes a boundary-add's
     /// synthesized marker (review Critical 1) from every other effective marker: the
     /// synthesized frame is a SPAN's own bound, computed once by
-    /// `MarkerCorrectionWriter` directly from that span — exact by construction, never
+    /// from that span when the record was written — exact by construction, never
     /// a raw tap subject to the latency `MarkerSnapping` exists to correct. A raw tap
     /// (including one whose VOICE was corrected — the FRAME is still the original raw
     /// tap's own) is `isExact == false` and must still be snapped exactly as before
@@ -121,10 +125,10 @@ enum MarkerCorrections {
         // Precedence: later record wins, by seq (review Important 1) — a correction
         // only overrides a `.voice` marker whose own `seq` it actually postdates.
         // Without this, a stale `.correctionVoice` at frame 0 would silently beat a
-        // NEWER voice-carrying add (`addOpeningVoice` always writes frame 0), which
-        // was unreachable before Task 1 (only a raw tap ever had kind == .voice, and a
-        // correction is always appended after the tap it targets) but is now a
-        // designed-in collision.
+        // NEWER voice-carrying add (earlier builds wrote an opening voice as a record
+        // at frame 0), which was unreachable before Task 1 (only a raw tap ever had
+        // kind == .voice, and a correction is always appended after the tap it
+        // targets) but is now a designed-in collision.
         effective = effective.map { marker in
             guard marker.kind == .voice,
                   let correction = voiceCorrectionsByFrame[marker.frame],

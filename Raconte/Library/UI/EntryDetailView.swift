@@ -258,9 +258,8 @@ struct EntryDetailView: View {
             }
         }
         .navigationDestination(isPresented: $showingEditor) {
-            TranscriptEditorView(model: editorModel, library: model, captureID: captureID, item: item,
-                                 images: images, photoPlace: $photoPlace,
-                                 onMetadataChanged: refreshItem)
+            TranscriptEditorView(model: editorModel, library: model, captureID: captureID, item: $item,
+                                 images: images, photoPlace: $photoPlace)
         }
         // The editor writes through the store directly and deliberately does NOT rescan on
         // every debounce fire; the library rows catch up once, here, when it closes.
@@ -470,14 +469,6 @@ struct EntryDetailView: View {
                                                   captureID: captureID)
         }
         images = await model.images(for: captureID)
-    }
-
-    /// The editor's metadata callback: adopts the model's copy of `item` and nothing else.
-    /// Not `refresh()`, which runs `recoverStaleDraftBeforeRead` and so closes a draft left
-    /// idle past the session limit — the draft of the editing session still open on top of
-    /// this screen. The editor's own close runs the full `refresh()` once it pops.
-    private func refreshItem() async {
-        if let latest = model.item(captureID) { item = latest }
     }
 
     // MARK: #194 search matches

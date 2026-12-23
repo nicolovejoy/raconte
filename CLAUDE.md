@@ -6,10 +6,12 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 
 ## State (2026-12-22)
 
-- `main` is at build 41 (the bump rode in on PR #235). TestFlight has build 40, uploaded
-  2026-12-18 (Apple-side processing not confirmed). `/Applications/Raconte.app` is build 41,
-  cut from the photo place branch before it merged, so it does NOT carry PR #235: the next
-  Mac smoke build is 42.
+- `main` is at build 42, which HANGS on the Mac when the pencil opens the editor (PR #235's
+  callback into the entry screen; see Working style). The fix is on `fix/editor-open-hang`,
+  and `/Applications/Raconte.app` is build 43, cut from that branch. TestFlight has build 40,
+  uploaded 2026-12-18 (Apple-side processing not confirmed). Do not upload `main` to
+  TestFlight before the fix merges: iOS did not hang in the simulator, but no device has
+  run it.
 - On `main`, owner-smoked on the Mac: Fix a Name (PR #225, replaces the find and replace
   screen), the entry screen's Edit button (PR #226), the photos beside the transcript editor
   (PR #227; plan `docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 1) and the entry
@@ -35,8 +37,8 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
-1. **Editor Find and metadata smoke** (owner, Mac build 42, not yet cut): the steps in
-   PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
+1. **Editor Find and metadata smoke** (owner, Mac build 43): first that the pencil opens the
+   editor at all, then merge `fix/editor-open-hang`, then the steps in PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
    smoke passes, close #230 by hand.
 2. **Mac file chooser smoke** (owner, #210, Mac build 41): the 8 steps in PR #214's body.
 3. **iPad look at both photo columns** (owner, TestFlight build 40): the editor and the entry
@@ -300,6 +302,15 @@ open /Applications/Raconte.app
   commit each field twice, redundantly — on losing focus (the ordinary case), and again
   in `onDisappear` via an **unstructured `Task {}`, never `.task`** (SwiftUI cancels
   `.task` on disappear, defeating the whole point of the safety net).
+- **Never hand a pushed screen a closure that captures the screen underneath it.** On the Mac,
+  `navigationDestination(isPresented:)` whose destination took `onMetadataChanged: refreshItem`
+  (a method of `EntryDetailView`, so the closure carried the whole view) re-ran both screens
+  without end: build 42 hung at 100% CPU on the pencil, and iOS and both test suites were
+  green. Pass a `@Binding` or a model instead. Mechanism unconfirmed; the trigger was isolated
+  by removing that one argument. No automated test covers it: the Mac has no UI suite. To
+  reproduce a Mac-only hang without the owner's library, launch a nocloud build's binary with
+  `RACONTE_UITEST_ID` and a seed variable, drive it from a temporary `.task`, and read
+  `ps -o %cpu`.
 
 **UI design rules (owner, 2026-08-02):**
 - The capture screen pins a near-black background; any system control placed on it must

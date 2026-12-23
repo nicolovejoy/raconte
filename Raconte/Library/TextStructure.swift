@@ -28,8 +28,8 @@ enum TextStructure {
         var text: Substring
     }
 
-    /// The single place that decides what a paragraph and a tag are. Both
-    /// `paragraphs(fromText:)` and `strippingTags(_:)` read it.
+    /// The single place that decides what a paragraph and a tag are. `paragraphs(fromText:)`,
+    /// `strippingTags(_:)` and `tagRanges(in:)` all read it.
     private static func scan(_ text: String) -> [Block] {
         var blocks: [Block] = []
         var start: String.Index?
@@ -110,6 +110,13 @@ enum TextStructure {
             parts.append(part)
         }
         return parts.joined(separator: "\n\n")
+    }
+
+    /// Where the paragraph-start tags stand in `text`: each range runs from the paragraph's
+    /// first character through the tag and the whitespace after it. Fix a Name skips hits
+    /// inside these on a flagged revision, so a find of `LN` never rewrites a voice.
+    static func tagRanges(in text: String) -> [Range<String.Index>] {
+        scan(text).filter { $0.taggedVoice != nil }.map(\.tagRange)
     }
 
     /// `text` without its paragraph-start tags (and the whitespace after each).

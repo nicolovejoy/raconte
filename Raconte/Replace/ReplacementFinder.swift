@@ -20,18 +20,24 @@ struct ReplacementHit: Sendable, Equatable, Identifiable {
 enum ReplacementFinder {
     private static let contextLength = 40
 
-    static func hits(in text: String, find: String, replacement: String) -> [ReplacementHit] {
+    /// `structured`: the text is a flagged revision's, so its paragraph-start voice tags
+    /// (`TextStructure.tagRanges`) are structure, and a match touching one is not a hit.
+    /// On unflagged text a tag-like start is ordinary words and matches as such.
+    static func hits(in text: String, find: String, replacement: String,
+                     structured: Bool = false) -> [ReplacementHit] {
         let needle = find.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return [] }
 
         let protected = occurrences(of: replacement, in: text)
+        let tags = structured ? TextStructure.tagRanges(in: text) : []
         var result: [ReplacementHit] = []
         var cursor = text.startIndex
 
         while cursor < text.endIndex,
               let range = text.range(of: needle, options: [.caseInsensitive], range: cursor..<text.endIndex) {
             guard isWholeWord(range, in: text),
-                  !protected.contains(where: { $0.lowerBound <= range.lowerBound && range.upperBound <= $0.upperBound })
+                  !protected.contains(where: { $0.lowerBound <= range.lowerBound && range.upperBound <= $0.upperBound }),
+                  !tags.contains(where: { $0.overlaps(range) })
             else {
                 cursor = text.index(after: range.lowerBound)
                 continue

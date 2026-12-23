@@ -93,7 +93,8 @@ final class FixNameModel: Identifiable {
             let snapshot = await library.chainSnapshot(for: item.captureID)
             guard generation == self.generation else { return }
             guard let revisionID = snapshot.currentRevisionID else { continue }
-            let hits = ReplacementFinder.hits(in: snapshot.currentText, find: wrong, replacement: trimmedRight)
+            let hits = ReplacementFinder.hits(in: snapshot.currentText, find: wrong, replacement: trimmedRight,
+                                              structured: snapshot.currentTextIsStructured)
             guard !hits.isEmpty else { continue }
             guard snapshot.editability == .editable, snapshot.openDraft == nil else {
                 blocked += 1

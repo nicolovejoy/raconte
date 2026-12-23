@@ -1401,6 +1401,34 @@ final class LibraryScreenModelTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: draftURL.path))
     }
 
+    /// F2 end to end, through the real store: Fix a Name on a flagged entry changes the word
+    /// and leaves the voice tag, so the paragraph keeps its voice.
+    func testFixANameOnAFlaggedEntryLeavesItsTag() async throws {
+        try writeCapture(idA, capturedAt: 1_000)
+        let model = model()
+        try await model.revisionStore.append(
+            TranscriptRevision(id: ULID.make(), source: .userEdit,
+                               createdAt: Date(timeIntervalSince1970: 1_000),
+                               spans: [TranscriptSpan(text: "LN: LN said hi", anchor: .none)],
+                               textStructure: 1),
+            captureID: idA)
+        await model.rescan()
+        let fix = FixNameModel(library: model, wrong: "LN", clock: { Date(timeIntervalSince1970: 2_000) })
+        fix.right = "Ellen"
+        await fix.preview()
+        XCTAssertEqual(fix.hitCount, 1)
+
+        await fix.replace()
+
+        XCTAssertEqual(fix.phase, .done(.init(replacedHits: 1, replacedEntries: 1, skippedEntries: 0)))
+        let current = try currentRevision(idA)
+        XCTAssertEqual(TranscriptChain.plainText(current), "LN: Ellen said hi")
+        XCTAssertEqual(current.textStructure, 1)
+        let read = await model.transcript(for: idA)
+        XCTAssertEqual(read.paragraphs?.map(\.voice), ["ln"])
+        XCTAssertEqual(read.paragraphs?.map(\.text), ["Ellen said hi"])
+    }
+
     /// F1 control: an unstructured draft equal to the current text still mints nothing.
     func testAnUnstructuredDraftEqualToTheCurrentTextStillMintsNothing() async throws {
         let model = try await writeSingleVoiceEntry(idA)

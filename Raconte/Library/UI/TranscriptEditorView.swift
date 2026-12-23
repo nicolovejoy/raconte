@@ -22,16 +22,15 @@ struct TranscriptEditorView: View {
     @Bindable var model: TranscriptEditorModel
     let library: LibraryScreenModel
     let captureID: String
-    /// The entry as the screen underneath last read it, for the journal and date strip.
-    let item: EntryListItem
+    /// The entry, shared with the screen underneath, for the journal and date strip. A
+    /// binding and not a callback into that screen: a closure that captures the entry screen,
+    /// handed to this pushed view, makes SwiftUI on the Mac re-run both screens without end
+    /// (build 42 hung on the pencil).
+    @Binding var item: EntryListItem
     /// The entry's photos, shown beside the text when there is room (`EditorPhotoRule`).
     let images: [ImageSidecar]
     /// Where the photos are scrolled to, shared with the entry screen underneath.
     @Binding var photoPlace: PhotoColumnPlace?
-    /// Runs after a journal or date change, so `item` catches up. It must not touch the
-    /// transcript or its draft: the edit in progress stays as it is.
-    let onMetadataChanged: () async -> Void
-
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var textFocused: Bool
@@ -113,7 +112,15 @@ struct TranscriptEditorView: View {
             Text("Your words are still here on screen. Try Done again.")
         }
         .modifier(EntryMetadataSheets(presenter: metadata, model: library,
-                                      item: item, idPrefix: "editor", onChanged: onMetadataChanged))
+                                      item: item, idPrefix: "editor", onChanged: refreshItem))
+    }
+
+    /// After a journal or date change: adopts the library's copy of the entry and nothing
+    /// else. Not the entry screen's `refresh()`, which runs `recoverStaleDraftBeforeRead` and
+    /// so closes a draft left idle past the session limit — the draft this screen is open
+    /// on. The entry screen runs its full `refresh()` once this one pops.
+    private func refreshItem() async {
+        if let latest = library.item(captureID) { item = latest }
     }
 
     // MARK: - Journal and date

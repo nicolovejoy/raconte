@@ -27,12 +27,13 @@ struct EntryInfoSheet: View {
     let onRevisionHistory: () -> Void
     let onTrash: () -> Void
 
-    /// `"Recorded \(date) · \(duration)"` — pure, no `@State`/`Environment` reads, so a
-    /// plain unit test pins the format without a view-inspection harness (same
-    /// reasoning as `EntryDetailView.transcriptDisplay` and friends).
-    static func headerSubtitle(capturedAt: Date, durationSeconds: Double) -> String {
+    /// `"Recorded \(date) · \(duration)"`, or the origin's label in place of the duration
+    /// for an entry with no audio ("Typed", "Photo", "Empty"). Pure, no `@State` or
+    /// `Environment` reads, so a plain unit test pins the format without a
+    /// view-inspection harness (same reasoning as `EntryDetailView.transcriptDisplay`).
+    static func headerSubtitle(capturedAt: Date, durationSeconds: Double, origin: EntryOrigin) -> String {
         let dateText = capturedAt.formatted(date: .abbreviated, time: .shortened)
-        let durationText = CaptureCoordinator.formatDuration(durationSeconds)
+        let durationText = origin.label ?? CaptureCoordinator.formatDuration(durationSeconds)
         return "Recorded \(dateText) · \(durationText)"
     }
 
@@ -103,7 +104,7 @@ struct EntryInfoSheet: View {
                 .font(TypeRole.headline.font)
                 .foregroundStyle(InkTone.ink.color)
 
-            Text(Self.headerSubtitle(capturedAt: item.capturedAt, durationSeconds: item.durationSeconds))
+            Text(Self.headerSubtitle(capturedAt: item.capturedAt, durationSeconds: item.durationSeconds, origin: item.origin))
                 .font(TypeRole.secondary.font)
                 .foregroundStyle(InkTone.inkSecondary.color)
 

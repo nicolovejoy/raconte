@@ -711,10 +711,19 @@ struct LibraryEntryRow: View {
 
                 Spacer()
 
-                Text(durationText)
-                    .font(TypeRole.label.font.monospacedDigit())
-                    .foregroundStyle(InkTone.inkSecondary.color)
-                    .accessibilityIdentifier("library.row.duration")
+                // An entry with no audio says what it is ("Typed", "Photo", "Empty")
+                // where a spoken one shows its duration, never `0:00`.
+                if let originLabel = item.origin.label {
+                    Text(originLabel)
+                        .font(TypeRole.label.font.monospacedDigit())
+                        .foregroundStyle(InkTone.inkSecondary.color)
+                        .accessibilityIdentifier("library.row.origin")
+                } else {
+                    Text(durationText)
+                        .font(TypeRole.label.font.monospacedDigit())
+                        .foregroundStyle(InkTone.inkSecondary.color)
+                        .accessibilityIdentifier("library.row.duration")
+                }
             }
 
             if let snippet = item.snippet, !snippet.isEmpty {

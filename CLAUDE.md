@@ -4,25 +4,23 @@ Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later s
 the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
 intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
 
-## State (2026-12-22)
+## State (2026-12-23)
 
-- `main` is at build 42, which HANGS on the Mac when the pencil opens the editor (PR #235's
-  callback into the entry screen; see Working style). The fix is on `fix/editor-open-hang`
-  (PR #236, CI green; the owner confirmed build 43 opens the editor). TestFlight has build 40,
-  uploaded 2026-12-18 (Apple-side processing not confirmed). Do not upload `main` to
-  TestFlight before the fix merges: iOS did not hang in the simulator, but no device has
-  run it.
-- `/Applications/Raconte.app` is build 44, cut from `feat/editor-structure` (PR #237, stacked
-  on PR #236, not yet smoked): the editor shows paragraphs and voices as text (blank line =
-  paragraph, `LN:` / `BN:` at a paragraph start = voice), a revision saved from it is flagged
-  `textStructure` and the reading view takes its structure from the text, never the marker
-  logs. The Mark voices screen and `MarkerCorrectionWriter` are gone. Plan:
-  `docs/plans/2026-12-22-editor-structure-plan.md`, step one of three. PR #237's body lists
-  eight things left for the owner to rule on.
-- **Do not edit or Fix a Name on the phone until the next TestFlight upload.** Build 40 does
-  not know the flag: it shows a flagged revision's tags as plain text, and an edit there
-  mints an unflagged revision with literal tags in it. The owner ruled TestFlight waits for
-  the editor structure work.
+- `main` is at build 45 and carries the editor hang fix (PR #236), the New Journal create
+  fix (PR #238) and the editor structure work (PR #237), all merged 2026-12-23. The owner
+  passed all six editor structure smoke steps on Mac build 44.
+- TestFlight has build 45, uploaded 2026-12-23 (Apple-side processing not confirmed; no
+  device has run it yet). It is the first phone build that knows the `textStructure` flag:
+  editing and Fix a Name on the phone are safe once the phone runs 45, not before.
+- `/Applications/Raconte.app` is build 44, the same source as 45 apart from PR #238.
+- Editor structure, step one of three: the editor shows paragraphs and voices as text (blank
+  line = paragraph, `LN:` / `BN:` at a paragraph start = voice), a revision saved from it is
+  flagged `textStructure` and the reading view takes its structure from the text, never the
+  marker logs. The Mark voices screen and `MarkerCorrectionWriter` are gone. Plan:
+  `docs/plans/2026-12-22-editor-structure-plan.md`. PR #237's body lists eight things left
+  for the owner to rule on.
+- PR #237's last CI run never ran the Mac unit job (no runner; cancelled unrun). The suite
+  passed locally on the merged tree: 2606 unit tests. CI's UI job passed on the same commit.
 - On `main`, owner-smoked on the Mac: Fix a Name (PR #225, replaces the find and replace
   screen), the entry screen's Edit button (PR #226), the photos beside the transcript editor
   (PR #227; plan `docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 1) and the entry
@@ -48,13 +46,12 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
-1. **Editor structure smoke** (owner, Mac build 44): the six steps in PR #237's body. Then
-   merge PR #236 (the hang fix), then PR #237 once its base has moved to `main` and CI is
-   green on the combination.
+1. **Phone look at build 45** (owner, TestFlight): About shows build 45, then open the
+   editor on a spoken entry. No device has run anything since build 40.
 2. **Editor Find and metadata smoke** (owner, Mac build 44 carries it): the steps in
    PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
    smoke passes, close #230 by hand.
-3. **TestFlight upload** after both merges, so the phone knows the flag.
+3. **Close #234 by hand** (PR #238 fixed it) and decide #59, #60, #208, #231 against PR #237.
 4. **Editor structure steps two and three:** start an entry by typing (#232), and record into
    an existing entry (#107). Each needs its own plan. Settle first what merge accept does to
    a flagged revision (PR #237's body, item 2).

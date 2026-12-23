@@ -941,7 +941,10 @@ actor TranscriptRevisionStore {
     /// `text == CURRENT's plainText` (read fresh, not `draft.parentID`'s revision — the
     /// F7 crash-duplicate rule) deletes the draft and mints nothing: if a prior close
     /// already durably minted the revision and only crashed before deleting the draft
-    /// file, current now equals `draft.text` and this call is a safe no-op retry.
+    /// file, current now equals `draft.text` and this call is a safe no-op retry. The one
+    /// exception: a `structured` draft over an UNFLAGGED current mints even when the text
+    /// is equal, since flagging is itself the change (the voices come from the text, not
+    /// the marks). The retry property holds: after that mint the current is flagged.
     ///
     /// Otherwise mints a `userEdit` revision via `TranscriptSplice`, diffed against the
     /// revision named by `draft.parentID` (a synthetic empty revision stands in when
@@ -967,7 +970,13 @@ actor TranscriptRevisionStore {
         let currentRevision = TranscriptChain.current(ordered)
         let currentText = currentRevision.map(TranscriptChain.plainText) ?? ""
 
-        if draft.text == currentText {
+        // A structured draft over an unflagged current is a change even when the words match:
+        // its text says the structure (a removed tag is a removed voice), while the unflagged
+        // current takes its structure from the marker log. Once that flagged revision is
+        // minted the current is flagged and equal, so a retry of the same close mints nothing.
+        let changesStructure = draft.structured == true
+            && currentRevision != nil && currentRevision?.textStructure == nil
+        if draft.text == currentText, !changesStructure {
             try FileManager.default.removeItem(at: draftURL)
             return nil
         }

@@ -1205,6 +1205,18 @@ final class LibraryScreenModelTests: XCTestCase {
     /// paragraph mark between its two runs: the reading view shows two paragraphs in LN's
     /// voice, the current revision's text is flat.
     private func writeMarkedEntry(_ id: String) async throws -> LibraryScreenModel {
+        try await writeMarkedEntry(id, runs: [
+            TranscriptRun(text: "first paragraph", captureFrameStart: 0, captureFrameEnd: 20_000),
+            TranscriptRun(text: "second paragraph", captureFrameStart: 40_000, captureFrameEnd: 60_000),
+        ], marks: [
+            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.littleNico),
+            StructureMarker(seq: 1, frame: 30_000, kind: .paragraph),
+        ])
+    }
+
+    /// The same, with the record's runs and the marker log given.
+    private func writeMarkedEntry(_ id: String, runs: [TranscriptRun],
+                                  marks: [StructureMarker]) async throws -> LibraryScreenModel {
         try writeCapture(id, capturedAt: 1_000)
         let finalDir = SegmentLayout.finalDirectory(captureDirectory: captureDir(id))
         try FileManager.default.createDirectory(at: finalDir, withIntermediateDirectories: true)
@@ -1213,19 +1225,15 @@ final class LibraryScreenModelTests: XCTestCase {
         let writer = LiveTranscriptWriter(captureDirectory: captureDir(id))
         try writer.open()
         try writer.append(TranscriptRecord(
-            seq: 0, text: "first paragraph second paragraph",
-            captureFrameStart: 0, captureFrameEnd: 60_000,
-            runs: [
-                TranscriptRun(text: "first paragraph", captureFrameStart: 0, captureFrameEnd: 20_000),
-                TranscriptRun(text: "second paragraph", captureFrameStart: 40_000, captureFrameEnd: 60_000),
-            ],
+            seq: 0, text: runs.map(\.text).joined(separator: " "),
+            captureFrameStart: runs.first?.captureFrameStart ?? 0,
+            captureFrameEnd: runs.last?.captureFrameEnd ?? 0,
+            runs: runs,
             generator: "SpeechTranscriber", locale: "en_US"))
         try writer.close()
         let markers = MarkerLogWriter(captureDirectory: captureDir(id))
         try markers.open()
-        try markers.append(StructureMarker(seq: 0, frame: 0, kind: .voice,
-                                           voice: StructureMarker.Voice.littleNico))
-        try markers.append(StructureMarker(seq: 1, frame: 30_000, kind: .paragraph))
+        for mark in marks { try markers.append(mark) }
         try markers.close()
 
         let model = model()
@@ -1326,6 +1334,85 @@ final class LibraryScreenModelTests: XCTestCase {
         let after = try XCTUnwrap(readAfter.paragraphs)
         XCTAssertEqual(after.map(\.voice), before.map(\.voice))
         XCTAssertEqual(after.map(\.text), before.map(\.text))
+    }
+
+    // MARK: - Final review fixes
+
+    /// One run, one voice mark at its start: the reading view shows one paragraph in BN's
+    /// voice over the flat text `one two three`.
+    private func writeSingleVoiceEntry(_ id: String) async throws -> LibraryScreenModel {
+        try await writeMarkedEntry(id, runs: [
+            TranscriptRun(text: "one two three", captureFrameStart: 0, captureFrameEnd: 20_000),
+        ], marks: [
+            StructureMarker(seq: 0, frame: 0, kind: .voice, voice: StructureMarker.Voice.bigNico),
+        ])
+    }
+
+    private func currentRevision(_ id: String) throws -> TranscriptRevision {
+        let chain = try XCTUnwrap(TranscriptRevisionStore.loadChain(captureDirectory: captureDir(id)))
+        return try XCTUnwrap(TranscriptChain.current(TranscriptChain.ordered(chain.revisions)))
+    }
+
+    /// F1: the editor opens on `BN: one two three`; the owner deletes `BN: ` and leaves. The
+    /// structured draft now equals the flat current text, and it must still be saved: the
+    /// reading view would otherwise keep the voice he removed.
+    func testRemovingTheOnlyTagFromAMarkedEntryClearsItsVoice() async throws {
+        let model = try await writeSingleVoiceEntry(idA)
+        let readBefore = await model.transcript(for: idA)
+        XCTAssertEqual(readBefore.paragraphs?.map(\.voice), ["bn"], "precondition: the mark gives a voice")
+        let currentText = await model.chainSnapshot(for: idA).currentText
+        XCTAssertEqual(currentText, "one two three")
+
+        try await model.writeDraft(captureID: idA, text: currentText,
+                                   now: Date(timeIntervalSince1970: 2_000), structured: true)
+        let minted = try await model.closeDraft(captureID: idA, reason: .sessionEnd,
+                                                now: Date(timeIntervalSince1970: 2_001))
+
+        XCTAssertNotNil(minted)
+        XCTAssertEqual(try currentRevision(idA).textStructure, 1)
+        let readAfter = await model.transcript(for: idA)
+        let after = readAfter.paragraphs ?? []
+        XCTAssertEqual(after.map(\.text), ["one two three"])
+        XCTAssertEqual(after.map(\.voice), [nil])
+    }
+
+    /// F1's crash-retry half: a close that minted and crashed before deleting the draft
+    /// leaves the same draft on disk. The retry finds a flagged current with the same text
+    /// and mints nothing.
+    func testRetryingACloseThatAlreadyMintedTheFlaggedRevisionMintsNothing() async throws {
+        let model = try await writeSingleVoiceEntry(idA)
+        let currentText = await model.chainSnapshot(for: idA).currentText
+        try await model.writeDraft(captureID: idA, text: currentText,
+                                   now: Date(timeIntervalSince1970: 2_000), structured: true)
+        let draftURL = SegmentLayout.transcriptDraftURL(captureDirectory: captureDir(idA))
+        let leftBehind = try Data(contentsOf: draftURL)
+        let first = try await model.closeDraft(captureID: idA, reason: .sessionEnd,
+                                               now: Date(timeIntervalSince1970: 2_001))
+        XCTAssertNotNil(first, "precondition: the first close mints the flagged revision")
+        let countAfterFirst = TranscriptRevisionStore.loadChain(captureDirectory: captureDir(idA))?.revisions.count
+
+        try leftBehind.write(to: draftURL)
+        let second = try await model.closeDraft(captureID: idA, reason: .sessionEnd,
+                                                now: Date(timeIntervalSince1970: 2_002))
+
+        XCTAssertNil(second)
+        XCTAssertEqual(TranscriptRevisionStore.loadChain(captureDirectory: captureDir(idA))?.revisions.count,
+                       countAfterFirst)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: draftURL.path))
+    }
+
+    /// F1 control: an unstructured draft equal to the current text still mints nothing.
+    func testAnUnstructuredDraftEqualToTheCurrentTextStillMintsNothing() async throws {
+        let model = try await writeSingleVoiceEntry(idA)
+        let currentText = await model.chainSnapshot(for: idA).currentText
+        try await model.writeDraft(captureID: idA, text: currentText,
+                                   now: Date(timeIntervalSince1970: 2_000), structured: false)
+
+        let minted = try await model.closeDraft(captureID: idA, reason: .sessionEnd,
+                                                now: Date(timeIntervalSince1970: 2_001))
+
+        XCTAssertNil(minted)
+        XCTAssertNil(try currentRevision(idA).textStructure)
     }
 }
 

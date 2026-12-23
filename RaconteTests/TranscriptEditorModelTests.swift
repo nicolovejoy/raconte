@@ -1553,6 +1553,52 @@ final class TranscriptEditorModelTests: XCTestCase {
         XCTAssertEqual(store.writeDraftCalls, [])
     }
 
+    /// F4: a session whose seed read failed opened on the flat current text, not on the
+    /// entry's structure, so it must not flag what it saves: on an unflagged parent the
+    /// revision stays unflagged and keeps its marks.
+    func testFailedSeedReadWritesUnstructuredDrafts() async {
+        let store = FakeEditorStore.editable(currentText: "A B")
+        store.seedReadFails = true
+        let model = editor(store)
+        await model.open()
+
+        model.text = "A B and more"
+        model.textChanged()
+        await model.flush()
+
+        XCTAssertEqual(store.writeDraftCalls, ["A B and more"])
+        XCTAssertEqual(store.writeDraftStructured, [false])
+    }
+
+    /// F5: the help line describes tags, which only mean something in a structured session.
+    func testIsStructuredSessionFollowsHowTheSessionOpened() async {
+        let fresh = editor(markedEntryStore())
+        await fresh.open()
+        XCTAssertTrue(fresh.isStructuredSession, "no draft: opened on the seed")
+
+        let structuredDraft = TranscriptDraft(captureID: captureID, parentID: ULID.make(),
+                                              openedAt: Date(timeIntervalSince1970: 1_700_000_900),
+                                              lastWriteAt: Date(timeIntervalSince1970: 1_700_000_950),
+                                              text: "LN: A\n\nB, half done", structured: true)
+        let resumedStructured = editor(markedEntryStore(draft: structuredDraft))
+        await resumedStructured.open()
+        XCTAssertTrue(resumedStructured.isStructuredSession, "a structured draft")
+
+        let flatDraft = TranscriptDraft(captureID: captureID, parentID: ULID.make(),
+                                        openedAt: Date(timeIntervalSince1970: 1_700_000_900),
+                                        lastWriteAt: Date(timeIntervalSince1970: 1_700_000_950),
+                                        text: "A B, an old edit")
+        let resumedFlat = editor(markedEntryStore(draft: flatDraft))
+        await resumedFlat.open()
+        XCTAssertFalse(resumedFlat.isStructuredSession, "an old flat draft")
+
+        let failedStore = FakeEditorStore.editable(currentText: "A B")
+        failedStore.seedReadFails = true
+        let failed = editor(failedStore)
+        await failed.open()
+        XCTAssertFalse(failed.isStructuredSession, "a failed seed read")
+    }
+
     /// A re-open that keeps unsaved words keeps the session's structure: the words were
     /// typed into the seed, so they are still structured when they finally save.
     func testReopenWithUnsavedWordsStaysStructured() async {

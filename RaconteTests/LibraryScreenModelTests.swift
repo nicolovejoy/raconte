@@ -1429,6 +1429,47 @@ final class LibraryScreenModelTests: XCTestCase {
         XCTAssertEqual(read.paragraphs?.map(\.text), ["Ellen said hi"])
     }
 
+    /// Makes `markers.jsonl` unreadable the way the marker-log tests do (permissions 000);
+    /// the returned closure restores it. Skips when running as root.
+    private func makeMarkerLogUnreadable(_ id: String) throws -> () -> Void {
+        let url = SegmentLayout.markerLogURL(captureDirectory: captureDir(id))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+        let restore = { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+        if FileManager.default.isReadableFile(atPath: url.path) {
+            _ = restore()
+            throw XCTSkip("running as root — permissions cannot be made to bite")
+        }
+        return { _ = restore() }
+    }
+
+    /// F4: marks that cannot be read are not "no marks". Seeding the flat text would let the
+    /// structured session flag it and detach the entry from its marks for good.
+    func testEditorSeedTextIsNilWhenTheMarkerLogIsUnreadable() async throws {
+        let model = try await writeMarkedEntry(idA)
+        let restore = try makeMarkerLogUnreadable(idA)
+        defer { restore() }
+
+        let seed = await model.editorSeedText(for: idA)
+
+        XCTAssertNil(seed)
+    }
+
+    /// F4 control: a flagged current never consults the marker log, so an unreadable one does
+    /// not stop it seeding its own text.
+    func testEditorSeedTextOfAFlaggedEntryIgnoresAnUnreadableMarkerLog() async throws {
+        let model = try await writeMarkedEntry(idA)
+        try await model.writeDraft(captureID: idA, text: "LN: first\n\nsecond",
+                                   now: Date(timeIntervalSince1970: 2_000), structured: true)
+        try await model.closeDraft(captureID: idA, reason: .sessionEnd, now: Date(timeIntervalSince1970: 2_001))
+        XCTAssertEqual(try currentRevision(idA).textStructure, 1, "precondition: flagged")
+        let restore = try makeMarkerLogUnreadable(idA)
+        defer { restore() }
+
+        let seed = await model.editorSeedText(for: idA)
+
+        XCTAssertEqual(seed, "LN: first\n\nsecond")
+    }
+
     /// F1 control: an unstructured draft equal to the current text still mints nothing.
     func testAnUnstructuredDraftEqualToTheCurrentTextStillMintsNothing() async throws {
         let model = try await writeSingleVoiceEntry(idA)

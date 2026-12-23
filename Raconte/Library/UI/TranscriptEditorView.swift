@@ -207,8 +207,11 @@ struct TranscriptEditorView: View {
                     .accessibilityIdentifier("editor.saveError")
             }
 
-            notice(TranscriptEditorModel.structureHelp)
-                .accessibilityIdentifier("editor.structureHelp")
+            // Only a structured session reads tags; elsewhere a typed `LN:` is literal text.
+            if model.isStructuredSession {
+                notice(TranscriptEditorModel.structureHelp)
+                    .accessibilityIdentifier("editor.structureHelp")
+            }
 
             TextEditor(text: $model.text)
                 .font(TypeRole.reading.font)

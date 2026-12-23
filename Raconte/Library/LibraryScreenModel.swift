@@ -1541,7 +1541,8 @@ final class LibraryScreenModel {
     /// marker log) written out by `TextStructure.editorText`; otherwise, with no paragraphs,
     /// the current text.
     ///
-    /// `nil` when the chain cannot be read or has no current revision. Not `""`: this is a
+    /// `nil` when the chain cannot be read or has no current revision, and, for an unflagged
+    /// current, when its `markers.jsonl` is unreadable. Not `""`: this is a
     /// second read after `chainSnapshot`, and it can fail where the first did not (an
     /// unreadable listing, a race with trash or recovery). An empty seed would open an empty,
     /// editable box over an entry with a transcript, and the first keystroke would replace
@@ -1558,6 +1559,10 @@ final class LibraryScreenModel {
             else { return nil }
             let currentText = TranscriptChain.plainText(current)
             if current.textStructure != nil { return currentText }
+            // Marks that cannot be read are not "no marks": seeding the flat text would let
+            // the structured session flag it and detach the entry from its marks for good.
+            // The same own-log readability rule the loader applies (`snappedMarkers`).
+            if MarkerLogReader.load(captureDirectory: directory).isUnreadable { return nil }
             let facts = Self.manifestFacts(captureDirectory: directory)
             let paragraphs = EntryTranscriptLoader.load(
                 captureDirectory: directory,

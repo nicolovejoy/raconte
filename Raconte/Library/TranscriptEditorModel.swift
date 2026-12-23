@@ -157,9 +157,14 @@ final class TranscriptEditorModel {
     /// Whether this session's text carries paragraphs and voices (`TextStructure`), so every
     /// write passes `structured: true`. True when the session opened with no draft (on the
     /// seed) or on a `structured == true` draft. False when it resumed a draft the old editor
-    /// left: that text is flat, and flagging it would drop the entry's marks. A re-open that
+    /// left: that text is flat, and flagging it would drop the entry's marks. False too when
+    /// it opened with no draft and the seed read failed (the text is then the flat current
+    /// text, for the same reason). A re-open that
     /// keeps unsaved words keeps the value of the session those words came from.
-    @ObservationIgnored private var sessionIsStructured = false
+    ///
+    /// The view shows the structure help line only when this is true: in an unstructured
+    /// session a typed `LN:` is literal text.
+    private(set) var isStructuredSession = false
 
     /// Whether THIS editing session has already been closed — see `finishIfNeeded()`.
     @ObservationIgnored private var hasFinished = false
@@ -274,11 +279,13 @@ final class TranscriptEditorModel {
         // unsaved words to keep, and no draft or a structured one.
         let draft = unsavedTextToPreserve == nil ? snapshot.openDraft : nil
         var seed = snapshot.currentText
+        var seedReadFailed = false
         if unsavedTextToPreserve == nil, draft == nil || draft?.structured == true {
             // A failed read keeps the current text: never an empty box over a transcript.
             let read = await store.editorSeedText(for: captureID)
             guard sessionID == session else { return }
             seed = read ?? snapshot.currentText
+            seedReadFailed = read == nil
         }
         if let unsaved = unsavedTextToPreserve {
             // Re-entering after a save that refused (Critical 1): the words never reached
@@ -292,8 +299,8 @@ final class TranscriptEditorModel {
         } else if let draft {
             // A structured draft is compared with the seed, the text this session would have
             // opened on; an old flat draft with the flat current text, as before.
-            sessionIsStructured = draft.structured == true
-            let unchanged = sessionIsStructured ? seed : snapshot.currentText
+            isStructuredSession = draft.structured == true
+            let unchanged = isStructuredSession ? seed : snapshot.currentText
             storedText = draft.text
             sessionDraftOpenedAt = draft.openedAt
             resumedFromDraft = draft.text != unchanged
@@ -301,7 +308,10 @@ final class TranscriptEditorModel {
         } else {
             // The seed can differ from the current text when the entry has marks, so
             // "nothing to save" here is by definition, never a comparison with current text.
-            sessionIsStructured = true
+            // A failed seed read opened on the flat current text, which says nothing about
+            // the entry's structure: that session is unstructured, so on an unflagged entry
+            // the save stays unflagged and the marks still apply.
+            isStructuredSession = !seedReadFailed
             storedText = seed
             sessionDraftOpenedAt = nil
             resumedFromDraft = false
@@ -395,7 +405,7 @@ final class TranscriptEditorModel {
         let pending = storedText
         do {
             try await store.writeDraft(captureID: captureID, text: pending, now: clock(),
-                                       structured: sessionIsStructured)
+                                       structured: isStructuredSession)
             guard sessionID == session else { return true }
             if storedText == pending { hasUnsavedChanges = false }
             if case .failed = state { state = .editing }

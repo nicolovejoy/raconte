@@ -1,7 +1,7 @@
 # Raconte: how it works
 
 The system as it stands. Reasons and history are in the linked design docs.
-Updated 2026-11-26, at build 32.
+Updated 2026-12-22, at build 44.
 
 ## The one idea
 
@@ -143,9 +143,8 @@ recovery) the draft is diffed against the text it started from and a human
 revision is minted. A draft whose text equals the current revision's mints
 nothing, with one exception: a structured draft over an unflagged current
 mints a flagged revision, since its text, not the marks, now says the
-structure (deleting the only tag clears that voice). On an entry with marks the
-editor's text carries tags the current text lacks, so typing and deleting a
-character also mints a flagged revision.
+structure (deleting the only tag clears that voice). So on any unflagged
+entry, typing and deleting a character mints one flagged revision.
 
 **Audio anchors.** Each span of text remembers the audio frames it came from,
 with a grade:
@@ -344,7 +343,7 @@ the revision chain and its editor, history and revert, the sidebar
 of places and Home, iCloud sync, quarantine, export and verify, photos with crop
 and rotate, search, and fixing a name everywhere.
 
-The current build is **35** (Mac). TestFlight is at 33.
+The current build is **44** (Mac). TestFlight is at 40.
 [builds.md](builds.md) lists what each build carries; About → App → Build reads
 the number back.
 

@@ -56,6 +56,34 @@ final class EntryTranscriptLoaderFullTextTests: XCTestCase {
         XCTAssertEqual(live.text, "alpha beta gamma")
     }
 
+    /// F3: a flagged revision's text carries its voice tags. They are structure, not words,
+    /// so search must not index them; the blank lines stay.
+    func testFullTextOfAFlaggedRevisionHasNoTags() throws {
+        try FileManager.default.createDirectory(at: SegmentLayout.transcriptDirectory(captureDirectory: dir),
+                                                withIntermediateDirectories: true)
+        let revision = TranscriptRevision(id: ULID.make(), source: .userEdit,
+                                          createdAt: Date(timeIntervalSince1970: 1_000),
+                                          spans: [TranscriptSpan(text: "LN: A\n\nBN: B", anchor: .none)],
+                                          textStructure: 1)
+        try CaptureCoding.encoder().encode(revision)
+            .write(to: SegmentLayout.canonicalTranscriptURL(captureDirectory: dir, revision: 1))
+
+        XCTAssertEqual(EntryTranscriptLoader.fullText(captureDirectory: dir), .text("A\n\nB"))
+    }
+
+    /// F3 control: the same text unflagged is words, tag-like starts included.
+    func testFullTextOfAnUnflaggedRevisionKeepsTagLikeWords() throws {
+        try FileManager.default.createDirectory(at: SegmentLayout.transcriptDirectory(captureDirectory: dir),
+                                                withIntermediateDirectories: true)
+        let revision = TranscriptRevision(id: ULID.make(), source: .userEdit,
+                                          createdAt: Date(timeIntervalSince1970: 1_000),
+                                          spans: [TranscriptSpan(text: "LN: A\n\nBN: B", anchor: .none)])
+        try CaptureCoding.encoder().encode(revision)
+            .write(to: SegmentLayout.canonicalTranscriptURL(captureDirectory: dir, revision: 1))
+
+        XCTAssertEqual(EntryTranscriptLoader.fullText(captureDirectory: dir), .text("LN: A\n\nBN: B"))
+    }
+
     func testFullTextIsNotTruncatedToASnippet() throws {
         let long = String(repeating: "word ", count: 200)
         try SearchCaptureFixture.writeCanonical(dir, n: 1, spans: [long, "end"])

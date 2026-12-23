@@ -291,11 +291,14 @@ enum EntryTranscriptLoader {
     /// ordered chain, spans joined by `TranscriptChain.plainText`), else the live log's
     /// consolidated committed text. No attribution, no snippet truncation. Read-only. Takes
     /// no `expectedRecords`: in `load` that value only drives a degradation flag and never
-    /// the text.
+    /// the text. One difference: a flagged (`textStructure`) current is indexed without its
+    /// voice tags (`TextStructure.strippingTags`), so a search for `LN` does not find every
+    /// flagged entry. The editor never reads this: it needs the text byte for byte.
     static func fullText(captureDirectory: URL) -> FullText {
         let chain = TranscriptRevisionStore.loadChain(captureDirectory: captureDirectory)
         if let chain, let current = TranscriptChain.current(TranscriptChain.ordered(chain.revisions)) {
-            let text = TranscriptChain.plainText(current)
+            let plain = TranscriptChain.plainText(current)
+            let text = current.textStructure != nil ? TextStructure.strippingTags(plain) : plain
             return text.isEmpty ? .empty : .text(text)
         }
         // No readable revision: the live log, the same fallback `load` takes.

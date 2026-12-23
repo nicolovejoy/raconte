@@ -62,7 +62,7 @@ final class TranscriptEditorUITests: XCTestCase {
         textView.typeText(" — kept on the way out")
 
         // Straight out via Back, well inside the 2 s window, with no Done anywhere.
-        let back = app.navigationBars["Edit transcript"].buttons.element(boundBy: 0)
+        let back = app.navigationBars["Edit entry"].buttons.element(boundBy: 0)
         XCTAssertTrue(back.waitForExistence(timeout: 10), "no Back button on the editor")
         press(back)
 
@@ -125,5 +125,119 @@ final class TranscriptEditorUITests: XCTestCase {
             let current = app.staticTexts["detail.transcript.text"].firstMatch
             return current.exists && current.label.contains("and I corrected them")
         }
+    }
+
+    /// Find: the toolbar's Find button opens the system find bar over the text view. The bar's
+    /// own search field is what is asserted, not anything that exists before the press, and
+    /// typing into it must leave the editor's text alone.
+    func testFindButtonOpensTheFindBarOverTheText() throws {
+        let app = launchApp()
+        openSeededEntry(app)
+        press(openEditRow(app))
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        waitUntil(15, "editor never loaded the current text") {
+            textView.value as? String == "the machine heard these words"
+        }
+
+        let find = app.buttons["editor.find"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 10), "no Find button")
+        press(find)
+
+        // UIKit's own find-bar identifier, found in `app.debugDescription`; an OS update may change it.
+        let field = app.searchFields["find.searchField"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the find bar never appeared")
+        press(field)
+        field.typeText("heard")
+
+        XCTAssertEqual(textView.value as? String, "the machine heard these words",
+                       "typing in the find bar changed the text")
+    }
+
+    /// Journal and date in the editor: changing the date through the editor's own sheet writes
+    /// the new date at once, and the words typed before that are still in the editor
+    /// afterwards, still to be carried to the entry screen on Done. The ` EXTRA` assertion
+    /// does not tell `refreshItem` from `refresh` (a draft seconds old is never stale, so
+    /// either one would keep the text); the date button's label changing is what proves the
+    /// write.
+    func testChangingTheDateInTheEditorKeepsTheTypedText() throws {
+        let app = launchApp()
+        openSeededEntry(app)
+        press(openEditRow(app))
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        waitUntil(15, "editor never loaded the current text") {
+            textView.value as? String == "the machine heard these words"
+        }
+        // Low in the text view, below the one line of text, so the cursor lands at the end.
+        let belowTheText = textView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+        #if os(macOS)
+        belowTheText.click()
+        #else
+        belowTheText.tap()
+        #endif
+        textView.typeText(" EXTRA")
+
+        let date = app.buttons["editor.date"].firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 10), "no date button in the editor")
+        let dateBefore = date.label
+        press(date)
+
+        let year = app.segmentedControls["editor.backdatePrecision"].buttons["Year"].firstMatch
+        XCTAssertTrue(year.waitForExistence(timeout: 10), "the backdate sheet never opened")
+        press(year)
+        let save = app.buttons["editor.backdateSave"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "no Save on the backdate sheet")
+        press(save)
+
+        waitUntil(15, "the date button never showed the new date (was \(dateBefore))") {
+            date.exists && date.label != dateBefore
+        }
+        XCTAssertTrue(textView.exists, "the editor left the screen")
+        XCTAssertTrue((textView.value as? String)?.hasSuffix(" EXTRA") == true,
+                      "the typed text changed: \(String(describing: textView.value))")
+
+        let done = app.buttons["editor.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button")
+        press(done)
+        waitUntil(25, "the entry screen never showed the typed text") {
+            let current = app.staticTexts["detail.transcript.text"].firstMatch
+            return current.exists && current.label.contains("EXTRA")
+        }
+    }
+
+    /// The seed's entry starts unfiled. The journal button names that, opens the picker, and
+    /// dismissing the picker leaves the editor and its text where they were.
+    func testTheEditorShowsTheJournalAndOpensThePicker() throws {
+        let app = launchApp()
+        openSeededEntry(app)
+        press(openEditRow(app))
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        waitUntil(15, "editor never loaded the current text") {
+            textView.value as? String == "the machine heard these words"
+        }
+
+        let journal = app.buttons["editor.journal"].firstMatch
+        XCTAssertTrue(journal.waitForExistence(timeout: 10), "no journal button in the editor")
+        XCTAssertEqual(journal.label, "Unfiled")
+        press(journal)
+
+        let picker = app.descendants(matching: .any).matching(identifier: "journalPicker.sheet").firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 10), "the journal picker never opened")
+        // Retries: a single drag sometimes lands while the sheet is still settling and does not dismiss it.
+        let bar = app.navigationBars["Choose Journal"].firstMatch
+        for _ in 0..<4 where picker.exists {
+            let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 400)))
+            if picker.waitForNonExistence(timeout: 3) { break }
+        }
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 10), "the journal picker never closed")
+
+        XCTAssertTrue(textView.exists, "the editor left the screen")
+        XCTAssertEqual(textView.value as? String, "the machine heard these words")
     }
 }

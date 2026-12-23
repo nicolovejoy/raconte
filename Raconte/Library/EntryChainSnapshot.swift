@@ -31,7 +31,7 @@ struct EntryChainSnapshot: Sendable, Equatable {
         case readOnlyUnreadableRevision(file: Int)   // §4.8
         case readOnlyListingUnreadable(String)       // §4.5a
         case readOnlyTrashed
-        case readOnlyNoTranscript                    // nothing promoted, nothing to edit
+        case readOnlyNoTranscript                    // has audio, nothing promoted yet
         /// `entry.json` is present but did not decode (fix round 1, Important 4 — owner
         /// ruling). Blocking is correct (matches `TranscriptRevisionStore.guardWritable`,
         /// which throws on exactly this sidecar state), but the entry is NOT trashed —
@@ -98,7 +98,9 @@ struct EntryChainSnapshot: Sendable, Equatable {
     /// structurally impossible): an undecodable sidecar, THEN a genuinely trashed
     /// sidecar, then an unreadable `transcript/` listing, then any individually-
     /// unreadable revision file, then "no current revision at all" (nothing promoted
-    /// yet). Only when none of those apply is the entry `.editable`. (Fix round 1,
+    /// yet). Only when none of those apply is the entry `.editable`. "No current revision"
+    /// is `.editable` instead when the entry never had audio (`neverHadAudio`): its words
+    /// can only be typed, so there is nothing to wait for. (Fix round 1,
     /// Important 4: the undecodable-sidecar case used to fold into `.readOnlyTrashed` —
     /// same blocking behavior, but a false label — and now has its own case,
     /// `.readOnlyMetadataUnreadable`.)
@@ -115,6 +117,17 @@ struct EntryChainSnapshot: Sendable, Equatable {
     /// best-effort reads (a stray draft or the chain's raw disk footprint can be
     /// meaningful even when a specific revision file is corrupt), so both are always
     /// attempted regardless of which branch below is taken.
+    /// True when the entry never had audio: `manifest.json` decodes, is finalized, and
+    /// records zero frames, which is what `BlankEntryMinter` writes. Any read or decode
+    /// failure is `false`: an entry we cannot read is never opened for typing.
+    static func neverHadAudio(captureDirectory: URL) -> Bool {
+        let url = SegmentLayout.manifestURL(captureDirectory: captureDirectory)
+        guard let data = try? Data(contentsOf: url),
+              let manifest = try? CaptureCoding.decoder().decode(Manifest.self, from: data)
+        else { return false }
+        return manifest.final.verifiedAt != nil && manifest.final.durationFrames == 0
+    }
+
     static func build(captureDirectory: URL) -> EntryChainSnapshot {
         let sidecarURL = SegmentLayout.entryMetadataURL(captureDirectory: captureDirectory)
         var trashed = false
@@ -138,10 +151,14 @@ struct EntryChainSnapshot: Sendable, Equatable {
         }()
 
         let openDraft = TranscriptRevisionStore.readDraft(captureDirectory: captureDirectory)
+        // With no current revision: an entry that never had audio is typed into; one with
+        // audio waits for its transcript.
+        let noRevisionEditability: Editability =
+            neverHadAudio(captureDirectory: captureDirectory) ? .editable : .readOnlyNoTranscript
 
         switch TranscriptRevisionStore.listing(captureDirectory: captureDirectory) {
         case .absent:
-            return EntryChainSnapshot(editability: precedenceOverride ?? .readOnlyNoTranscript,
+            return EntryChainSnapshot(editability: precedenceOverride ?? noRevisionEditability,
                                       currentRevisionID: nil, currentText: "", currentSource: nil,
                                       revisionCount: 0, isForked: false, openDraft: openDraft,
                                       detachedMachineRevisions: [], orderedChain: [], chainByteSize: 0)
@@ -164,7 +181,7 @@ struct EntryChainSnapshot: Sendable, Equatable {
                 // and `rawLoad` only returns `nil` for `.absent`. No unsafe force-unwrap
                 // across the module boundary, so degrade the same way `.absent` does
                 // rather than crash on a state that should be unreachable.
-                return EntryChainSnapshot(editability: precedenceOverride ?? .readOnlyNoTranscript,
+                return EntryChainSnapshot(editability: precedenceOverride ?? noRevisionEditability,
                                           currentRevisionID: nil, currentText: "", currentSource: nil,
                                           revisionCount: 0, isForked: false, openDraft: openDraft,
                                           detachedMachineRevisions: [], orderedChain: [], chainByteSize: byteSize)
@@ -183,7 +200,7 @@ struct EntryChainSnapshot: Sendable, Equatable {
             let forked = TranscriptChain.forkedHumanLineage(ordered)
 
             guard let current = TranscriptChain.current(ordered) else {
-                return EntryChainSnapshot(editability: precedenceOverride ?? .readOnlyNoTranscript,
+                return EntryChainSnapshot(editability: precedenceOverride ?? noRevisionEditability,
                                           currentRevisionID: nil, currentText: "", currentSource: nil,
                                           revisionCount: ordered.count, isForked: forked, openDraft: openDraft,
                                           detachedMachineRevisions: [], orderedChain: [], chainByteSize: byteSize)

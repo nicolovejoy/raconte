@@ -342,6 +342,66 @@ final class TranscriptEditorModelTests: XCTestCase {
         XCTAssertEqual(try canonicalFileCount(), 0)
     }
 
+    // MARK: - Typed entries: an entry that never had audio
+
+    private func mintBlankEntry() {
+        XCTAssertEqual(BlankEntryMinter.create(capturesRoot: capturesRoot, journalID: nil,
+                                               captureID: captureID,
+                                               now: Date(timeIntervalSince1970: 1_700_000_000)),
+                       captureID)
+    }
+
+    func testOpenOnBlankEntryStartsEditingWithEmptyText() async throws {
+        mintBlankEntry()
+
+        let model = editor(liveModel())
+        await model.open()
+
+        XCTAssertEqual(model.state, .editing)
+        XCTAssertEqual(model.text, "")
+        XCTAssertFalse(model.hasUnsavedChanges)
+        XCTAssertTrue(model.isStructuredSession)
+    }
+
+    /// End to end on the real store: typing into a blank entry mints its first revision, a
+    /// flagged `userEdit` with no parent, which the snapshot and the search text both read.
+    func testTypingIntoABlankEntryMintsAFlaggedFirstRevision() async throws {
+        mintBlankEntry()
+        let typed = "first paragraph of words\n\nsecond paragraph here"
+
+        let model = editor(liveModel())
+        await model.open()
+        model.text = typed
+        model.textChanged()
+        let done = await model.done()
+
+        XCTAssertTrue(done)
+        XCTAssertEqual(try canonicalFileCount(), 1, "exactly one revision")
+        let current = try XCTUnwrap(currentRevision())
+        XCTAssertEqual(current.source, .userEdit)
+        XCTAssertNil(current.parentID)
+        XCTAssertNotNil(current.textStructure)
+        XCTAssertEqual(TranscriptChain.plainText(current), typed)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: draftURL.path))
+
+        let snapshot = EntryChainSnapshot.build(captureDirectory: captureDirectory)
+        XCTAssertEqual(snapshot.editability, .editable)
+        XCTAssertEqual(snapshot.currentText, typed)
+        XCTAssertEqual(EntryTranscriptLoader.fullText(captureDirectory: captureDirectory), .text(typed))
+    }
+
+    func testOpeningABlankEntryAndTypingNothingWritesNothing() async throws {
+        mintBlankEntry()
+
+        let model = editor(liveModel())
+        await model.open()
+        let done = await model.done()
+
+        XCTAssertTrue(done)
+        XCTAssertEqual(try canonicalFileCount(), 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: draftURL.path))
+    }
+
     /// The owner ruling from Task 2: an undecodable `entry.json` gets its OWN case, never
     /// `.readOnlyTrashed`. Pinned here because the editor's sentence for it must not offer
     /// restore/delete affordances for an entry that is not in the trash.

@@ -7,22 +7,29 @@ import Foundation
 /// audio no longer reads `0:00`.
 enum EntryOrigin: Equatable, Sendable {
     case spoken, typed, photo, empty
+    /// No audio, no text read, and the transcript log could not be read: it may still hold
+    /// words, so the entry is not called photo or empty. No label, like spoken.
+    case unknown
 
-    /// Audio means spoken; else text means typed; else any image means photo; else empty.
-    static func derive(hasAudio: Bool, hasTranscriptText: Bool, imageCount: Int) -> EntryOrigin {
+    /// Audio means spoken; else text means typed; else an unreadable transcript means
+    /// unknown; else any image means photo; else empty.
+    static func derive(hasAudio: Bool, hasTranscriptText: Bool, transcriptUnreadable: Bool,
+                       imageCount: Int) -> EntryOrigin {
         if hasAudio { return .spoken }
         if hasTranscriptText { return .typed }
+        if transcriptUnreadable { return .unknown }
         if imageCount > 0 { return .photo }
         return .empty
     }
 
-    /// `nil` for spoken: that row shows its duration.
+    /// `nil` for spoken and unknown: that row shows its duration.
     var label: String? {
         switch self {
         case .spoken: nil
         case .typed: "Typed"
         case .photo: "Photo"
         case .empty: "Empty"
+        case .unknown: nil
         }
     }
 }

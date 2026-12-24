@@ -390,6 +390,38 @@ final class TranscriptEditorModelTests: XCTestCase {
         XCTAssertEqual(EntryTranscriptLoader.fullText(captureDirectory: captureDirectory), .text(typed))
     }
 
+    /// End to end on the real store: a second edit of a typed entry chains onto the first,
+    /// stays flagged, and carries the new words.
+    func testASecondEditOfATypedEntryChainsOntoTheFirst() async throws {
+        mintBlankEntry()
+
+        let first = editor(liveModel())
+        await first.open()
+        first.text = "one"
+        first.textChanged()
+        let firstDone = await first.done()
+        XCTAssertTrue(firstDone)
+
+        let second = editor(liveModel())
+        await second.open()
+        XCTAssertEqual(second.state, .editing)
+        XCTAssertEqual(second.text, "one")
+        second.text = "one\n\ntwo"
+        second.textChanged()
+        let secondDone = await second.done()
+        XCTAssertTrue(secondDone)
+
+        let load = try XCTUnwrap(TranscriptRevisionStore.loadChain(captureDirectory: captureDirectory))
+        let ordered = TranscriptChain.ordered(load.revisions)
+        XCTAssertEqual(ordered.count, 2)
+        let current = try XCTUnwrap(TranscriptChain.current(ordered))
+        let root = try XCTUnwrap(ordered.first { $0.id != current.id })
+        XCTAssertNil(root.parentID)
+        XCTAssertEqual(current.parentID, root.id)
+        XCTAssertNotNil(current.textStructure)
+        XCTAssertEqual(TranscriptChain.plainText(current), "one\n\ntwo")
+    }
+
     /// A draft left on a blank entry (typed, flushed, never Done) is resumed by a fresh
     /// editor, structured, so its save is still flagged.
     func testADraftOnABlankEntryResumesStructured() async throws {

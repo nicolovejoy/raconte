@@ -86,16 +86,22 @@ struct EntryChainSnapshot: Sendable, Equatable {
 
     // MARK: - Build
 
-    /// True when the entry never had audio: `manifest.json` decodes, is finalized, and
-    /// records zero frames. That is what `BlankEntryMinter` writes, and any capture that
-    /// finalized with no audio qualifies too. Any read or decode failure is `false`: an
-    /// entry we cannot read is never opened for typing.
+    /// True when the entry never had audio: `manifest.json` decodes, is finalized and
+    /// records zero frames (what `BlankEntryMinter` writes), and the capture directory
+    /// holds no final recording and no live transcript log, either of which means a
+    /// recording happened. Any read or decode failure is `false`: an entry we cannot read
+    /// is never opened for typing.
     static func neverHadAudio(captureDirectory: URL) -> Bool {
         let url = SegmentLayout.manifestURL(captureDirectory: captureDirectory)
         guard let data = try? Data(contentsOf: url),
-              let manifest = try? CaptureCoding.decoder().decode(Manifest.self, from: data)
+              let manifest = try? CaptureCoding.decoder().decode(Manifest.self, from: data),
+              manifest.final.verifiedAt != nil, manifest.final.durationFrames == 0
         else { return false }
-        return manifest.final.verifiedAt != nil && manifest.final.durationFrames == 0
+        let fileManager = FileManager.default
+        let finalRecording = SegmentLayout.finalRecordingURL(captureDirectory: captureDirectory)
+        let liveTranscript = SegmentLayout.liveTranscriptURL(captureDirectory: captureDirectory)
+        return !fileManager.fileExists(atPath: finalRecording.path)
+            && !fileManager.fileExists(atPath: liveTranscript.path)
     }
 
     /// Builds the snapshot for one capture directory. No actor hop of its own — every
@@ -153,13 +159,14 @@ struct EntryChainSnapshot: Sendable, Equatable {
 
         let openDraft = TranscriptRevisionStore.readDraft(captureDirectory: captureDirectory)
         // With no current revision: an entry that never had audio is typed into; one with
-        // audio waits for its transcript.
-        let noRevisionEditability: Editability =
+        // audio waits for its transcript. Read only on the paths that need it.
+        func noRevisionEditability() -> Editability {
             neverHadAudio(captureDirectory: captureDirectory) ? .editable : .readOnlyNoTranscript
+        }
 
         switch TranscriptRevisionStore.listing(captureDirectory: captureDirectory) {
         case .absent:
-            return EntryChainSnapshot(editability: precedenceOverride ?? noRevisionEditability,
+            return EntryChainSnapshot(editability: precedenceOverride ?? noRevisionEditability(),
                                       currentRevisionID: nil, currentText: "", currentSource: nil,
                                       revisionCount: 0, isForked: false, openDraft: openDraft,
                                       detachedMachineRevisions: [], orderedChain: [], chainByteSize: 0)
@@ -182,7 +189,7 @@ struct EntryChainSnapshot: Sendable, Equatable {
                 // and `rawLoad` only returns `nil` for `.absent`. No unsafe force-unwrap
                 // across the module boundary, so degrade the same way `.absent` does
                 // rather than crash on a state that should be unreachable.
-                return EntryChainSnapshot(editability: precedenceOverride ?? noRevisionEditability,
+                return EntryChainSnapshot(editability: precedenceOverride ?? noRevisionEditability(),
                                           currentRevisionID: nil, currentText: "", currentSource: nil,
                                           revisionCount: 0, isForked: false, openDraft: openDraft,
                                           detachedMachineRevisions: [], orderedChain: [], chainByteSize: byteSize)
@@ -201,7 +208,7 @@ struct EntryChainSnapshot: Sendable, Equatable {
             let forked = TranscriptChain.forkedHumanLineage(ordered)
 
             guard let current = TranscriptChain.current(ordered) else {
-                return EntryChainSnapshot(editability: precedenceOverride ?? noRevisionEditability,
+                return EntryChainSnapshot(editability: precedenceOverride ?? noRevisionEditability(),
                                           currentRevisionID: nil, currentText: "", currentSource: nil,
                                           revisionCount: ordered.count, isForked: forked, openDraft: openDraft,
                                           detachedMachineRevisions: [], orderedChain: [], chainByteSize: byteSize)

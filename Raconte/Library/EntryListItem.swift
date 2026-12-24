@@ -274,11 +274,11 @@ struct EntryListItem: Sendable, Equatable, Identifiable {
     /// `transcript == .present`: an empty log is readable and says nothing.
     var hasTranscriptText: Bool { snippet?.isEmpty == false }
 
-    /// Spoken, typed, photo or empty (`EntryOrigin.derive`). Lists show its label in
-    /// place of the duration for anything but spoken.
+    /// Spoken, typed, photo, empty or unknown (`EntryOrigin.derive`). Lists show its
+    /// label in place of the duration; spoken and unknown have none.
     var origin: EntryOrigin {
         EntryOrigin.derive(hasAudio: hasAudio, hasTranscriptText: hasTranscriptText,
-                           imageCount: images.count)
+                           transcriptUnreadable: transcript == .unreadable, imageCount: images.count)
     }
 }
 

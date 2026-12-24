@@ -247,6 +247,31 @@ final class EntryChainSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.editability, .readOnlyNoTranscript)
     }
 
+    /// A zero-frame finalized manifest is not enough on its own: a final recording on disk
+    /// means the entry has audio, whatever the manifest says.
+    func testZeroFrameManifestWithAFinalRecordingIsReadOnlyNoTranscript() throws {
+        try mintBlankEntry()
+        let finalURL = SegmentLayout.finalRecordingURL(captureDirectory: captureDirectory)
+        try FileManager.default.createDirectory(at: finalURL.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        try Data("m4a".utf8).write(to: finalURL)
+
+        XCTAssertEqual(EntryChainSnapshot.build(captureDirectory: captureDirectory).editability,
+                       .readOnlyNoTranscript)
+    }
+
+    /// Nor is it enough beside a live transcript log: that log came from a recording.
+    func testZeroFrameManifestWithALiveTranscriptIsReadOnlyNoTranscript() throws {
+        try mintBlankEntry()
+        let liveURL = SegmentLayout.liveTranscriptURL(captureDirectory: captureDirectory)
+        try FileManager.default.createDirectory(at: liveURL.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        try Data().write(to: liveURL)
+
+        XCTAssertEqual(EntryChainSnapshot.build(captureDirectory: captureDirectory).editability,
+                       .readOnlyNoTranscript)
+    }
+
     func testTrashedBlankEntryIsReadOnlyTrashed() throws {
         try mintBlankEntry()
         try markTrashed()
@@ -264,6 +289,10 @@ final class EntryChainSnapshotTests: XCTestCase {
         XCTAssertFalse(EntryChainSnapshot.neverHadAudio(captureDirectory: captureDirectory), "has audio")
         try writeManifestWithAudio(final: FinalRef(verifiedAt: nil, durationFrames: 0))
         XCTAssertFalse(EntryChainSnapshot.neverHadAudio(captureDirectory: captureDirectory), "not finalized")
+        try writeManifestWithAudio(final: FinalRef(verifiedAt: Date(timeIntervalSince1970: 1_700_000_000),
+                                                   durationFrames: nil))
+        XCTAssertFalse(EntryChainSnapshot.neverHadAudio(captureDirectory: captureDirectory),
+                       "finalized with no frame count")
         try mintBlankEntry()
         XCTAssertTrue(EntryChainSnapshot.neverHadAudio(captureDirectory: captureDirectory), "blank")
     }

@@ -877,6 +877,21 @@ struct EntryDetailView: View {
         }
     }
 
+    /// An entry with no audio and no words: a Write button that opens the editor, the
+    /// same state the toolbar pencil sets.
+    private var writeInviteSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("No words yet.")
+                .font(TypeRole.body.font)
+                .foregroundStyle(InkTone.ink.color)
+                .accessibilityIdentifier("detail.writeInvite.text")
+            Button { showingEditor = true } label: {
+                Text("Write").font(TypeRole.body.font)
+            }
+            .accessibilityIdentifier("detail.writeInvite.button")
+        }
+    }
+
     /// Absent / unreadable / present-but-empty are three distinct, calm answers — issue
     /// #11's rule, one layer up from the log reader that first drew this line. A short
     /// tail is a fourth: the text is real and there may simply be less of it than was
@@ -908,18 +923,6 @@ struct EntryDetailView: View {
     /// "select across these siblings" short of a custom text view. Explicitly not fixed
     /// in T7 — noted here so the next reader finds a documented trade, not a bug to
     /// rediscover.
-    /// An entry with no audio and no words: a Write button that opens the editor, the
-    /// same state the toolbar pencil sets.
-    private var writeInviteSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("No words yet.")
-                .foregroundStyle(InkTone.ink.color)
-                .accessibilityIdentifier("detail.writeInvite.text")
-            Button("Write") { showingEditor = true }
-                .accessibilityIdentifier("detail.writeInvite.button")
-        }
-    }
-
     private var transcriptSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             switch Self.transcriptDisplay(transcript) {

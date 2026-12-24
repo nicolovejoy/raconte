@@ -75,13 +75,11 @@ final class ImageCaptureUITests: XCTestCase {
                       "the library screen must offer a + New entry toolbar action")
         press(newEntry)
 
-        // Task 6 (#55): the empty-images placeholder text is gone — an empty images
-        // strip now renders nothing at all (`imagesSection` -> `EmptyView()`). A blank
-        // entry has no audio and no transcript, so "not transcribed" is what actually
-        // proves this landed on the fresh entry's detail screen.
-        let notTranscribed = app.staticTexts["detail.transcript.absent"].firstMatch
-        XCTAssertTrue(notTranscribed.waitForExistence(timeout: 15),
-                      "+ New entry did not land on a fresh, image-less entry detail screen")
+        // A blank entry has no audio and no words, so its Write button is what proves
+        // this landed on the fresh entry's detail screen.
+        let write = app.buttons["detail.writeInvite.button"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 15),
+                      "+ New entry did not land on a fresh entry's detail screen")
     }
 
     // MARK: - Image add (picker precedent)

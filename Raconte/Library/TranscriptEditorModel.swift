@@ -65,9 +65,10 @@ final class TaskEditorDebounce: EditorDebounce {
 /// **Three things this type owns that the store deliberately does not:**
 /// 1. **The read-only guard.** `EntryChainSnapshot.Editability` and the store's write guards
 ///    agree on every case but one: `.readOnlyNoTranscript` is a state where `writeDraft`
-///    would happily SUCCEED (and create a `draft.json` for an entry with nothing
-///    transcribed). Editability is therefore the authority here, never "the write didn't
-///    throw" — see `isEditable`.
+///    would happily SUCCEED (and create a `draft.json` for an entry with audio and nothing
+///    transcribed yet). Editability is therefore the authority here, never "the write didn't
+///    throw" — see `isEditable`. An entry that never had audio is `.editable` with no
+///    revision: the editor opens on empty text and the first save mints its first revision.
 /// 2. **Debounced writing.** Every flush is `writeDraft`; only `done()` calls `closeDraft`.
 /// 3. **Noticing that the draft was closed beneath it.** `EntryDetailView.refresh()` runs
 ///    after a backdate save, a journal move, and entry open — each one closing drafts older
@@ -280,7 +281,11 @@ final class TranscriptEditorModel {
         let draft = unsavedTextToPreserve == nil ? snapshot.openDraft : nil
         var seed = snapshot.currentText
         var seedReadFailed = false
-        if unsavedTextToPreserve == nil, draft == nil || draft?.structured == true {
+        if snapshot.currentRevisionID == nil {
+            // No revision (an entry that never had audio): no structure to lose, so the seed
+            // is empty and the session structured.
+            seed = ""
+        } else if unsavedTextToPreserve == nil, draft == nil || draft?.structured == true {
             // A failed read keeps the current text: never an empty box over a transcript.
             let read = await store.editorSeedText(for: captureID)
             guard sessionID == session else { return }

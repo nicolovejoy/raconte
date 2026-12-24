@@ -474,9 +474,16 @@ struct TrashEntryRow: View {
                     .font(TypeRole.secondary.font.weight(.semibold))
                     .accessibilityIdentifier("trash.row.date")
                 Spacer()
-                Text(CaptureCoordinator.formatDuration(item.durationSeconds))
-                    .font(TypeRole.label.font.monospacedDigit())
-                    .foregroundStyle(InkTone.inkSecondary.color)
+                if let originLabel = item.origin.label {
+                    Text(originLabel)
+                        .font(TypeRole.label.font.monospacedDigit())
+                        .foregroundStyle(InkTone.inkSecondary.color)
+                        .accessibilityIdentifier("trash.row.origin")
+                } else {
+                    Text(CaptureCoordinator.formatDuration(item.durationSeconds))
+                        .font(TypeRole.label.font.monospacedDigit())
+                        .foregroundStyle(InkTone.inkSecondary.color)
+                }
             }
 
             if let snippet = item.snippet, !snippet.isEmpty {

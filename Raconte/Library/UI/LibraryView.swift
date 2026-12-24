@@ -665,7 +665,7 @@ struct LibraryEntryRow: View {
 
     private var rowContent: some View {
         VStack(alignment: .leading, spacing: 4) {
-            // Date + weekday · duration, one line (Task 11 spec).
+            // Date + weekday · duration or origin label, one line (Task 11 spec).
             HStack(spacing: 6) {
                 Text(dateText)
                     .font(TypeRole.secondary.font.weight(.semibold))
@@ -711,10 +711,19 @@ struct LibraryEntryRow: View {
 
                 Spacer()
 
-                Text(durationText)
-                    .font(TypeRole.label.font.monospacedDigit())
-                    .foregroundStyle(InkTone.inkSecondary.color)
-                    .accessibilityIdentifier("library.row.duration")
+                // An entry with no audio says what it is ("Typed", "Photo", "Empty")
+                // where a spoken one shows its duration, never `0:00`.
+                if let originLabel = item.origin.label {
+                    Text(originLabel)
+                        .font(TypeRole.label.font.monospacedDigit())
+                        .foregroundStyle(InkTone.inkSecondary.color)
+                        .accessibilityIdentifier("library.row.origin")
+                } else {
+                    Text(durationText)
+                        .font(TypeRole.label.font.monospacedDigit())
+                        .foregroundStyle(InkTone.inkSecondary.color)
+                        .accessibilityIdentifier("library.row.duration")
+                }
             }
 
             if let snippet = item.snippet, !snippet.isEmpty {

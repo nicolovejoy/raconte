@@ -179,6 +179,124 @@ final class EntryChainSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.revisionCount, 0)
     }
 
+    // MARK: - Typed entries: an entry that never had audio is editable
+
+    private func mintBlankEntry() throws {
+        XCTAssertEqual(BlankEntryMinter.create(capturesRoot: capturesRoot, journalID: nil,
+                                               captureID: captureID,
+                                               now: Date(timeIntervalSince1970: 1_700_000_000)),
+                       captureID)
+    }
+
+    /// A manifest that has audio by default: finalized with frames, and no transcript.
+    private func writeManifestWithAudio(
+        final: FinalRef = FinalRef(verifiedAt: Date(timeIntervalSince1970: 1_700_000_000),
+                                   durationFrames: 48_000)) throws {
+        let createdAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let manifest = Manifest(captureID: captureID, createdAt: createdAt, state: .complete,
+                                stateSeq: 1, stateUpdatedAt: createdAt, format: BlankEntryMinter.format,
+                                final: final)
+        try CaptureCoding.encoder().encode(manifest)
+            .write(to: SegmentLayout.manifestURL(captureDirectory: captureDirectory))
+    }
+
+    func testBlankEntryWithNoTranscriptDirIsEditable() throws {
+        try mintBlankEntry()
+
+        let snapshot = EntryChainSnapshot.build(captureDirectory: captureDirectory)
+
+        XCTAssertEqual(snapshot.editability, .editable)
+        XCTAssertNil(snapshot.currentRevisionID)
+        XCTAssertEqual(snapshot.currentText, "")
+        XCTAssertEqual(snapshot.revisionCount, 0)
+    }
+
+    func testBlankEntryWithEmptyTranscriptDirIsEditable() throws {
+        try mintBlankEntry()
+        try FileManager.default.createDirectory(at: transcriptDirectory, withIntermediateDirectories: true)
+
+        let snapshot = EntryChainSnapshot.build(captureDirectory: captureDirectory)
+
+        XCTAssertEqual(snapshot.editability, .editable)
+        XCTAssertNil(snapshot.currentRevisionID)
+        XCTAssertEqual(snapshot.currentText, "")
+    }
+
+    func testBlankEntryWithOnlyADraftIsEditable() throws {
+        try mintBlankEntry()
+        try FileManager.default.createDirectory(at: transcriptDirectory, withIntermediateDirectories: true)
+        let draft = TranscriptDraft(captureID: captureID, parentID: nil, basedOnMachineID: nil,
+                                    openedAt: Date(timeIntervalSince1970: 1_700_000_100),
+                                    lastWriteAt: Date(timeIntervalSince1970: 1_700_000_100),
+                                    text: "typed so far")
+        try CaptureCoding.encoder().encode(draft)
+            .write(to: SegmentLayout.transcriptDraftURL(captureDirectory: captureDirectory))
+
+        let snapshot = EntryChainSnapshot.build(captureDirectory: captureDirectory)
+
+        XCTAssertEqual(snapshot.editability, .editable)
+        XCTAssertNil(snapshot.currentRevisionID)
+        XCTAssertEqual(snapshot.openDraft?.text, "typed so far")
+    }
+
+    func testEntryWithAudioAndNoTranscriptIsStillReadOnlyNoTranscript() throws {
+        try writeManifestWithAudio()
+
+        let snapshot = EntryChainSnapshot.build(captureDirectory: captureDirectory)
+
+        XCTAssertEqual(snapshot.editability, .readOnlyNoTranscript)
+    }
+
+    /// A zero-frame finalized manifest is not enough on its own: a final recording on disk
+    /// means the entry has audio, whatever the manifest says.
+    func testZeroFrameManifestWithAFinalRecordingIsReadOnlyNoTranscript() throws {
+        try mintBlankEntry()
+        let finalURL = SegmentLayout.finalRecordingURL(captureDirectory: captureDirectory)
+        try FileManager.default.createDirectory(at: finalURL.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        try Data("m4a".utf8).write(to: finalURL)
+
+        XCTAssertEqual(EntryChainSnapshot.build(captureDirectory: captureDirectory).editability,
+                       .readOnlyNoTranscript)
+    }
+
+    /// Nor is it enough beside a live transcript log: that log came from a recording.
+    func testZeroFrameManifestWithALiveTranscriptIsReadOnlyNoTranscript() throws {
+        try mintBlankEntry()
+        let liveURL = SegmentLayout.liveTranscriptURL(captureDirectory: captureDirectory)
+        try FileManager.default.createDirectory(at: liveURL.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        try Data().write(to: liveURL)
+
+        XCTAssertEqual(EntryChainSnapshot.build(captureDirectory: captureDirectory).editability,
+                       .readOnlyNoTranscript)
+    }
+
+    func testTrashedBlankEntryIsReadOnlyTrashed() throws {
+        try mintBlankEntry()
+        try markTrashed()
+
+        let snapshot = EntryChainSnapshot.build(captureDirectory: captureDirectory)
+
+        XCTAssertEqual(snapshot.editability, .readOnlyTrashed)
+    }
+
+    func testNeverHadAudioReadsOnlyAFinalizedZeroFrameManifest() throws {
+        XCTAssertFalse(EntryChainSnapshot.neverHadAudio(captureDirectory: captureDirectory), "no manifest")
+        try Data("{ not json".utf8).write(to: SegmentLayout.manifestURL(captureDirectory: captureDirectory))
+        XCTAssertFalse(EntryChainSnapshot.neverHadAudio(captureDirectory: captureDirectory), "undecodable")
+        try writeManifestWithAudio()
+        XCTAssertFalse(EntryChainSnapshot.neverHadAudio(captureDirectory: captureDirectory), "has audio")
+        try writeManifestWithAudio(final: FinalRef(verifiedAt: nil, durationFrames: 0))
+        XCTAssertFalse(EntryChainSnapshot.neverHadAudio(captureDirectory: captureDirectory), "not finalized")
+        try writeManifestWithAudio(final: FinalRef(verifiedAt: Date(timeIntervalSince1970: 1_700_000_000),
+                                                   durationFrames: nil))
+        XCTAssertFalse(EntryChainSnapshot.neverHadAudio(captureDirectory: captureDirectory),
+                       "finalized with no frame count")
+        try mintBlankEntry()
+        XCTAssertTrue(EntryChainSnapshot.neverHadAudio(captureDirectory: captureDirectory), "blank")
+    }
+
     // MARK: - 2.2 Fork/detached
 
     /// rev0 machine (root) → rev1 userEdit (parent rev0) → M machineRetranscribe,

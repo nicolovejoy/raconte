@@ -15,10 +15,12 @@ final class TranscriptEditorUITests: XCTestCase {
         testID = UUID().uuidString
     }
 
-    private func launchApp() -> XCUIApplication {
+    private func launchApp(seedEntry: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["RACONTE_UITEST_ID"] = testID
-        app.launchEnvironment["RACONTE_UITEST_SEED_ENTRY"] = "1"
+        if seedEntry {
+            app.launchEnvironment["RACONTE_UITEST_SEED_ENTRY"] = "1"
+        }
         app.launch()
         return app
     }
@@ -68,6 +70,45 @@ final class TranscriptEditorUITests: XCTestCase {
 
         waitUntil(25, "backing out dropped the edit") {
             entryTranscriptText(app)?.contains("kept on the way out") == true
+        }
+    }
+
+    /// Typed entries: New Entry, Write, type, Done. The entry screen shows the words and
+    /// no longer offers Write, and the library row says the entry was typed. Launched
+    /// without the seed so the only row is the new entry.
+    func testTypingIntoANewEntryMakesItsWords() throws {
+        let app = launchApp(seedEntry: false)
+        openPlace(app, "sidebar.allEntries")
+
+        let newEntry = app.buttons["library.newEntry"].firstMatch
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "no New Entry button")
+        press(newEntry)
+
+        let write = app.buttons["detail.writeInvite.button"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 15), "a new entry offers no Write button")
+        press(write)
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        press(textView)
+        textView.typeText("First line")
+
+        let done = app.buttons["editor.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button")
+        press(done)
+
+        waitUntil(25, "the entry screen never showed the typed words") {
+            entryTranscriptText(app)?.contains("First line") == true
+        }
+        XCTAssertFalse(write.exists, "Write still offered on an entry that has words")
+
+        openPlace(app, "sidebar.allEntries")
+        // Not a direct `library.row.origin` query: `library.entryLink` is a NavigationLink,
+        // which merges its row's texts into one element, so read its label instead.
+        let row = app.descendants(matching: .any).matching(identifier: "library.entryLink").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "the new entry never appeared in the library")
+        waitUntil(15, "the row does not say Typed: \(row.label)") {
+            row.label.contains("Typed")
         }
     }
 

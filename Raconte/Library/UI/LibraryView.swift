@@ -665,7 +665,7 @@ struct LibraryEntryRow: View {
 
     private var rowContent: some View {
         VStack(alignment: .leading, spacing: 4) {
-            // Date + weekday · duration, one line (Task 11 spec).
+            // Date + weekday · duration or origin label, one line (Task 11 spec).
             HStack(spacing: 6) {
                 Text(dateText)
                     .font(TypeRole.secondary.font.weight(.semibold))

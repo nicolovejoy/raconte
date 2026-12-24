@@ -693,12 +693,15 @@ final class LibraryScreenModel {
     /// audio"). Delegates the actual manifest/sidecar shape and write to
     /// `BlankEntryMinter`, which is not `SegmentStore`/`CaptureCoordinator`-owned: see
     /// that type's doc comment. Returns the new captureID, or `nil` on any write
-    /// failure. Rescans on success, same as every other mutator here.
+    /// failure. Rescans on success, same as every other mutator here. Notes the new entry
+    /// as a local change on success, as `addImage` does its image, so the entry record
+    /// does not wait for the next launch's reconcile.
     @discardableResult
     func createBlankEntry(journalID: String?) async -> String? {
         guard let captureID = BlankEntryMinter.create(capturesRoot: capturesRoot, journalID: journalID) else {
             return nil
         }
+        await syncHooks?.noteLocalChange(.entry(captureID: captureID))
         await rescan()
         return captureID
     }

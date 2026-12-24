@@ -69,6 +69,42 @@ final class LibraryScreenModelBlankEntryTests: XCTestCase {
         XCTAssertNil(result)
     }
 
+    /// Typed entries Task 3: without this the new entry record waits for the next
+    /// launch's reconcile to reach the server.
+    func testCreateBlankEntryEnqueuesTheEntryAsALocalChange() async throws {
+        let model = model()
+        let hooks = DeletionRecordingSyncHooks()
+        model.attach(syncHooks: hooks)
+
+        let minted = await model.createBlankEntry(journalID: nil)
+        let captureID = try XCTUnwrap(minted)
+
+        let changed = await hooks.changedNames
+        XCTAssertEqual(changed, [.entry(captureID: captureID)])
+        let deleted = await hooks.deletedNames
+        XCTAssertTrue(deleted.isEmpty)
+    }
+
+    /// A failed mint wrote nothing, so there is nothing to push.
+    func testCreateBlankEntryFiresNoHookWhenTheMintFails() async throws {
+        let blockedContainerRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LibraryScreenModelBlankEntryBlocked-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: blockedContainerRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: blockedContainerRoot) }
+        let blockedCapturesRoot = AppContainer.capturesRoot(containerRoot: blockedContainerRoot)
+        try Data().write(to: blockedCapturesRoot) // a file, not a directory
+
+        let model = LibraryScreenModel(capturesRoot: blockedCapturesRoot,
+                                       journalsContainerRoot: blockedContainerRoot)
+        let hooks = DeletionRecordingSyncHooks()
+        model.attach(syncHooks: hooks)
+        let result = await model.createBlankEntry(journalID: nil)
+        XCTAssertNil(result)
+
+        let changed = await hooks.changedNames
+        XCTAssertTrue(changed.isEmpty)
+    }
+
     // MARK: Image pass-through
 
     func testAddImageRescansAndPopulatesImages() async throws {
@@ -118,6 +154,7 @@ final class LibraryScreenModelBlankEntryTests: XCTestCase {
         model.attach(syncHooks: hooks)
         let minted = await model.createBlankEntry(journalID: nil)
         let captureID = try XCTUnwrap(minted)
+        await hooks.reset() // the mint's own .entry change
 
         let png = try XCTUnwrap(Self.onePixelPNG)
         let added = await model.addImage(captureID, data: png, sourceUTType: nil)
@@ -184,6 +221,7 @@ final class LibraryScreenModelBlankEntryTests: XCTestCase {
         model.attach(syncHooks: hooks)
         let minted = await model.createBlankEntry(journalID: nil)
         let captureID = try XCTUnwrap(minted)
+        await hooks.reset() // the mint's own .entry change
         let data = try XCTUnwrap(Self.onePixelPNG)
 
         let store = ImageStore(capturesRoot: capturesRoot)

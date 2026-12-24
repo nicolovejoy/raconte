@@ -171,6 +171,17 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(more.exists, "detail screen's `⋯` button should still be present after the sheet dismisses")
     }
 
+    /// An unfiled entry is filed from its own screen: "Unfiled" opens the journal picker.
+    func testUnfiledOpensTheJournalPicker() {
+        let app = launchApp()
+        openFirstEntry(app)
+        let unfiled = app.buttons["detail.journalUnfiled"].firstMatch
+        XCTAssertTrue(unfiled.waitForExistence(timeout: 15), "an unfiled entry must say so, as a button")
+        unfiled.tap()
+        let picker = app.descendants(matching: .any).matching(identifier: "journalPicker.sheet").firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 15), "Unfiled did not open the journal picker")
+    }
+
     /// #148: the detail screen names its journal and the name opens that journal.
     /// The seed's entry starts unfiled, so the test files it first through the existing
     /// info-sheet → Move → New Journal… flow, then reads the link that appears.

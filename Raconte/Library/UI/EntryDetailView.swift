@@ -740,10 +740,18 @@ struct EntryDetailView: View {
                 .foregroundStyle(InkTone.inkSecondary.color)
                 .accessibilityIdentifier("detail.journalMissing")
         } else {
-            Text("Unfiled")
-                .font(TypeRole.secondary.font)
-                .foregroundStyle(InkTone.inkSecondary.color)
-                .accessibilityIdentifier("detail.journalUnfiled")
+            // A button, like the journal name above: an unfiled entry is filed from
+            // here, through the same picker the editor and the info sheet open.
+            Button {
+                metadata.openJournalPicker()
+            } label: {
+                Label("Unfiled", systemImage: "book.closed")
+                    .font(TypeRole.secondary.font)
+                    .foregroundStyle(InkTone.inkSecondary.color)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("detail.journalUnfiled")
+            .accessibilityHint("Chooses a journal")
         }
     }
 

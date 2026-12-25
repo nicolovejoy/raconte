@@ -35,9 +35,10 @@ struct EntryDetailView: View {
     /// Paging and `replaceTopEntry` push `.entry(id)` with none, so it never follows the
     /// owner to another entry.
     let highlight: SearchHighlight?
-    /// How this screen begins. `.writing` (New Entry) opens the editor once, on first
-    /// appearance, and lets an entry left with nothing in it be discarded when the editor
-    /// closes. Paging and Search always build `.reading`.
+    /// How this screen begins. `.writing` (New Entry > Write) opens the editor once, on first
+    /// appearance, and `.addingPhoto` (New Entry > Photo) the image picker; either lets an
+    /// entry left with nothing in it be discarded when that editor or picker closes. Paging
+    /// and Search always build `.reading`.
     let start: EntryStart
 
     @State private var item: EntryListItem
@@ -71,9 +72,12 @@ struct EntryDetailView: View {
     /// owner's cursor, and a builder that could return nothing would push a blank page
     /// (issue #32's lesson).
     @State private var showingEditor = false
-    /// Set the first time a `.writing` start opens the editor, so coming back from the
-    /// editor never opens it again.
+    /// Set the first time a New Entry start opens the editor or the picker, so coming back
+    /// from either never opens it again.
     @State private var startApplied = false
+    /// True while the picker a `.addingPhoto` start opened is up. Its close is the one that
+    /// may discard the entry; a picker opened later from ⋯ never does.
+    @State private var startPickerOpen = false
     /// A save the editor refused on its way out (Gate A Critical 1). The editor's own screen
     /// has already popped by then, so the detail screen is the only surface left that can say
     /// so — the same reason `trashFailed` lives here.
@@ -266,12 +270,22 @@ struct EntryDetailView: View {
                                  images: images, photoPlace: $photoPlace,
                                  discardsIfUntouched: start.discardsIfUntouched)
         }
-        // New Entry opens straight into the editor. Once only: this `.task` runs again on
-        // every return from the editor, and the latch keeps it from reopening.
+        // New Entry opens straight into the editor, or the picker for Photo. Once only: this
+        // `.task` runs again on every return to this screen, and the latch keeps it from
+        // reopening either.
         .task {
-            guard start == .writing, !startApplied else { return }
-            startApplied = true
-            showingEditor = true
+            guard !startApplied else { return }
+            switch start {
+            case .reading:
+                return
+            case .writing:
+                startApplied = true
+                showingEditor = true
+            case .addingPhoto:
+                startApplied = true
+                startPickerOpen = true
+                openImagePicker()
+            }
         }
         // The editor writes through the store directly and deliberately does NOT rescan on
         // every debounce fire; the library rows catch up once, here, when it closes.
@@ -294,11 +308,7 @@ struct EntryDetailView: View {
                 // went through: a refused save may still hold words on screen. The editor's
                 // own `onDisappear` asks the same thing for a pop that skips this handler;
                 // the model runs one discard per entry, so both hear the same answer.
-                if saved, start.discardsIfUntouched,
-                   await model.discardUntouchedEntry(captureID) {
-                    dismiss()
-                    return
-                }
+                if saved, await discardIfUntouched() { return }
                 await model.rescan()
                 await refresh()
             }
@@ -336,12 +346,16 @@ struct EntryDetailView: View {
         .modifier(EntryMetadataSheets(presenter: metadata, model: model,
                                       item: item, idPrefix: "detail", onChanged: refresh))
         #if os(iOS)
-        .sheet(isPresented: $showingImagePicker) { imagePickerSheet }
+        // `onDismiss` runs once the sheet is down, and the sheet only closes itself after
+        // its last pick has been written, so a photo has always landed before this asks.
+        .sheet(isPresented: $showingImagePicker, onDismiss: startPickerClosed) { imagePickerSheet }
         #endif
         // #210: the Mac's "Capture Image…" goes straight to the file chooser; each pick's
         // framing step and the failure alert present from this screen.
         .directImagePick(isPresented: $showingDirectImagePick, source: .files) { data, type in
             await addPickedImage(data: data, type: type)
+        } onFinish: {
+            startPickerClosed()
         }
         // `fullScreenCover` doesn't exist on macOS — a large `.sheet` is this
         // platform's equivalent "full-screen" presentation for the viewer.
@@ -647,16 +661,40 @@ struct EntryDetailView: View {
         switch action {
         case .journal: metadata.openJournalPicker()
         case .backdate: metadata.openBackdate(for: item)
-        case .addImage:
-            switch ImagePickRoute.captureImage(isMac: ImagePickRoute.isMac) {
-            case .sheet: showingImagePicker = true
-            case .direct: showingDirectImagePick = true
-            }
+        case .addImage: openImagePicker()
         case .editTranscript: showingEditor = true
         case .copyTranscript: if let text = transcript.copyText { Clipboard.copy(text) }
         case .revisionHistory: showingRevisionHistory = true
         case .trash: showingTrashConfirmation = true
         }
+    }
+
+    /// The iOS picker sheet, or the Mac's file chooser straight away.
+    private func openImagePicker() {
+        switch ImagePickRoute.captureImage(isMac: ImagePickRoute.isMac) {
+        case .sheet: showingImagePicker = true
+        case .direct: showingDirectImagePick = true
+        }
+    }
+
+    /// The picker closed, cancelled or not. Only the one a Photo start opened may discard
+    /// the entry; an entry that received a photo is not untouched, and the model says so.
+    private func startPickerClosed() {
+        guard startPickerOpen else { return }
+        startPickerOpen = false
+        Task { await discardIfUntouched() }
+    }
+
+    /// A new entry left with nothing in it is not kept: discard it and leave its screen.
+    /// Returns true when the entry is gone. The model judges "untouched"; an entry opened
+    /// any way other than New Entry is never asked about.
+    @discardableResult
+    private func discardIfUntouched() async -> Bool {
+        guard start.discardsIfUntouched, await model.discardUntouchedEntry(captureID) else {
+            return false
+        }
+        dismiss()
+        return true
     }
 
     // MARK: - Playback

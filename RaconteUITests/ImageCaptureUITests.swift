@@ -58,34 +58,69 @@ final class ImageCaptureUITests: XCTestCase {
         }
     }
 
-    // MARK: - Blank-entry creation
+    // MARK: - New Entry
 
-    /// "+ New entry" (design doc decision 4): mints a blank entry and routes straight
-    /// to its (mostly empty) detail screen — no picker-first flow.
-    func testNewEntryCreatesABlankEntryAndLandsOnItsDetailScreen() {
+    /// The + is a menu: Write above Photo.
+    func testTheNewEntryMenuOffersWriteThenPhoto() {
         let app = launchApp()
-        openCapture(app)                    // #108: launch now lands on Home
-        XCTAssertTrue(app.buttons["capture.record"].firstMatch.waitForExistence(timeout: 30),
-                      "capture screen never appeared after openCapture")
-
         openPlace(app, "sidebar.allEntries")
 
         let newEntry = app.buttons["library.newEntry"].firstMatch
-        XCTAssertTrue(newEntry.waitForExistence(timeout: 15),
-                      "the library screen must offer a + New entry toolbar action")
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "the library screen offers no New Entry")
         press(newEntry)
 
-        // Reaches the entry screen through the editor until New Entry offers Photo.
-        typeOneCharacterAndLeaveTheEditor(app)
-        XCTAssertTrue(app.buttons["detail.moreButton"].firstMatch.waitForExistence(timeout: 15),
-                      "+ New entry did not land on a fresh entry's detail screen")
+        let write = app.buttons["library.newEntry.write"].firstMatch
+        let photo = app.buttons["library.newEntry.photo"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 10), "the New Entry menu offers no Write")
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "the New Entry menu offers no Photo")
+        XCTAssertLessThan(write.frame.midY, photo.frame.midY, "Write must come above Photo")
     }
 
-    /// New Entry opens the editor; one typed character keeps the entry, and Done lands on
-    /// its screen.
-    private func typeOneCharacterAndLeaveTheEditor(_ app: XCUIApplication) {
+    /// New Entry > Photo makes an entry and opens the image picker over its screen. Leaving
+    /// the picker with no photo keeps nothing: the owner is back on an empty list.
+    func testNewPhotoEntryOpensThePickerAndCancellingKeepsNothing() {
+        let app = launchApp()
+        openPlace(app, "sidebar.allEntries")
+
+        let newEntry = app.buttons["library.newEntry"].firstMatch
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "the library screen offers no New Entry")
+        press(newEntry)
+        let photo = app.buttons["library.newEntry.photo"].firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "the New Entry menu offers no Photo")
+        press(photo)
+
+        let choosePhoto = app.buttons["imageCapture.choosePhoto"].firstMatch
+        XCTAssertTrue(choosePhoto.waitForExistence(timeout: 15),
+                      "New Entry > Photo did not open the image picker sheet")
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 15))
+        press(cancel)
+
+        waitUntil(25, "cancelling the picker did not land back on the list") {
+            newEntry.exists && newEntry.isHittable
+        }
+        let rows = app.descendants(matching: .any).matching(identifier: "library.entryLink")
+        waitUntil(20, "the untouched photo entry is still listed (\(rows.count) rows)") {
+            rows.count == 0
+        }
+        XCTAssertFalse(app.descendants(matching: .any)
+                        .matching(identifier: "entry.unavailable").firstMatch.exists,
+                       "the owner was left on the gone-entry page")
+    }
+
+    /// An entry that survives leaving it: New Entry > Write, one typed character, Done. Ends
+    /// on the entry's screen.
+    private func openAKeptEntry(_ app: XCUIApplication) {
+        openPlace(app, "sidebar.allEntries")
+        let newEntry = app.buttons["library.newEntry"].firstMatch
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "the library screen offers no New Entry")
+        press(newEntry)
+        let write = app.buttons["library.newEntry.write"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 10), "the New Entry menu offers no Write")
+        press(write)
+
         let textView = app.textViews["editor.text"].firstMatch
-        XCTAssertTrue(textView.waitForExistence(timeout: 15), "New Entry did not open the editor")
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "Write did not open the editor")
         app.typeText("x")
         waitUntil(10, "the typed character never reached the text") {
             textView.value as? String == "x"
@@ -93,6 +128,8 @@ final class ImageCaptureUITests: XCTestCase {
         let done = app.buttons["editor.done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button in the editor")
         press(done)
+        XCTAssertTrue(app.buttons["detail.moreButton"].firstMatch.waitForExistence(timeout: 15),
+                      "Done did not land on the new entry's screen")
     }
 
     // MARK: - Image add (picker precedent)
@@ -102,16 +139,7 @@ final class ImageCaptureUITests: XCTestCase {
     /// "Capture Image…" button and is dismissible, without driving an actual pick.
     func testCapturingAnImageOpensTheRealPickerSheet() {
         let app = launchApp()
-        openCapture(app)                    // #108: launch now lands on Home
-        XCTAssertTrue(app.buttons["capture.record"].firstMatch.waitForExistence(timeout: 30),
-                      "capture screen never appeared after openCapture")
-
-        openPlace(app, "sidebar.allEntries")
-        let newEntry = app.buttons["library.newEntry"].firstMatch
-        XCTAssertTrue(newEntry.waitForExistence(timeout: 15))
-        press(newEntry)
-        // Reaches the entry screen through the editor until New Entry offers Photo.
-        typeOneCharacterAndLeaveTheEditor(app)
+        openAKeptEntry(app)
 
         // Task 6 (#55): "Add Image…" moved from an in-body button to a row in the `⋯`
         // info sheet.

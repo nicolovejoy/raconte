@@ -12,10 +12,18 @@ extension View {
     /// Presents the system picker for `source` directly, runs every pick through the
     /// framing step, and hands each result to `onPick`. `onPick` returns false when the
     /// bytes did not take.
+    ///
+    /// `onFinish` runs once a presentation is over: the chooser was cancelled or failed,
+    /// nothing it returned could be read, or every pick has been through `onPick`. It never
+    /// runs while a pick is still on its way, which `isPresented` going false cannot say:
+    /// the chooser closes before its files are read and framed. Only `.files` reports a
+    /// cancel; `.photoLibrary` calls `onFinish` only after a pick.
     func directImagePick(isPresented: Binding<Bool>,
                          source: DirectImagePickSource,
-                         onPick: @escaping (Data, UTType) async -> Bool) -> some View {
-        modifier(DirectImagePickModifier(isPresented: isPresented, source: source, onPick: onPick))
+                         onPick: @escaping (Data, UTType) async -> Bool,
+                         onFinish: (() -> Void)? = nil) -> some View {
+        modifier(DirectImagePickModifier(isPresented: isPresented, source: source, onPick: onPick,
+                                         onFinish: onFinish))
     }
 }
 
@@ -31,6 +39,7 @@ private struct DirectImagePickModifier: ViewModifier {
     @Binding var isPresented: Bool
     let source: DirectImagePickSource
     let onPick: (Data, UTType) async -> Bool
+    let onFinish: (() -> Void)?
 
     @State private var photosPickerItem: PhotosPickerItem?
     @State private var pickError = false
@@ -41,14 +50,15 @@ private struct DirectImagePickModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .fileImporter(isPresented: presented(for: .files), allowedContentTypes: [.image],
-                          allowsMultipleSelection: true) { result in
+                          allowsMultipleSelection: true, onCompletion: { result in
                 switch result {
                 case .failure:
                     pickError = true
+                    onFinish?()
                 case .success(let urls):
                     Task { await enqueueFileURLs(urls) }
                 }
-            }
+            }, onCancellation: { onFinish?() })
             .photosPicker(isPresented: presented(for: .photoLibrary), selection: $photosPickerItem,
                           matching: .images)
             .onChange(of: photosPickerItem) { _, newValue in
@@ -100,8 +110,9 @@ private struct DirectImagePickModifier: ViewModifier {
         let (data, type) = await Task.detached { PendingFramingQueue.resolve(item, framing: framing) }.value
         let landed = await onPick(data, type)
         framingQueue.finishResolving(item, landed: landed)
-        if framingQueue.libraryBatchIsOver, framingQueue.closeLibraryBatch(), framingError.addFailed() {
-            pickError = true
+        if framingQueue.libraryBatchIsOver {
+            if framingQueue.closeLibraryBatch(), framingError.addFailed() { pickError = true }
+            onFinish?()
         }
     }
 
@@ -137,6 +148,7 @@ private struct DirectImagePickModifier: ViewModifier {
     private func enqueue(_ loaded: [PendingFramingItem], anyFailed: Bool) {
         if loaded.isEmpty {
             if anyFailed, framingError.addFailed() { pickError = true }
+            onFinish?()
             return
         }
         if anyFailed { framingQueue.recordLibraryLoadFailure() }

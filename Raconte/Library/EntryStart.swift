@@ -6,9 +6,9 @@ import Foundation
 enum EntryStart: Hashable, Sendable {
     /// The entry's reading view. Opened from a list, Search, paging or a capture receipt.
     case reading
-    /// New Entry: the screen opens its editor at once.
+    /// New Entry > Write: the screen opens its editor at once.
     case writing
-    /// New Entry with a photo first. For now it opens like `.reading`.
+    /// New Entry > Photo: the screen opens the image picker at once.
     case addingPhoto
 
     /// Whether leaving the entry with nothing in it deletes it. True only for an entry New

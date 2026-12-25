@@ -134,18 +134,32 @@ struct LibraryView: View {
                     .accessibilityIdentifier("library.select")
             }
             ToolbarItem {
-                Button {
-                    Task {
-                        if let captureID = await model.createBlankEntry(journalID: journal?.id) {
-                            onCreateEntry(captureID, .writing)
-                        } else {
-                            createEntryFailed = true
-                        }
+                // An SF Symbol only in this label: a macOS `Menu` label paints any other
+                // image at its intrinsic size.
+                Menu {
+                    Button { createEntry(.writing) } label: {
+                        Label("Write", systemImage: "square.and.pencil")
                     }
+                    .accessibilityIdentifier("library.newEntry.write")
+                    Button { createEntry(.addingPhoto) } label: {
+                        Label("Photo", systemImage: "photo")
+                    }
+                    .accessibilityIdentifier("library.newEntry.photo")
                 } label: {
                     Label("New Entry", systemImage: "plus")
                 }
                 .accessibilityIdentifier("library.newEntry")
+            }
+        }
+    }
+
+    /// Makes a blank entry in this journal and opens it with `start`.
+    private func createEntry(_ start: EntryStart) {
+        Task {
+            if let captureID = await model.createBlankEntry(journalID: journal?.id) {
+                onCreateEntry(captureID, start)
+            } else {
+                createEntryFailed = true
             }
         }
     }

@@ -1240,9 +1240,10 @@ final class LibraryScreenModel {
 
     /// Throws away an entry nothing was ever put in: no audio, no revision, no draft, no
     /// photo, not already trashed. A New Entry screen calls it when the owner leaves the
-    /// editor without typing or the first picker without a photo. Returns `true` when, after the call, the entry does not exist (it
-    /// was discarded now, or its directory was already gone), and `false`, having changed
-    /// nothing, when it exists and is not provably untouched.
+    /// editor without typing or the first picker without a photo. Returns `true` when,
+    /// after the call, the entry does not exist (it was discarded now, or its directory was
+    /// already gone), and `false`, having changed nothing, when it exists and is not
+    /// provably untouched.
     ///
     /// Every fact is read from disk inside the call, never taken from the list or from
     /// the caller. Anything that cannot be read is a refusal: an undecodable sidecar, an

@@ -78,6 +78,9 @@ struct EntryDetailView: View {
     /// True while the picker a `.addingPhoto` start opened is up. Its close is the one that
     /// may discard the entry; a picker opened later from ⋯ never does.
     @State private var startPickerOpen = false
+    /// Photo writes still going. The start picker's discard waits for them: the picker can
+    /// close while one is being written.
+    @State private var pickWrites = InFlightWrites()
     /// A save the editor refused on its way out (Gate A Critical 1). The editor's own screen
     /// has already popped by then, so the detail screen is the only surface left that can say
     /// so — the same reason `trashFailed` lives here.
@@ -346,8 +349,8 @@ struct EntryDetailView: View {
         .modifier(EntryMetadataSheets(presenter: metadata, model: model,
                                       item: item, idPrefix: "detail", onChanged: refresh))
         #if os(iOS)
-        // `onDismiss` runs once the sheet is down, and the sheet only closes itself after
-        // its last pick has been written, so a photo has always landed before this asks.
+        // `onDismiss` runs once the sheet is down. A photo may still be on its way to disk
+        // then; `startPickerClosed` waits for every write before it asks about the discard.
         .sheet(isPresented: $showingImagePicker, onDismiss: startPickerClosed) { imagePickerSheet }
         #endif
         // #210: the Mac's "Capture Image…" goes straight to the file chooser; each pick's
@@ -661,7 +664,11 @@ struct EntryDetailView: View {
         switch action {
         case .journal: metadata.openJournalPicker()
         case .backdate: metadata.openBackdate(for: item)
-        case .addImage: openImagePicker()
+        case .addImage:
+            // Only the start's own picker may discard; a picker the owner opens later never
+            // does, whatever became of the first one's close.
+            startPickerOpen = false
+            openImagePicker()
         case .editTranscript: showingEditor = true
         case .copyTranscript: if let text = transcript.copyText { Clipboard.copy(text) }
         case .revisionHistory: showingRevisionHistory = true
@@ -682,7 +689,10 @@ struct EntryDetailView: View {
     private func startPickerClosed() {
         guard startPickerOpen else { return }
         startPickerOpen = false
-        Task { await discardIfUntouched() }
+        Task {
+            await pickWrites.idle()
+            await discardIfUntouched()
+        }
     }
 
     /// A new entry left with nothing in it is not kept: discard it and leave its screen.
@@ -864,6 +874,8 @@ struct EntryDetailView: View {
     /// backdate sheet that used to open here interrupted every camera shot in a
     /// take-another run with "backdate to today?", and the owner never asked for it.
     private func addPickedImage(data: Data, type: UTType) async -> Bool {
+        pickWrites.begin()
+        defer { pickWrites.end() }
         let succeeded = await model.addImage(captureID, data: data, sourceUTType: type.identifier)
         if succeeded { await refresh() }
         return succeeded

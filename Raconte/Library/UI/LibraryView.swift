@@ -30,7 +30,7 @@ struct LibraryView: View {
     /// A no-op default keeps `#Preview`/tests that never tap the header working.
     var onEditJournal: (String) -> Void = { _ in }
     /// Pushes `.entry(captureID, start:)` onto `router.detailPath` for a freshly minted
-    /// blank entry (image capture plan Task 7, "+ New entry" toolbar action), with how its
+    /// blank entry (the New Entry toolbar menu's Write and Photo), with how its
     /// screen begins — same no-op-default-for-previews shape as `onEditJournal` above.
     var onCreateEntry: (String, EntryStart) -> Void = { _, _ in }
     /// The floating record button (Task 11, #117): selects this journal as current and

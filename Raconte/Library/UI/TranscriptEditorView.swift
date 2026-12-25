@@ -231,8 +231,11 @@ struct TranscriptEditorView: View {
                 .focused($textFocused)
                 .defaultFocus($textFocused, true)
                 // The text view does not exist while the model loads, so `defaultFocus`
-                // alone has nothing to land on; ask again once editing begins.
-                .onChange(of: model.state, initial: true) { _, state in
+                // alone has nothing to land on; ask again once editing begins. Not on a
+                // recovery from a failed save: the text view never went away, and the
+                // owner may be typing in the Find bar.
+                .onChange(of: model.state, initial: true) { old, state in
+                    if case .failed = old { return }
                     if state == .editing { textFocused = true }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

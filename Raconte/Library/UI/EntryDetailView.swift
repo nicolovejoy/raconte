@@ -310,8 +310,9 @@ struct EntryDetailView: View {
                 // A new entry left with nothing in it is not kept. Only after a save that
                 // went through: a refused save may still hold words on screen. The editor's
                 // own `onDisappear` asks the same thing for a pop that skips this handler;
-                // the model runs one discard per entry, so both hear the same answer.
-                if saved, await discardIfUntouched() { return }
+                // the model runs one discard per entry, so both hear the same answer. Not
+                // when the editor is showing again: that would delete the entry under it.
+                if saved, !showingEditor, await discardIfUntouched() { return }
                 await model.rescan()
                 await refresh()
             }

@@ -103,7 +103,7 @@ final class TranscriptEditorUITests: XCTestCase {
         }
     }
 
-    /// Typed entries: New Entry opens the editor with the prompt showing and the caret in the
+    /// Typed entries: New Entry > Write opens the editor with the prompt showing and the caret in the
     /// text; type, Done. The entry screen shows the words and does not offer Write, and the
     /// library row says the entry was typed. Launched without the seed so the only row is
     /// the new entry.

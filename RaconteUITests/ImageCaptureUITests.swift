@@ -243,6 +243,63 @@ final class ImageCaptureUITests: XCTestCase {
         }
     }
 
+    /// An entry opened from the list is never discarded, even when it is empty. The seeded
+    /// entry has no audio and no words; once its photo is removed nothing is in it. Write,
+    /// then Done with nothing typed, must leave it on screen and in the list: only an entry
+    /// New Entry just made may be thrown away.
+    func testAnEmptyEntryOpenedFromTheListSurvivesWriteAndDone() {
+        let app = launchApp(seedImageEntry: true)
+        openPlace(app, "sidebar.allEntries")
+
+        let entryLink = app.descendants(matching: .any)
+            .matching(identifier: "library.entryLink").firstMatch
+        XCTAssertTrue(entryLink.waitForExistence(timeout: 20), "the seeded entry is not listed")
+        press(entryLink)
+
+        let stripThumbnail = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'entryDetail.images.thumbnail.'"))
+            .firstMatch
+        XCTAssertTrue(stripThumbnail.waitForExistence(timeout: 15),
+                      "the entry detail screen never showed the seeded image in its strip")
+        press(stripThumbnail)
+        let remove = app.buttons["entryDetail.images.remove"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 15),
+                      "the full-screen viewer must offer a Remove action")
+        press(remove)
+        let confirmRemove = app.buttons.matching(NSPredicate(
+            format: "label == 'Remove' AND identifier != 'entryDetail.images.remove'")).firstMatch
+        XCTAssertTrue(confirmRemove.waitForExistence(timeout: 15),
+                      "removing an image must confirm before deleting")
+        press(confirmRemove)
+        waitUntil(15, "the entry detail screen still shows an images strip after removal") {
+            !app.descendants(matching: .any)
+                .matching(identifier: "entryDetail.images.strip").firstMatch.exists
+        }
+
+        let write = app.buttons["detail.writeInvite.button"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 15), "the empty entry offers no Write")
+        press(write)
+        XCTAssertTrue(app.textViews["editor.text"].firstMatch.waitForExistence(timeout: 15),
+                      "Write did not open the editor")
+        let done = app.buttons["editor.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button in the editor")
+        press(done)
+
+        let more = app.buttons["detail.moreButton"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "Done did not land on the entry's screen")
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        XCTAssertTrue(more.exists, "the entry's screen closed after Done: the entry was discarded")
+
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 15), "no way back from the entry detail screen")
+        press(back)
+        openPlace(app, "sidebar.allEntries")
+        let rows = app.descendants(matching: .any).matching(identifier: "library.entryLink")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20),
+                      "the empty entry opened from the list is no longer listed")
+        XCTAssertEqual(rows.count, 1, "All Entries should still list the one seeded entry")
+    }
+
     // MARK: - #121 crop + rotate
 
     /// Viewer → Crop → Rotate → Use → "Replace the original?" → Replace: the strip still has

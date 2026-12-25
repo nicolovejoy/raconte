@@ -35,6 +35,10 @@ struct EntryDetailView: View {
     /// Paging and `replaceTopEntry` push `.entry(id)` with none, so it never follows the
     /// owner to another entry.
     let highlight: SearchHighlight?
+    /// How this screen begins. `.writing` (New Entry) opens the editor once, on first
+    /// appearance, and lets an entry left with nothing in it be discarded when the editor
+    /// closes. Paging and Search always build `.reading`.
+    let start: EntryStart
 
     @State private var item: EntryListItem
     @State private var playback: CapturePlayback?
@@ -67,6 +71,9 @@ struct EntryDetailView: View {
     /// owner's cursor, and a builder that could return nothing would push a blank page
     /// (issue #32's lesson).
     @State private var showingEditor = false
+    /// Set the first time a `.writing` start opens the editor, so coming back from the
+    /// editor never opens it again.
+    @State private var startApplied = false
     /// A save the editor refused on its way out (Gate A Critical 1). The editor's own screen
     /// has already popped by then, so the detail screen is the only surface left that can say
     /// so — the same reason `trashFailed` lives here.
@@ -114,13 +121,15 @@ struct EntryDetailView: View {
     init(model: LibraryScreenModel, item: EntryListItem,
          pagingEnabled: Bool, onPage: @escaping (String) -> Void,
          onOpenJournal: @escaping (String) -> Void = { _ in },
-         highlight: SearchHighlight? = nil) {
+         highlight: SearchHighlight? = nil,
+         start: EntryStart = .reading) {
         self.model = model
         self.captureID = item.captureID
         self.pagingEnabled = pagingEnabled
         self.onPage = onPage
         self.onOpenJournal = onOpenJournal
         self.highlight = highlight
+        self.start = start
         _item = State(initialValue: item)
         _editorModel = State(initialValue: TranscriptEditorModel(captureID: item.captureID,
                                                                  store: model))
@@ -251,8 +260,18 @@ struct EntryDetailView: View {
             }
         }
         .navigationDestination(isPresented: $showingEditor) {
+            // `discardsIfUntouched` is a value, not a closure: the editor must not hold
+            // anything that captures this screen (the Mac hang, build 42).
             TranscriptEditorView(model: editorModel, library: model, captureID: captureID, item: $item,
-                                 images: images, photoPlace: $photoPlace)
+                                 images: images, photoPlace: $photoPlace,
+                                 discardsIfUntouched: start.discardsIfUntouched)
+        }
+        // New Entry opens straight into the editor. Once only: this `.task` runs again on
+        // every return from the editor, and the latch keeps it from reopening.
+        .task {
+            guard start == .writing, !startApplied else { return }
+            startApplied = true
+            showingEditor = true
         }
         // The editor writes through the store directly and deliberately does NOT rescan on
         // every debounce fire; the library rows catch up once, here, when it closes.
@@ -265,11 +284,20 @@ struct EntryDetailView: View {
                 // the stale-draft sweep no help (it will not touch a seconds-old draft).
                 // `finishIfNeeded()` is idempotent, so whichever path gets here first wins and
                 // the other is a no-op.
-                if !(await editorModel.finishIfNeeded()),
-                   let reason = editorModel.unreportedSaveFailure {
+                let saved = await editorModel.finishIfNeeded()
+                if !saved, let reason = editorModel.unreportedSaveFailure {
                     editSaveFailureReason = reason
                     editorModel.acknowledgeSaveFailure()
                     editSaveFailed = true
+                }
+                // A new entry left with nothing in it is not kept. Only after a save that
+                // went through: a refused save may still hold words on screen. The editor's
+                // own `onDisappear` asks the same thing for a pop that skips this handler;
+                // the model runs one discard per entry, so both hear the same answer.
+                if saved, start.discardsIfUntouched,
+                   await model.discardUntouchedEntry(captureID) {
+                    dismiss()
+                    return
                 }
                 await model.rescan()
                 await refresh()

@@ -29,7 +29,7 @@ struct ContentView: View {
                 detailRoot
                     .navigationDestination(for: LibraryDestination.self) { destination in
                         switch destination {
-                        case .entry(let captureID, let highlight):
+                        case .entry(let captureID, let highlight, let start):
                             // The `else` is not decoration (issue #32): a destination
                             // builder that returns nothing still pushes, so an unresolvable
                             // id used to land the owner on a blank page with no way to tell
@@ -42,7 +42,8 @@ struct ContentView: View {
                                                     for: services.router.place) != nil,
                                                 onPage: { services.router.replaceTopEntry(with: $0) },
                                                 onOpenJournal: { services.router.select(.journal($0)) },
-                                                highlight: highlight)
+                                                highlight: highlight,
+                                                start: start)
                                     // #101, load-bearing: a page turn REPLACES this path
                                     // element in place, and a same-depth value change does
                                     // not reliably re-identify the destination view — the
@@ -218,7 +219,7 @@ struct ContentView: View {
             // Not a journal (spec ruling 5) — the floating record button starts capture
             // into whatever journal is already current, unchanged (Task 11 drift ruling).
             LibraryView(model: services.library, title: "All Entries", journal: nil,
-                        onCreateEntry: { services.router.detailPath.append(.entry($0)) },
+                        onCreateEntry: { services.router.detailPath.append(.entry($0, start: $1)) },
                         onRecord: {
                             services.router.select(.capture)
                             Task { await services.capture.beginCapture() }
@@ -236,7 +237,7 @@ struct ContentView: View {
                         title: libraryTitle,
                         journal: services.library.journals.first { $0.id == id },
                         onEditJournal: { services.router.detailPath.append(.journalEditor($0)) },
-                        onCreateEntry: { services.router.detailPath.append(.entry($0)) },
+                        onCreateEntry: { services.router.detailPath.append(.entry($0, start: $1)) },
                         onRecord: {
                             services.router.select(.capture)
                             Task { await services.capture.beginCapture(inJournal: id) }

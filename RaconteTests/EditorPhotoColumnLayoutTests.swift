@@ -139,7 +139,8 @@ final class EditorPhotoColumnLayoutTests: XCTestCase {
             TranscriptEditorView(model: model, library: library, captureID: captureID,
                                  item: .constant(EntryListItem(captureID: captureID, capturedAt: Date(),
                                                                metadata: EntryMetadata())),
-                                 images: images, photoPlace: $place.value)
+                                 images: images, photoPlace: $place.value,
+                                 discardsIfUntouched: false)
         }
     }
 

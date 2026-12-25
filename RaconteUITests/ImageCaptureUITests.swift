@@ -75,11 +75,24 @@ final class ImageCaptureUITests: XCTestCase {
                       "the library screen must offer a + New entry toolbar action")
         press(newEntry)
 
-        // A blank entry has no audio and no words, so its Write button is what proves
-        // this landed on the fresh entry's detail screen.
-        let write = app.buttons["detail.writeInvite.button"].firstMatch
-        XCTAssertTrue(write.waitForExistence(timeout: 15),
+        // Reaches the entry screen through the editor until New Entry offers Photo.
+        typeOneCharacterAndLeaveTheEditor(app)
+        XCTAssertTrue(app.buttons["detail.moreButton"].firstMatch.waitForExistence(timeout: 15),
                       "+ New entry did not land on a fresh entry's detail screen")
+    }
+
+    /// New Entry opens the editor; one typed character keeps the entry, and Done lands on
+    /// its screen.
+    private func typeOneCharacterAndLeaveTheEditor(_ app: XCUIApplication) {
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "New Entry did not open the editor")
+        app.typeText("x")
+        waitUntil(10, "the typed character never reached the text") {
+            textView.value as? String == "x"
+        }
+        let done = app.buttons["editor.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button in the editor")
+        press(done)
     }
 
     // MARK: - Image add (picker precedent)
@@ -97,6 +110,8 @@ final class ImageCaptureUITests: XCTestCase {
         let newEntry = app.buttons["library.newEntry"].firstMatch
         XCTAssertTrue(newEntry.waitForExistence(timeout: 15))
         press(newEntry)
+        // Reaches the entry screen through the editor until New Entry offers Photo.
+        typeOneCharacterAndLeaveTheEditor(app)
 
         // Task 6 (#55): "Add Image…" moved from an in-body button to a row in the `⋯`
         // info sheet.

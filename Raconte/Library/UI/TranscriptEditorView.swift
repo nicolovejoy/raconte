@@ -30,6 +30,9 @@ struct TranscriptEditorView: View {
     let images: [ImageSidecar]
     /// Where the photos are scrolled to, shared with the entry screen underneath.
     @Binding var photoPlace: PhotoColumnPlace?
+    /// True for an entry New Entry just made: closing the editor with nothing in the entry
+    /// deletes it. A plain value from the entry screen, never a callback into it.
+    let discardsIfUntouched: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var textFocused: Bool
@@ -96,7 +99,16 @@ struct TranscriptEditorView: View {
             // screen still alive to show an alert — reports it. This view is being removed;
             // it has nowhere to render a failure itself, which is precisely why the model
             // owns `unreportedSaveFailure` rather than this call owning the answer.
-            Task { await model.finishIfNeeded() }
+            //
+            // A sidebar click pops this screen and the entry screen together, and the entry
+            // screen's close handler may then never run, so the untouched-entry discard is
+            // asked for here too, after a save that went through.
+            Task {
+                let saved = await model.finishIfNeeded()
+                if saved && discardsIfUntouched {
+                    await library.discardUntouchedEntry(captureID)
+                }
+            }
         }
         // Leaving `.active` is one of the three flush triggers (§12.1), alongside the
         // debounce firing and Done. It is a flush, never a close: only `done()` and the

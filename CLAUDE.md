@@ -4,20 +4,34 @@ Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later s
 the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
 intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
 
-## State (2026-12-23)
+## State (2026-12-24)
 
-- `main` is at build 45 and carries the editor hang fix (PR #236), the New Journal create
-  fix (PR #238) and the editor structure work (PR #237), all merged 2026-12-23. The owner
-  passed all six editor structure smoke steps on Mac build 44.
-- TestFlight has build 45, uploaded 2026-12-23; the owner confirmed it on the phone. It is
-  the first phone build that knows the `textStructure` flag.
-- `/Applications/Raconte.app` is build 45. No build carries typed entries yet.
-- Typed entries, part one (#232, editor structure step two), built unattended 2026-12-23,
-  not yet smoked: an entry that never had audio opens in the editor and its typed words
-  become its first revision; its screen offers Write; lists label audio-less entries Typed,
-  Photo or Empty. Plan: `docs/plans/2026-12-23-typed-entries-plan.md`. The PR body lists
-  the rulings made without the owner. Left of #232: importing typed files, an origin
-  filter, and a stored origin (needed once a typed entry can gain audio).
+- `main` is at build 46 and carries typed entries, part one (PR #242) and the fix that makes
+  Unfiled on the entry screen open the journal picker (PR #243). The editor hang fix
+  (PR #236), the New Journal create fix (PR #238) and the editor structure work (PR #237)
+  merged 2026-12-23.
+- `/Applications/Raconte.app` is build 46. The owner's typed entries smoke passed on it
+  (2026-12-24). TestFlight has build 45, which does not carry typed entries.
+- Typed entries, part one (#232): an entry that never had audio opens in the editor and its
+  typed words become its first revision; lists label audio-less entries Typed, Photo or
+  Empty. Plan: `docs/plans/2026-12-23-typed-entries-plan.md`. Left of #232: importing typed
+  files, an origin filter, and a stored origin.
+- **Open, not merged: PR #245, New Entry opens ready to type** (built unattended
+  2026-12-24). The + is a Write / Photo menu; Write opens the editor with the caret in the
+  text and a grey `Start typing`; a new entry left with nothing in it is discarded
+  silently. Plan: `docs/plans/2026-12-24-new-entry-ready-to-type-plan.md`. The PR body
+  lists nine rulings made without the owner, what is known and accepted, and the smoke
+  steps. Nothing on the Mac is verified: no Mac UI suite, and the simulator cannot complete
+  a photo pick. Local runs at the PR head: 2658 unit, 91 UI.
+- Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
+  photos can be added to any entry later, a recording cannot. Esc always pops one level
+  (entry to its list; journal to Home or the journal list; Edit to the reading view).
+- The navigation rework (four rules; the + gains Speak, Home's "New entry" bar and the red
+  circle in lists go) is proposed and not yet planned in `docs/plans`. PR #245 is its first
+  part. #244 (a click on the selected sidebar row does not pop a pushed entry, Mac and
+  iPad) belongs to it.
+- Main's last completed CI run (the build 46 bump) had both jobs cancelled unrun, so CI has
+  not tested current `main`.
 - Delete Journal is greyed out for every journal on the Mac: capture
   `01M217SR8AY5T6VG4WQPGPYXD8` (2026-09-08) has an `entry.json` holding "not json"; its
   `.bak` is good. The owner refused a manual restore; do not touch it. Unasked: whether the
@@ -56,22 +70,23 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
-1. **Typed entries smoke** (owner): needs a Mac build 46 cut from `main` first. Steps are
-   in the typed entries PR body.
+1. **New Entry PR #245** (owner): merge it, cut Mac build 47 from `main`, then the 14 Mac
+   smoke steps in its body. The phone steps wait for the next TestFlight upload.
 2. **Editor Find and metadata smoke** (owner, Mac build 44 carries it): the steps in
    PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
    smoke passes, close #230 by hand.
 3. **Close #234 by hand** (PR #238 fixed it) and decide #59, #60, #208, #231 against PR #237.
-4. **Editor structure step three:** record into an existing entry (#107). Needs its own
-   plan, and with it a stored origin. What merge accept does to a flagged revision is still
-   open (PR #237's body, item 2); it has no production caller.
+4. **Navigation rework:** write its plan into `docs/plans` (the four rules plus the Esc
+   rule), then build in the order rule 4, rule 2, rule 1, rule 3. #244 goes with it.
+   Recording into an existing entry is dropped (owner, 2026-12-24); what merge accept does
+   to a flagged revision is still open (PR #237's body, item 2) and has no production caller.
 5. **Mac file chooser smoke** (owner, #210, Mac build 41): the 8 steps in PR #214's body.
 6. **iPad look at both photo columns** (owner, TestFlight build 40): the editor and the entry
    screen, never yet seen on an iPad. Keeping their place needs a later upload.
 7. **Multi-shot camera device look** (owner, #195, TestFlight build 40): the 8 steps in PR #223's body.
 8. **Editor part 2:** old text beside the edit. Decide after using part 1 (same plan doc).
-9. **#107**: add text to an entry that began as a photo. Needs a design ruling first (record
-   into the entry, or a new capture whose images move). #232 overlaps.
+9. **#107**: decide whether it can close. Words can be typed into an entry that began as a
+   photo since typed entries; recording into one is dropped.
 10. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
 11. **Design sweep:** #173, then #55, #86.
 12. **#208**: Edit transcript needs work (owner, build 30 smoke; undiagnosed). The Mark voices

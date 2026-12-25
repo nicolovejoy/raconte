@@ -218,6 +218,11 @@ struct TranscriptEditorView: View {
                 .findNavigator(isPresented: $findShown)
                 .focused($textFocused)
                 .defaultFocus($textFocused, true)
+                // The text view does not exist while the model loads, so `defaultFocus`
+                // alone has nothing to land on; ask again once editing begins.
+                .onChange(of: model.state, initial: true) { _, state in
+                    if state == .editing { textFocused = true }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("editor.text")
                 .onChange(of: model.text) { _, _ in model.textChanged() }

@@ -73,6 +73,27 @@ final class TranscriptEditorUITests: XCTestCase {
         }
     }
 
+    /// The editor takes the keyboard by itself: typing straight after it opens, with no tap
+    /// in the text, lands in the text.
+    func testTheEditorOpensWithTheCaretInTheText() throws {
+        let app = launchApp()
+        openSeededEntry(app)
+
+        let edit = app.buttons["detail.toolbarEdit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "no Edit button on the entry screen")
+        press(edit)
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        waitUntil(15, "editor never loaded the current text") {
+            textView.value as? String == "the machine heard these words"
+        }
+        app.typeText(" caret")
+        waitUntil(10, "typing without a tap never reached the text") {
+            (textView.value as? String)?.contains("caret") == true
+        }
+    }
+
     /// Typed entries: New Entry, Write, type, Done. The entry screen shows the words and
     /// no longer offers Write, and the library row says the entry was typed. Launched
     /// without the seed so the only row is the new entry.

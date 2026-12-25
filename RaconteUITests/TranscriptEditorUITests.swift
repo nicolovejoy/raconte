@@ -133,6 +133,31 @@ final class TranscriptEditorUITests: XCTestCase {
         }
     }
 
+    /// An empty editor says "Start typing"; the first character takes the prompt away.
+    func testAnEmptyEditorShowsStartTypingUntilTheFirstCharacter() throws {
+        let app = launchApp(seedEntry: false)
+        openPlace(app, "sidebar.allEntries")
+
+        let newEntry = app.buttons["library.newEntry"].firstMatch
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "no New Entry button")
+        press(newEntry)
+
+        let write = app.buttons["detail.writeInvite.button"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 15), "a new entry offers no Write button")
+        press(write)
+
+        let prompt = app.staticTexts["editor.startPrompt"].firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 15), "an empty editor shows no prompt")
+        XCTAssertEqual(prompt.label, "Start typing")
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        textView.typeText("a")
+        waitUntil(10, "the prompt stayed after the first character") {
+            !prompt.exists
+        }
+    }
+
     private func openSeededEntry(_ app: XCUIApplication) {
         openPlace(app, "sidebar.allEntries")
         let row = app.descendants(matching: .any).matching(identifier: "library.entryLink").firstMatch

@@ -226,6 +226,17 @@ struct TranscriptEditorView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("editor.text")
                 .onChange(of: model.text) { _, _ in model.textChanged() }
+                .overlay(alignment: .topLeading) {
+                    if TranscriptEditorModel.showsStartPrompt(text: model.text) {
+                        Text(TranscriptEditorModel.startPrompt)
+                            .font(TypeRole.reading.font)
+                            .foregroundStyle(InkTone.inkSecondary.color)
+                            .padding(.leading, Self.startPromptLeading)
+                            .padding(.top, Self.startPromptTop)
+                            .allowsHitTesting(false)
+                            .accessibilityIdentifier("editor.startPrompt")
+                    }
+                }
 
             Text("Every version is kept. Earlier ones stay in this entry’s history.")
                 .font(TypeRole.label.font)
@@ -236,6 +247,20 @@ struct TranscriptEditorView: View {
         .frame(maxWidth: 720)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    // MARK: - Start prompt
+
+    /// Where the text view puts its first typed character, so the prompt's first glyph
+    /// lands on it. The text views' own insets differ: UIKit pads the top by its 8 pt
+    /// container inset, AppKit's text view starts at the top edge; both pad the leading
+    /// edge by the 5 pt line-fragment padding.
+    #if os(iOS)
+    private static let startPromptLeading: CGFloat = 5
+    private static let startPromptTop: CGFloat = 8
+    #else
+    private static let startPromptLeading: CGFloat = 5
+    private static let startPromptTop: CGFloat = 0
+    #endif
 
     // MARK: - Read-only
 

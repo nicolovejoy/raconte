@@ -1234,6 +1234,103 @@ final class LibraryScreenModel {
         return staged
     }
 
+    /// Throws away an entry nothing was ever put in: no audio, no revision, no draft, no
+    /// photo, not already trashed. The New Entry editor calls it when the owner leaves
+    /// without typing. Returns `true` when, after the call, the entry does not exist (it
+    /// was discarded now, or its directory was already gone), and `false`, having changed
+    /// nothing, when it exists and is not provably untouched.
+    ///
+    /// Every fact is read from disk inside this call, never taken from the list or from
+    /// the caller. Anything that cannot be read is a refusal: an undecodable sidecar, an
+    /// unreadable chain, an unreadable photo sidecar, a draft file that does not decode,
+    /// a manifest that is absent or not finalized (a recording may be starting).
+    ///
+    /// When untouched it runs the same sequence as a trash followed by `deleteEntryPermanently`:
+    /// stamp trashed, `stagePermanentDelete` (which re-reads the sidecar and notes the sync
+    /// delete only for a stage that landed), purge, rescan. If the stamp lands and the stage
+    /// fails, the entry is restored so a failed discard leaves nothing in the Trash.
+    @discardableResult
+    func discardUntouchedEntry(_ captureID: String) async -> Bool {
+        let capturesRoot = self.capturesRoot
+        let facts = await Task.detached(priority: .userInitiated) {
+            Self.discardDiskFacts(capturesRoot: capturesRoot, captureID: captureID)
+        }.value
+
+        // Gone is decided from the directory, not from a list that may be stale.
+        guard facts.exists else { return true }
+        guard facts.isDirectory else { return false }
+
+        // Not trashed, and a sidecar that reads. An absent sidecar reads as defaults; a
+        // present one that does not decode throws and is never taken for "not trashed".
+        guard let metadata = try? await entryMetadataStore.read(captureID: captureID) else { return false }
+        guard !metadata.isTrashed else { return false }
+
+        // A minted entry is finalized from the start; one that is not may be recording.
+        guard facts.manifestFinalized else { return false }
+        // Audio: playable frames or a final recording, a recording in the middle of being
+        // finalized, or a live transcript log (a recording happened).
+        guard !facts.hasRecording else { return false }
+
+        let chain = await chainSnapshot(for: captureID)
+        switch chain.editability {
+        case .readOnlyMetadataUnreadable, .readOnlyListingUnreadable, .readOnlyUnreadableRevision:
+            return false
+        case .editable, .readOnlyTrashed, .readOnlyNoTranscript:
+            break
+        }
+        guard chain.currentRevisionID == nil, chain.revisionCount == 0 else { return false }
+        // `readDraft` reads a draft that does not decode as no draft, so the file itself
+        // is checked too.
+        guard chain.openDraft == nil, !facts.draftFileExists else { return false }
+
+        // `images(for:)` skips a sidecar that does not decode; the file count does not.
+        let images = await images(for: captureID)
+        guard images.isEmpty, facts.imageSidecarFileCount == 0 else { return false }
+
+        guard await trashEntryCore(captureID, now: Date()) else { return false }
+        guard await stagePermanentDelete(captureID) else {
+            _ = await restoreEntryCore(captureID)
+            await rescan()
+            return false
+        }
+        let remover = self.remover
+        _ = await Task.detached(priority: .userInitiated) { remover.purge() }.value
+        await rescan()
+        return true
+    }
+
+    /// What `discardUntouchedEntry` reads straight off the capture directory.
+    private struct DiscardDiskFacts: Sendable {
+        var exists: Bool
+        var isDirectory: Bool
+        var manifestFinalized: Bool
+        var hasRecording: Bool
+        var draftFileExists: Bool
+        var imageSidecarFileCount: Int
+    }
+
+    private nonisolated static func discardDiskFacts(capturesRoot: URL, captureID: String) -> DiscardDiskFacts {
+        let directory = SegmentLayout.captureDirectory(capturesRoot: capturesRoot, captureID: captureID)
+        let fileManager = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: directory.path, isDirectory: &isDirectory) else {
+            return DiscardDiskFacts(exists: false, isDirectory: false, manifestFinalized: false,
+                                    hasRecording: false, draftFileExists: false, imageSidecarFileCount: 0)
+        }
+        let capture = DirectorySnapshot.gather(capturesRoot: capturesRoot, captureID: captureID)
+        // The row's own `hasAudio`, built from this fresh snapshot rather than read off a listed row.
+        let row = LibraryScanner.item(for: capture, metadata: .defaults, metadataDegradation: [],
+                                      registry: JournalRegistry())
+        return DiscardDiskFacts(
+            exists: true,
+            isDirectory: isDirectory.boolValue,
+            manifestFinalized: capture.manifest?.final.verifiedAt != nil,
+            hasRecording: row.hasAudio || capture.finalM4APartPresent || capture.liveTranscriptByteSize != nil,
+            draftFileExists: fileManager.fileExists(
+                atPath: SegmentLayout.transcriptDraftURL(captureDirectory: directory).path),
+            imageSidecarFileCount: ImageStore.sidecarURLs(captureDirectory: directory).count)
+    }
+
     /// M4 T11: after a successful stage — never before `deleteEntryPermanently`/
     /// `emptyTrash`/`sweepTrash` actually renamed the directory away, since a failed
     /// stage means the entry is still there. Tells the sync layer the Entry is gone (a

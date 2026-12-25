@@ -150,7 +150,9 @@ final class LibraryScreenModelDiscardTests: XCTestCase {
     }
 
     /// A sidecar that does not read is not "not trashed": the method cannot tell what the
-    /// entry is, so it keeps it.
+    /// entry is, so it keeps it. Pins the behaviour, not one guard: removing this method's
+    /// own sidecar guards still passes, because the trash stamp and the staging re-read
+    /// refuse an undecodable sidecar too.
     func testDiscardRefusesAnEntryWhoseSidecarIsUnreadable() async throws {
         let model = model()
         let captureID = try await mint(model)
@@ -162,6 +164,70 @@ final class LibraryScreenModelDiscardTests: XCTestCase {
         XCTAssertFalse(discarded)
         XCTAssertTrue(FileManager.default.fileExists(atPath: directory(captureID).path))
         XCTAssertEqual(try Data(contentsOf: sidecar), Data("not json".utf8), "the sidecar is untouched")
+    }
+
+    // MARK: Failure and concurrency
+
+    /// The stage fails (a file where `trash-pending/` must be a directory), after the trash
+    /// stamp has landed. The entry must come back out of the Trash: a failed discard that
+    /// left a row there would show the owner an entry he never trashed.
+    func testDiscardThatFailsToStageLeavesNothingInTheTrash() async throws {
+        let model = model()
+        let captureID = try await mint(model)
+        let stagingRoot = AppContainer.trashPendingRoot(containerRoot: containerRoot)
+        try Data("in the way".utf8).write(to: stagingRoot)
+
+        let discarded = await model.discardUntouchedEntry(captureID)
+
+        XCTAssertFalse(discarded)
+        XCTAssertFalse(model.trashed.contains { $0.captureID == captureID })
+        XCTAssertNotNil(model.item(captureID))
+        let stored = try EntryMetadataStore.read(
+            url: SegmentLayout.entryMetadataURL(captureDirectory: directory(captureID)))
+        XCTAssertNil(stored.trashedAt, "the stamp was undone")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory(captureID).path))
+    }
+
+    /// The next screen discards from two places at once. Both calls must answer for the
+    /// entry as it is afterwards: gone.
+    func testConcurrentDiscardsOfOneEntryBothReturnTrue() async throws {
+        let model = model()
+        let first = try await mint(model)
+        let second = try await mint(model)
+
+        async let a = model.discardUntouchedEntry(first)
+        async let b = model.discardUntouchedEntry(first)
+        let (resultA, resultB) = await (a, b)
+
+        XCTAssertTrue(resultA)
+        XCTAssertTrue(resultB)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory(first).path))
+        XCTAssertFalse(model.trashed.contains { $0.captureID == first })
+        XCTAssertNotNil(model.item(second))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory(second).path))
+    }
+
+    /// Content that lands after the first check and before the rename: a photo added right
+    /// after the trash stamp (`ImageStore.addImage` has no trashed guard). The second check
+    /// sees it, the entry is restored and kept, the photo survives.
+    func testDiscardKeepsAnEntryThatGainsAPhotoAfterTheTrashStamp() async throws {
+        let model = model()
+        let captureID = try await mint(model)
+        let png = try XCTUnwrap(Self.onePixelPNG)
+        model.afterDiscardStampForTesting = {
+            _ = await model.addImage(captureID, data: png, sourceUTType: nil)
+        }
+
+        let discarded = await model.discardUntouchedEntry(captureID)
+
+        XCTAssertFalse(discarded)
+        XCTAssertNotNil(model.item(captureID))
+        XCTAssertFalse(model.trashed.contains { $0.captureID == captureID }, "restored, not left trashed")
+        let images = await model.images(for: captureID)
+        XCTAssertEqual(images.count, 1, "the photo is still there")
+        let stored = try EntryMetadataStore.read(
+            url: SegmentLayout.entryMetadataURL(captureDirectory: directory(captureID)))
+        XCTAssertNil(stored.trashedAt)
     }
 
     // MARK: Gone

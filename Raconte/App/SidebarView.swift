@@ -46,6 +46,19 @@ struct SidebarView: View {
                                cover: row.journalID.flatMap { services.library.journalCovers[$0] },
                                liveBadge: row.place == .capture && isCaptureLive
                                    ? CaptureLiveBadge(services: services) : nil)
+                    // The `List` can drop a click on the row it already has selected (the
+                    // Mac does), so that row hears it and returns to the place's list. The
+                    // whole row width takes the click. The gesture is on only for the
+                    // selected row with something pushed: on iPad a row carrying it
+                    // unconditionally no longer selects. `simultaneousGesture`, because
+                    // `onTapGesture` would take the click from the list's own selection on
+                    // the Mac.
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(TapGesture().onEnded {
+                        services.router.returnToRoot(ifSelected: row.place)
+                    }, including: row.place == router.place && !router.detailPath.isEmpty
+                        ? .all : .subviews)
                     .tag(row.place)
                     .accessibilityIdentifier(row.accessibilityIdentifier)
             }

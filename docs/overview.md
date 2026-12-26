@@ -265,6 +265,9 @@ debug builds.
   Selecting a sidebar place clears that path, so any screen holding edits
   commits them on the way out.
 - Entry detail names its journal, as a link to that journal's place.
+- Esc pops one level, and goes Home from a top-level place.
+- A click on the selected sidebar row returns to its list.
+- A trashed entry opens read-only from the Trash.
 
 Details: [navigation design](plans/2026-08-17-navigation-redesign-design.md),
 [home bookshelf](plans/2026-08-29-home-bookshelf-design.md),

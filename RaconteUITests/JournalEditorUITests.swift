@@ -546,7 +546,7 @@ final class JournalEditorUITests: XCTestCase {
     /// `.onChange(of: library.journals)` / `PlaceRouting.resolve` machinery (the #67
     /// guard's own documented id-left-registry case) rather than anything this test
     /// drives directly.
-    func testDeletingAnEmptyJournalRemovesItAndLandsSomewhereSane() {
+    func testDeletingAnEmptyJournalRemovesItAndLandsOnHome() {
         let app = launchApp()
         openCapture(app)                    // #108: launch now lands on Home
         XCTAssertTrue(app.buttons["capture.record"].firstMatch.waitForExistence(timeout: 30),

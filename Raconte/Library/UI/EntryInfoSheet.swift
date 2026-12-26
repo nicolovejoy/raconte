@@ -127,7 +127,13 @@ struct EntryInfoSheet: View {
     /// Closes the sheet and asks for nothing else. It is not one of `rows`: a read-only
     /// sheet has it too.
     private var doneButton: some View {
-        Button("Done") { dismiss() }
+        Button { dismiss() } label: {
+            // Under `.plain` the tap target is the label, so without the frame and the
+            // shape it is the word alone.
+            Text("Done")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
             .font(TypeRole.navigation.font)
             .foregroundStyle(InkTone.accent.color)
             .buttonStyle(.plain)

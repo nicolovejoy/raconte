@@ -283,6 +283,14 @@ final class PlaceRoutingTests: XCTestCase {
         }
     }
 
+    func testEscapeOnHomeWithSomethingPushedPopsIt() {
+        let router = AppRouter()
+        router.detailPath = [.entry("A")]
+        router.escape()
+        XCTAssertEqual(router.detailPath, [])
+        XCTAssertEqual(router.place, .home)
+    }
+
     func testEscapeOnHomeDoesNothing() {
         let router = AppRouter()
         router.escape()

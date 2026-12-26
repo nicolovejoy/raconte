@@ -495,6 +495,7 @@ struct TrashEntryRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("trash.row.open")
+                .accessibilityHint("Opens the entry")
             } else {
                 summary
             }

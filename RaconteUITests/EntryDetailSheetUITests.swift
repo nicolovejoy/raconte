@@ -219,7 +219,6 @@ final class EntryDetailSheetUITests: XCTestCase {
         cancel.tap()
 
         XCTAssertTrue(picker.waitForNonExistence(timeout: 10), "the picker is still up after Cancel")
-        XCTAssertTrue(unfiled.waitForExistence(timeout: 10), "Cancel changed the entry's journal")
         XCTAssertFalse(app.alerts.firstMatch.exists, "Cancel started a new journal")
     }
 

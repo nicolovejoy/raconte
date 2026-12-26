@@ -81,6 +81,8 @@ final class TrashedEntryUITests: XCTestCase {
         app.buttons["detail.moreButton"].tap()
         XCTAssertTrue(app.buttons["detail.copyTranscriptButton"].waitForExistence(timeout: 10),
                       "the sheet must still offer Copy transcript")
+        XCTAssertTrue(app.buttons["detail.infoSheet.done"].exists,
+                      "a read-only sheet must still close with Done")
         for identifier in ["detail.editButton", "detail.journalPicker", "detail.backdateButton",
                            "entryDetail.images.captureButton", "detail.revisionHistoryButton",
                            "detail.trashButton"] {

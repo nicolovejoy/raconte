@@ -48,6 +48,12 @@ struct JournalPickerSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("journalPicker.cancel")
+                }
+            }
         }
         .accessibilityIdentifier("journalPicker.sheet")
         #if os(iOS)

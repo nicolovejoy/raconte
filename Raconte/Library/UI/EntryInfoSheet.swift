@@ -29,6 +29,8 @@ struct EntryInfoSheet: View {
     let onRevisionHistory: () -> Void
     let onTrash: () -> Void
 
+    @Environment(\.dismiss) private var dismiss
+
     /// `"Recorded \(date) · \(duration)"`, or the origin's label in place of the duration
     /// for an entry with no audio ("Typed", "Photo", "Empty"). Pure, no `@State` or
     /// `Environment` reads, so a plain unit test pins the format without a
@@ -59,8 +61,12 @@ struct EntryInfoSheet: View {
         let listed = rows.filter { $0 != .trash }
 
         VStack(alignment: .leading, spacing: 0) {
-            header
-                .padding(20)
+            HStack(alignment: .top, spacing: 12) {
+                header
+                Spacer(minLength: 0)
+                doneButton
+            }
+            .padding(20)
 
             Divider().overlay(InkTone.hairline.color)
 
@@ -116,6 +122,17 @@ struct EntryInfoSheet: View {
                     .accessibilityIdentifier("detail.detectedDate")
             }
         }
+    }
+
+    /// Closes the sheet and asks for nothing else. It is not one of `rows`: a read-only
+    /// sheet has it too.
+    private var doneButton: some View {
+        Button("Done") { dismiss() }
+            .font(TypeRole.navigation.font)
+            .foregroundStyle(InkTone.accent.color)
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("detail.infoSheet.done")
     }
 
     @ViewBuilder

@@ -10,6 +10,7 @@ final class EscapeActionSourceTests: XCTestCase {
         "TranscriptEditorView.swift",
         "ImageFramingView.swift",
         "JournalCoverLightbox.swift",
+        "EntryInfoSheet.swift",
     ]
 
     func testEveryScreenWithALevelToPopWiresEsc() throws {

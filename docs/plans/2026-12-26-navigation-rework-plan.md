@@ -17,12 +17,14 @@
 3. A click on the sidebar row that is already selected returns to that place's list (#244; Mac and iPad).
 4. A trashed entry opens read-only.
 5. Deleting a journal lands on Home.
-6. From the build 47 smoke (2026-12-26): a click on All Entries with an entry open does not return to the list; Esc does not pop an entry opened from All Entries. Both are covered by rulings 1 and 3. His third finding (Write from All Entries makes an Unfiled entry) belongs to rule 1 and is not in this PR.
+6. Esc on any other top-level place (Capture, All Entries, Trash, Search, About) with nothing open over it goes Home (2026-12-26).
+7. From the build 47 smoke (2026-12-26): a click on All Entries with an entry open does not return to the list; Esc does not pop an entry opened from All Entries. Both are covered by rulings 1 and 3. His third finding (Write from All Entries makes an Unfiled entry) belongs to rule 1 and is not in this PR.
 
 ## Rulings made without the owner
 
-- Esc on a journal's list with Select mode on leaves Select mode; a second Esc goes Home.
-- Esc on All Entries, Trash, Search, About, Home and Capture with nothing pushed does nothing. They have no level above them.
+- Esc on a journal's list or All Entries with Select mode on leaves Select mode; a second Esc goes Home. On Trash, Esc goes Home and drops a selection in progress.
+- Esc on Home does nothing. Esc on Capture goes Home even while recording; the recording carries on, as it does for any other move away.
+- Esc on Search goes Home with the search field focused too. The query is kept by the search model as it is for any other move away.
 - The journal editor and Revision history are levels too: Esc pops each.
 - A trashed entry's screen shows the line `In the Trash. Restore it to make changes.` and offers playback, reading, photo viewing and Copy transcript. It has no pencil, no Write button, no Add Image, no journal or backdate change, no Revision history, no Move to Trash, and ignores dropped and pasted images. Restore stays on the Trash row.
 - A Trash row opens its entry by a tap on its text. Restore and Delete Now stay as they are. In Select mode a tap still selects.
@@ -87,12 +89,17 @@ func testEscapeOnAJournalListGoesHome() {
     router.escape()
     XCTAssertEqual(router.place, .home); XCTAssertEqual(router.detailPath, [])
 }
-func testEscapeOnAPlaceWithNoLevelAboveDoesNothing() {
-    for place in [Place.home, .capture, .allEntries, .trash, .search, .about, .debug] {
+func testEscapeOnAnyOtherTopLevelPlaceGoesHome() {
+    for place in [Place.capture, .allEntries, .trash, .search, .about, .debug] {
         let router = AppRouter(); router.place = place
         router.escape()
-        XCTAssertEqual(router.place, place)
+        XCTAssertEqual(router.place, .home)
     }
+}
+func testEscapeOnHomeDoesNothing() {
+    let router = AppRouter()
+    router.escape()
+    XCTAssertEqual(router.place, .home); XCTAssertEqual(router.detailPath, [])
 }
 func testReturnToRootClearsThePathOnlyForTheSelectedPlace() {
     let router = AppRouter(); router.place = .allEntries; router.detailPath = [.entry("A")]
@@ -112,7 +119,7 @@ func testReturnToRootDoesNotFireJournalSelected() {
 Change the existing expectations of `.capture` for a vanished journal (`resolve` and the three `reroute` tests with an empty or editor-topped path) to `.home`. Leave the entry-pushed reroute test alone.
 
 - [ ] **Step 2: Run `-only-testing:RaconteTests/PlaceRoutingTests`**. Expected: compile failure on `escape` / `returnToRoot`.
-- [ ] **Step 3: Implement.** `escape()`: non-empty path pops one; else `.journal` calls `select(.home)`; every other place returns. Exhaustive switch, no `default`. `returnToRoot(ifSelected:)`: when the argument equals `place` and the path is non-empty, set `detailPath = []`; nothing else. `resolve`: `.home` in place of `.capture`. Update the doc comments on `resolve`, `reroute` and in `ContentView` that name the Capture fallback.
+- [ ] **Step 3: Implement.** `escape()`: non-empty path pops one; else `.home` returns and every other place calls `select(.home)`. Exhaustive switch, no `default`. `returnToRoot(ifSelected:)`: when the argument equals `place` and the path is non-empty, set `detailPath = []`; nothing else. `resolve`: `.home` in place of `.capture`. Update the doc comments on `resolve`, `reroute` and in `ContentView` that name the Capture fallback.
 - [ ] **Step 4: Run the class again.** Expected: PASS.
 - [ ] **Step 5: UI test.** In `JournalEditorUITests`, find the test that deletes a journal and assert it lands on Home: `app.staticTexts`/elements the `HomeUITests` class already uses to recognise Home (reuse its identifier, do not invent one). Run the class. Expected: PASS, same executed count as before this task.
 - [ ] **Step 6: Commit** `feat: Esc and re-select rules on the router, and a deleted journal lands on Home`.
@@ -134,12 +141,13 @@ Change the existing expectations of `.capture` for a vanished journal (`resolve`
   - `RevisionHistoryView`: `.onEscape { dismiss() }` (add `@Environment(\.dismiss)` if absent).
   - `JournalEditorView`: `.onEscape { dismiss() }` on the `Form`. Its `onDisappear` already commits the name and labels.
   - `LibraryView`: `.onEscape(enabled: onEscape != nil) { … }`: Select mode on, reset the selection the way the bar's own Cancel does (`selection = BulkSelection()`); otherwise call `onEscape`.
-  - `ContentView.detailRoot`, `.journal` case only: `onEscape: services.router.detailPath.isEmpty ? { services.router.escape() } : nil`. All Entries passes nothing.
+  - `ContentView.detailRoot`, both `LibraryView` cases (journal and All Entries): `onEscape: services.router.detailPath.isEmpty ? { services.router.escape() } : nil`.
+  - `ContentView.detailRoot`, the `.capture`, `.trash`, `.search`, `.about` and `.debug` cases: `.onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }`. Home gets none.
 - [ ] **Step 3: Source test** (`EscapeActionSourceTests`): reads the six files with comments stripped (reuse the comment stripper the existing source-scanning tests use; grep `RaconteTests` for it) and asserts: `RaconteCommands.swift` contains no `cancelAction` and no `.escape`; `EntryDetailView.swift` contains `onEscape(enabled: !showingEditor && !showingRevisionHistory)`; `cancelAction` appears outside `EscapeAction.swift` only in files that had it before this task (`TranscriptEditorView`, `ImageFramingView`, `JournalCoverLightbox`, plus any Task 5 adds). Show it RED by wiring `EntryDetailView` without the `enabled:` argument first.
 - [ ] **Step 4: `xcodegen generate`, whole unit suite.** Expected: PASS, count up by the new tests.
 - [ ] **Step 5: UI classes that open these screens**, one per invocation: `TranscriptEditorUITests`, `EntryDetailSheetUITests`, `EntryPagingUITests`, `JournalEditorUITests`, `BulkSelectUITests`, `NavigationUITests`. Expected: PASS, counts unchanged (an invisible button must not change what a test finds).
 - [ ] **Step 6: Report for the owner's smoke**, in the task report, every place on the Mac where Esc now acts and what it does. The Mac has no UI suite and the self-smoke harness cannot send Esc; say so.
-- [ ] **Step 7: Commit** `feat: Esc pops one level from an entry, a journal, the journal editor and revision history`.
+- [ ] **Step 7: Commit** `feat: Esc pops one level, and goes Home from a top-level place`.
 
 ### Task 3: A click on the selected sidebar row returns to its list
 

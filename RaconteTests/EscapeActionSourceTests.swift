@@ -28,8 +28,9 @@ final class EscapeActionSourceTests: XCTestCase {
 
     func testEntryScreenGivesUpEscWhileAScreenIsOverIt() throws {
         let entry = try source("Raconte/Library/UI/EntryDetailView.swift")
-        XCTAssertTrue(entry.contains("onEscape(enabled: !showingEditor && !showingRevisionHistory)"),
-                      "Esc in the editor or Revision history must not pop the entry as well")
+        XCTAssertTrue(entry.contains(
+            "onEscape(enabled: !showingEditor && !showingRevisionHistory && !showingInfoSheet)"),
+                      "Esc in the editor, Revision history or the More sheet must not pop the entry as well")
     }
 
     func testNoMenuCommandBindsEsc() throws {

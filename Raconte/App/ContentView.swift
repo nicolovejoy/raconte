@@ -215,6 +215,7 @@ struct ContentView: View {
                 .background(InkTone.paper.color)
         case .capture:
             CaptureView(model: services.capture)
+                .onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }
         case .allEntries:
             // Not a journal (spec ruling 5) — the floating record button starts capture
             // into whatever journal is already current, unchanged (Task 11 drift ruling).
@@ -223,7 +224,8 @@ struct ContentView: View {
                         onRecord: {
                             services.router.select(.capture)
                             Task { await services.capture.beginCapture() }
-                        })
+                        },
+                        onEscape: listEscape)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .journal(let id):
@@ -241,29 +243,39 @@ struct ContentView: View {
                         onRecord: {
                             services.router.select(.capture)
                             Task { await services.capture.beginCapture(inJournal: id) }
-                        })
+                        },
+                        onEscape: listEscape)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .trash:
-            TrashView(model: services.library)
+            TrashView(model: services.library, onEscape: listEscape)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .search:
             SearchView(model: services.searchScreen, library: services.library,
                        router: services.router)
+                .onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .about:
             AboutView(sync: services.sync, exportRunner: services.exportRunner)
+                .onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .debug:
             #if DEBUG
             DebugMenuView(sync: services.sync)
+                .onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }
             #else
             CaptureView(model: services.capture)
+                .onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }
             #endif
         }
+    }
+
+    /// Esc for a list at the root of the detail column: nil while something is pushed over it.
+    private var listEscape: (() -> Void)? {
+        services.router.detailPath.isEmpty ? { services.router.escape() } : nil
     }
 
     /// The library screen's title comes from the PLACE, not a fixed "Library" string —

@@ -9,6 +9,9 @@ import SwiftUI
 /// destructive one.
 struct TrashView: View {
     let model: LibraryScreenModel
+    /// What Esc does on this screen: `ContentView` passes it only while the Trash is the
+    /// screen on top, so nil means Esc is not this screen's to take.
+    var onEscape: (() -> Void)? = nil
 
     /// The capture awaiting "Delete Now" confirmation. An item rather than a flag, so the
     /// dialog can name what it is about to destroy permanently.
@@ -61,6 +64,14 @@ struct TrashView: View {
         // Dialog groups live in helper functions, matching `LibraryView`'s split (one
         // monolithic modifier chain stops type-checking once a second mode joins it).
         withUnreadableDialogs(withBulkDialogs(withSingleEntryDialogs(screenBody)))
+            // In Select mode Esc leaves the mode first, as its Done button does.
+            .onEscape(enabled: onEscape != nil) {
+                if selection.isActive {
+                    selection = BulkSelection()
+                } else {
+                    onEscape?()
+                }
+            }
             .navigationTitle("Trash")
             .task { await model.rescan() }
             .toolbar { toolbarContent }

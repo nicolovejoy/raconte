@@ -36,6 +36,7 @@ struct JournalEditorView: View {
     @State private var showingDeleteConfirmation = false
     @State private var deleteFailed = false
     @FocusState private var nameFocused: Bool
+    @Environment(\.dismiss) private var dismiss
 
     private var journal: Journal? { model.journals.first { $0.id == journalID } }
     private var entryCount: Int {
@@ -145,6 +146,8 @@ struct JournalEditorView: View {
                     }
                 }
             }
+            // `onDisappear` below commits what was typed, as for any other way out.
+            .onEscape { dismiss() }
             .navigationTitle(journal.name)
             .onAppear {
                 draftName = journal.name

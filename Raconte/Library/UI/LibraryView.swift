@@ -39,6 +39,9 @@ struct LibraryView: View {
     /// into whatever journal is already current. Same no-op-default-for-previews shape as
     /// `onEditJournal`/`onCreateEntry` above.
     var onRecord: () -> Void = {}
+    /// What Esc does on this list: `ContentView` passes it only while the list is the screen
+    /// on top, so nil means Esc is not this screen's to take.
+    var onEscape: (() -> Void)? = nil
 
     /// Row swipe/context-menu state (owner request, 2026-08-03): the row that asked to
     /// move, if any. Held here rather than per-row `@State` because the confirmation
@@ -79,6 +82,14 @@ struct LibraryView: View {
         // because one monolithic modifier chain stopped type-checking in reasonable
         // time once the select-mode chrome (#128) joined it.
         withBulkDialogs(withSingleEntryDialogs(screenStack))
+            // In Select mode Esc leaves the mode first, as its Done button does.
+            .onEscape(enabled: onEscape != nil) {
+                if selection.isActive {
+                    selection = BulkSelection()
+                } else {
+                    onEscape?()
+                }
+            }
             .sensoryFeedback(.success, trigger: model.trashCompletions)
             .navigationTitle(title)
             .toolbar { toolbarContent }

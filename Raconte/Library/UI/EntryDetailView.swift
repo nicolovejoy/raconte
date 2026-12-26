@@ -219,6 +219,9 @@ struct EntryDetailView: View {
             _ = handleImageProviders(providers)
         }
         #endif
+        // Off while the editor or Revision history is over this screen: each takes Esc
+        // itself, and this one would pop the entry out from under it.
+        .onEscape(enabled: !showingEditor && !showingRevisionHistory) { dismiss() }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

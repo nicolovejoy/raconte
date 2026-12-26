@@ -17,6 +17,8 @@ import SwiftUI
 /// this sheet is now their only home.
 struct EntryInfoSheet: View {
     let item: EntryListItem
+    /// A trashed entry: the sheet offers nothing that changes it.
+    var readOnly: Bool = false
     let onJournal: () -> Void
     let onBackdate: () -> Void
     let onAddImage: () -> Void
@@ -37,7 +39,25 @@ struct EntryInfoSheet: View {
         return "Recorded \(dateText) · \(durationText)"
     }
 
+    /// The sheet's actions, in the order they are drawn. `.trash` is drawn apart, at the
+    /// bottom.
+    enum Row: Equatable {
+        case journal, backdate, addImage, editTranscript, copyTranscript, revisionHistory, trash
+    }
+
+    static func rows(readOnly: Bool, canCopy: Bool) -> [Row] {
+        let all: [Row] = [.journal, .backdate, .addImage, .editTranscript, .copyTranscript,
+                          .revisionHistory, .trash]
+        return all.filter { row in
+            if row == .copyTranscript { return canCopy }
+            return !readOnly
+        }
+    }
+
     var body: some View {
+        let rows = Self.rows(readOnly: readOnly, canCopy: onCopyTranscript != nil)
+        let listed = rows.filter { $0 != .trash }
+
         VStack(alignment: .leading, spacing: 0) {
             header
                 .padding(20)
@@ -45,37 +65,18 @@ struct EntryInfoSheet: View {
             Divider().overlay(InkTone.hairline.color)
 
             VStack(alignment: .leading, spacing: 0) {
-                row(systemImage: "book.closed", label: "Journal",
-                    trailingValue: item.journal?.name ?? "Unfiled",
-                    identifier: "detail.journalPicker", action: onJournal)
-                hairline
-                row(systemImage: "calendar", label: "Backdate",
-                    trailingValue: backdateTrailingValue,
-                    identifier: "detail.backdateButton", action: onBackdate)
-                hairline
-                row(systemImage: "photo.badge.plus", label: "Add Image…",
-                    trailingValue: nil,
-                    identifier: "entryDetail.images.captureButton", action: onAddImage)
-                hairline
-                row(systemImage: "pencil", label: "Edit transcript",
-                    trailingValue: nil,
-                    identifier: "detail.editButton", action: onEditTranscript)
-                if let onCopyTranscript {
-                    hairline
-                    row(systemImage: "doc.on.doc", label: "Copy transcript",
-                        trailingValue: nil,
-                        identifier: "detail.copyTranscriptButton", action: onCopyTranscript)
+                ForEach(listed, id: \.self) { entry in
+                    if entry != listed.first { hairline }
+                    listRow(entry)
                 }
-                hairline
-                row(systemImage: "clock.arrow.circlepath", label: "Revision history",
-                    trailingValue: nil,
-                    identifier: "detail.revisionHistoryButton", action: onRevisionHistory)
             }
 
             Spacer(minLength: 24)
 
-            trashRow
-                .padding(.bottom, 20)
+            if rows.contains(.trash) {
+                trashRow
+                    .padding(.bottom, 20)
+            }
         }
         .padding(.horizontal, 4)
         .background(InkTone.paperInset.color)
@@ -114,6 +115,40 @@ struct EntryInfoSheet: View {
                     .foregroundStyle(InkTone.inkSecondary.color)
                     .accessibilityIdentifier("detail.detectedDate")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func listRow(_ entry: Row) -> some View {
+        switch entry {
+        case .journal:
+            row(systemImage: "book.closed", label: "Journal",
+                trailingValue: item.journal?.name ?? "Unfiled",
+                identifier: "detail.journalPicker", action: onJournal)
+        case .backdate:
+            row(systemImage: "calendar", label: "Backdate",
+                trailingValue: backdateTrailingValue,
+                identifier: "detail.backdateButton", action: onBackdate)
+        case .addImage:
+            row(systemImage: "photo.badge.plus", label: "Add Image…",
+                trailingValue: nil,
+                identifier: "entryDetail.images.captureButton", action: onAddImage)
+        case .editTranscript:
+            row(systemImage: "pencil", label: "Edit transcript",
+                trailingValue: nil,
+                identifier: "detail.editButton", action: onEditTranscript)
+        case .copyTranscript:
+            if let onCopyTranscript {
+                row(systemImage: "doc.on.doc", label: "Copy transcript",
+                    trailingValue: nil,
+                    identifier: "detail.copyTranscriptButton", action: onCopyTranscript)
+            }
+        case .revisionHistory:
+            row(systemImage: "clock.arrow.circlepath", label: "Revision history",
+                trailingValue: nil,
+                identifier: "detail.revisionHistoryButton", action: onRevisionHistory)
+        case .trash:
+            EmptyView()
         }
     }
 

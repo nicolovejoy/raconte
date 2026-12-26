@@ -248,7 +248,8 @@ struct ContentView: View {
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .trash:
-            TrashView(model: services.library, onEscape: listEscape)
+            TrashView(model: services.library, onEscape: listEscape,
+                      onOpenEntry: { services.router.detailPath.append(.entry($0)) })
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .search:

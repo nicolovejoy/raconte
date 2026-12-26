@@ -12,6 +12,8 @@ struct TrashView: View {
     /// What Esc does on this screen: `ContentView` passes it only while the Trash is the
     /// screen on top, so nil means Esc is not this screen's to take.
     var onEscape: (() -> Void)? = nil
+    /// Opens a trashed entry, read-only. `ContentView` pushes it onto the detail path.
+    var onOpenEntry: (String) -> Void = { _ in }
 
     /// The capture awaiting "Delete Now" confirmation. An item rather than a flag, so the
     /// dialog can name what it is about to destroy permanently.
@@ -107,7 +109,8 @@ struct TrashView: View {
                                                           }
                                                       }
                                                   },
-                                                  onDeleteNow: { pendingPermanentDelete = item })
+                                                  onDeleteNow: { pendingPermanentDelete = item },
+                                                  onOpen: { onOpenEntry(item.captureID) })
                                 }
                             }
                         }
@@ -473,12 +476,50 @@ struct TrashEntryRow: View {
     var showsActions: Bool = true
     let onRestore: () -> Void
     let onDeleteNow: () -> Void
+    /// Set: the row's text is a button that opens the entry. Nil in select mode, where
+    /// the whole row is the toggle.
+    var onOpen: (() -> Void)? = nil
 
     /// Read once per render rather than per label, so the two lines can never disagree
     /// about which day it is.
     private let now = Date()
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let onOpen {
+                // Restore and Delete Now stay outside the button, each its own target.
+                Button(action: onOpen) {
+                    summary
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .contain)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("trash.row.open")
+            } else {
+                summary
+            }
+
+            if showsActions {
+                HStack(spacing: 16) {
+                    Button("Restore", action: onRestore)
+                        .accessibilityIdentifier("trash.row.restore")
+                    Button("Delete Now", role: .destructive, action: onDeleteNow)
+                        .accessibilityIdentifier("trash.row.deleteNow")
+                }
+                .font(TypeRole.label.font)
+                .buttonStyle(.borderless)
+            }
+        }
+        .padding(.vertical, 6)
+        // No row-level identifier, deliberately: SwiftUI propagates a container's
+        // `accessibilityIdentifier` down to every descendant, which overwrites the
+        // children's own — measured, not assumed (the first cut of the UI test found
+        // five elements all called `trash.row`). Rows are counted by
+        // `trash.row.remaining` instead, which every row has exactly one of.
+    }
+
+    /// What the entry was and how long it has left.
+    private var summary: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text(item.effectiveDate.formatted(date: .abbreviated, time: .omitted))
@@ -508,24 +549,8 @@ struct TrashEntryRow: View {
                 .font(TypeRole.label.font)
                 .foregroundStyle(InkTone.inkSecondary.color)
                 .accessibilityIdentifier("trash.row.remaining")
-
-            if showsActions {
-                HStack(spacing: 16) {
-                    Button("Restore", action: onRestore)
-                        .accessibilityIdentifier("trash.row.restore")
-                    Button("Delete Now", role: .destructive, action: onDeleteNow)
-                        .accessibilityIdentifier("trash.row.deleteNow")
-                }
-                .font(TypeRole.label.font)
-                .buttonStyle(.borderless)
-            }
         }
-        .padding(.vertical, 6)
-        // No row-level identifier, deliberately: SwiftUI propagates a container's
-        // `accessibilityIdentifier` down to every descendant, which overwrites the
-        // children's own — measured, not assumed (the first cut of the UI test found
-        // five elements all called `trash.row`). Rows are counted by
-        // `trash.row.remaining` instead, which every row has exactly one of.
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// `trashedAt` is nil only for an item that left the trash between the scan and this

@@ -107,6 +107,8 @@ struct EntryDetailView: View {
     /// directly (#210, `showingDirectImagePick`); `ImagePickRoute.captureImage` picks which.
     @State private var showingImagePicker = false
     @State private var showingDirectImagePick = false
+    /// The direct pick's framing step or its failure alert is up.
+    @State private var directPickCovering = false
     @State private var showingImageViewer = false
     @State private var viewerIndex = 0
     /// The reading area's own width, for `EditorPhotoRule`: the same measure the editor uses,
@@ -222,9 +224,7 @@ struct EntryDetailView: View {
             _ = handleImageProviders(providers)
         }
         #endif
-        // Off while the editor, Revision history or the More sheet is over this screen: each
-        // takes Esc itself, and this one would pop the entry out from under it.
-        .onEscape(enabled: !showingEditor && !showingRevisionHistory && !showingInfoSheet) { dismiss() }
+        .onEscape(enabled: isOnTop) { dismiss() }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -369,7 +369,7 @@ struct EntryDetailView: View {
             await addPickedImage(data: data, type: type)
         } onFinish: {
             startPickerClosed()
-        }
+        } onCoveringChange: { directPickCovering = $0 }
         // `fullScreenCover` doesn't exist on macOS — a large `.sheet` is this
         // platform's equivalent "full-screen" presentation for the viewer.
         #if os(iOS)
@@ -407,6 +407,16 @@ struct EntryDetailView: View {
         .alert("Couldn’t Use That Photo", isPresented: $imageAddFailed) {
             Button("OK", role: .cancel) {}
         }
+    }
+
+    /// Nothing is pushed over or presented over this screen, so Esc is this screen's. A new
+    /// sheet, alert, cover or push on this screen belongs in this list.
+    private var isOnTop: Bool {
+        let covered = showingEditor || showingRevisionHistory || showingInfoSheet
+            || metadata.isPresenting || showingImagePicker || showingDirectImagePick
+            || directPickCovering || showingImageViewer || showingTrashConfirmation
+        let alerting = trashFailed || editSaveFailed || imageAddFailed
+        return !covered && !alerting
     }
 
     /// The scrolling column. Out of `body` so the `ScrollViewReader` around it stays
@@ -988,7 +998,7 @@ struct EntryDetailView: View {
     }
 
     /// An entry with no audio and no words: a Write button that opens the editor, the
-    /// same state the toolbar pencil sets.
+    /// same state the toolbar pencil sets. A trashed entry gets no Write button.
     private var writeInviteSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("No words yet.")

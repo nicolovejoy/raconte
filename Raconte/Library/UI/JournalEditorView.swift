@@ -32,6 +32,8 @@ struct JournalEditorView: View {
     @State private var showingCoverPicker = false
     /// #210: the Mac with no cover skips the one-row sheet and opens the photo picker.
     @State private var showingDirectCoverPick = false
+    /// That pick's framing step or its failure alert is up.
+    @State private var directPickCovering = false
     @State private var showingCoverLightbox = false
     @State private var showingDeleteConfirmation = false
     @State private var deleteFailed = false
@@ -63,6 +65,22 @@ struct JournalEditorView: View {
     }
 
     var body: some View {
+        // Outside `screen` so that Journal Unavailable has Esc too. `onDisappear` commits
+        // what was typed, as for any other way out.
+        screen.onEscape(enabled: journal == nil || isOnTop) { dismiss() }
+    }
+
+    /// Nothing is presented over the editor, so Esc is its own. A new sheet, alert or cover
+    /// on this screen belongs in this list.
+    private var isOnTop: Bool {
+        let covered = showingCoverPicker || showingDirectCoverPick || directPickCovering
+            || showingCoverLightbox || showingDeleteConfirmation
+        let alerting = renameFailed || voiceLabelsFailed || spanFailed || deleteFailed
+        return !covered && !alerting
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         if let journal {
             Form {
                 Section("Name") {
@@ -146,8 +164,6 @@ struct JournalEditorView: View {
                     }
                 }
             }
-            // `onDisappear` below commits what was typed, as for any other way out.
-            .onEscape { dismiss() }
             .navigationTitle(journal.name)
             .onAppear {
                 draftName = journal.name
@@ -218,7 +234,7 @@ struct JournalEditorView: View {
             }
             .directImagePick(isPresented: $showingDirectCoverPick, source: .photoLibrary) { data, _ in
                 await setCover(data)
-            }
+            } onCoveringChange: { directPickCovering = $0 }
             // #106: presented from the Form, never from `Section("Cover")` — a `.sheet`
             // on a Section silently never presents on iOS 26.
             #if os(iOS)

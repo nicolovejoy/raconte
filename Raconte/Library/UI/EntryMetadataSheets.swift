@@ -23,6 +23,12 @@ final class EntryMetadataPresenter {
     var backdateFailed = false
     var createFailed = false
 
+    /// Any of this presenter's sheets or alerts is up, or about to be.
+    var isPresenting: Bool {
+        showingJournalPicker || pendingNewJournalPrompt || showingNewJournalPrompt
+            || showingBackdatePicker || moveFailed || backdateFailed || createFailed
+    }
+
     func openJournalPicker() {
         showingJournalPicker = true
     }

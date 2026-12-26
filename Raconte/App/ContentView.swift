@@ -57,6 +57,7 @@ struct ContentView: View {
                                     description: Text("This entry is no longer in the library. "
                                                       + "It may have been permanently deleted."))
                                 .accessibilityIdentifier("entry.unavailable")
+                                .onEscape { services.router.escape() }
                             }
                         case .journalEditor(let journalID):
                             JournalEditorView(model: services.library, journalID: journalID)
@@ -215,7 +216,7 @@ struct ContentView: View {
                 .background(InkTone.paper.color)
         case .capture:
             CaptureView(model: services.capture)
-                .onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }
+                .escapesFromRoot(services.router)
         case .allEntries:
             // Not a journal (spec ruling 5) — the floating record button starts capture
             // into whatever journal is already current, unchanged (Task 11 drift ruling).
@@ -255,21 +256,21 @@ struct ContentView: View {
         case .search:
             SearchView(model: services.searchScreen, library: services.library,
                        router: services.router)
-                .onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }
+                .escapesFromRoot(services.router)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .about:
             AboutView(sync: services.sync, exportRunner: services.exportRunner)
-                .onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }
+                .escapesFromRoot(services.router)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .debug:
             #if DEBUG
             DebugMenuView(sync: services.sync)
-                .onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }
+                .escapesFromRoot(services.router)
             #else
             CaptureView(model: services.capture)
-                .onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }
+                .escapesFromRoot(services.router)
             #endif
         }
     }
@@ -292,6 +293,14 @@ struct ContentView: View {
         case .home, .capture, .trash, .search, .about, .debug:
             return "Library"
         }
+    }
+}
+
+private extension View {
+    /// Esc for a screen at the root of the detail column: off while something is pushed
+    /// over it. The lists take `listEscape` instead.
+    func escapesFromRoot(_ router: AppRouter) -> some View {
+        onEscape(enabled: router.detailPath.isEmpty) { router.escape() }
     }
 }
 

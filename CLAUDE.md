@@ -4,25 +4,33 @@ Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later s
 the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
 intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
 
-## State (2026-12-24)
+## State (2026-12-26)
 
-- `main` is at build 46 and carries typed entries, part one (PR #242) and the fix that makes
-  Unfiled on the entry screen open the journal picker (PR #243). The editor hang fix
+- `main` is at build 47 and carries typed entries, part one (PR #242), the fix that makes
+  Unfiled on the entry screen open the journal picker (PR #243) and New Entry opens ready
+  to type (PR #245, merged 2026-12-26). The editor hang fix
   (PR #236), the New Journal create fix (PR #238) and the editor structure work (PR #237)
   merged 2026-12-23.
-- `/Applications/Raconte.app` is build 46. The owner's typed entries smoke passed on it
-  (2026-12-24). TestFlight has build 45, which does not carry typed entries.
+- `/Applications/Raconte.app` is build 47. The owner's New Entry smoke passed on it
+  (2026-12-26); his typed entries smoke passed on 46 (2026-12-24). TestFlight has build 45,
+  which carries neither; how it shows a typed entry synced from the Mac is unchecked.
 - Typed entries, part one (#232): an entry that never had audio opens in the editor and its
   typed words become its first revision; lists label audio-less entries Typed, Photo or
   Empty. Plan: `docs/plans/2026-12-23-typed-entries-plan.md`. Left of #232: importing typed
   files, an origin filter, and a stored origin.
-- **Open, not merged: PR #245, New Entry opens ready to type** (built unattended
-  2026-12-24). The + is a Write / Photo menu; Write opens the editor with the caret in the
+- New Entry opens ready to type (PR #245). The + is a Write / Photo menu; Write opens the editor with the caret in the
   text and a grey `Start typing`; a new entry left with nothing in it is discarded
   silently. Plan: `docs/plans/2026-12-24-new-entry-ready-to-type-plan.md`. The PR body
-  lists nine rulings made without the owner, what is known and accepted, and the smoke
-  steps. Nothing on the Mac is verified: no Mac UI suite, and the simulator cannot complete
-  a photo pick. Local runs at the PR head: 2658 unit, 91 UI.
+  lists nine rulings made without the owner and what is known and accepted. Its phone
+  smoke steps wait for a TestFlight upload.
+- Owner, from the build 47 smoke (2026-12-26), all three for the navigation rework: a click
+  on All Entries with an entry open does not return to the list (#244); Esc does not pop an
+  entry opened from All Entries; Write from All Entries makes an Unfiled entry, which has
+  no proper home.
+- A Mac build can be smoked without the owner's library: launch the app's binary with
+  `RACONTE_UITEST_ID` and act on accessibility identifiers through System Events (no
+  clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte` folder.
+  It cannot send Esc, type, or read list row labels.
 - Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
   photos can be added to any entry later, a recording cannot. Esc always pops one level
   (entry to its list; journal to Home or the journal list; Edit to the reading view).
@@ -30,8 +38,8 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
   circle in lists go) is proposed and not yet planned in `docs/plans`. PR #245 is its first
   part. #244 (a click on the selected sidebar row does not pop a pushed entry, Mac and
   iPad) belongs to it.
-- Main's last completed CI run (the build 46 bump) had both jobs cancelled unrun, so CI has
-  not tested current `main`.
+- Main's CI runs since the build 46 bump were cancelled unrun or still queued at handoff;
+  PR #245's own run, which contained `main`, passed both jobs.
 - Delete Journal is greyed out for every journal on the Mac: capture
   `01M217SR8AY5T6VG4WQPGPYXD8` (2026-09-08) has an `entry.json` holding "not json"; its
   `.bak` is good. The owner refused a manual restore; do not touch it. Unasked: whether the
@@ -70,14 +78,16 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
-1. **New Entry PR #245** (owner): merge it, cut Mac build 47 from `main`, then the 14 Mac
-   smoke steps in its body. The phone steps wait for the next TestFlight upload.
+1. **TestFlight upload of build 47 or later** (owner's call), then the 9 phone smoke steps
+   in PR #245's body.
 2. **Editor Find and metadata smoke** (owner, Mac build 44 carries it): the steps in
    PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
    smoke passes, close #230 by hand.
 3. **Close #234 by hand** (PR #238 fixed it) and decide #59, #60, #208, #231 against PR #237.
 4. **Navigation rework:** write its plan into `docs/plans` (the four rules plus the Esc
-   rule), then build in the order rule 4, rule 2, rule 1, rule 3. #244 goes with it.
+   rule; the proposal text is saved, untracked, at
+   `.superpowers/navigation-proposal-2026-12-24.md`; mocks at
+   https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf), then build in the order rule 4, rule 2, rule 1, rule 3. #244 goes with it.
    Recording into an existing entry is dropped (owner, 2026-12-24); what merge accept does
    to a flagged revision is still open (PR #237's body, item 2) and has no production caller.
 5. **Mac file chooser smoke** (owner, #210, Mac build 41): the 8 steps in PR #214's body.

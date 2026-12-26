@@ -64,9 +64,9 @@ final class PlaceRoutingTests: XCTestCase {
                        + "recent-row or receipt-open entry under it")
     }
 
-    func testAJournalPlaceForAMissingJournalFallsBackToCapture() {
+    func testAJournalPlaceForAMissingJournalFallsBackToHome() {
         XCTAssertEqual(PlaceRouting.resolve(.journal("gone"), journals: [journal("j1", "1987")]),
-                       .capture)
+                       .home)
         XCTAssertEqual(PlaceRouting.resolve(.journal("j1"), journals: [journal("j1", "1987")]),
                        .journal("j1"))
     }
@@ -77,7 +77,7 @@ final class PlaceRoutingTests: XCTestCase {
 
     // #67 item 2: a background journals pull (CloudKit) must not pop the entry the
     // owner is reading. `resolve` alone can't express this — it always lands
-    // `.capture` for a vanished journal, which is right when nothing was pushed but
+    // `.home` for a vanished journal, which is right when nothing was pushed but
     // wrong once a pushed `.entry` exists, because `select`-shaped rerouting always
     // clears the path. `reroute` carries the path decision `resolve` cannot.
 
@@ -87,10 +87,10 @@ final class PlaceRoutingTests: XCTestCase {
         XCTAssertEqual(r, PlaceRouting.Reroute(place: .journal("j1"), detailPath: path))
     }
 
-    func testRerouteWithAnEmptyPathMatchesTheExistingCaptureFallback() {
+    func testRerouteWithAnEmptyPathMatchesTheExistingHomeFallback() {
         let r = PlaceRouting.reroute(.journal("gone"), journals: [journal("j1", "1987")], detailPath: [])
-        XCTAssertEqual(r, PlaceRouting.Reroute(place: .capture, detailPath: []),
-                       "must match PlaceRouting.resolve's .capture fallback (testAJournalPlace…) "
+        XCTAssertEqual(r, PlaceRouting.Reroute(place: .home, detailPath: []),
+                       "must match PlaceRouting.resolve's .home fallback (testAJournalPlace…) "
                        + "when nothing was pushed")
     }
 
@@ -110,7 +110,7 @@ final class PlaceRoutingTests: XCTestCase {
     func testRerouteWithAPushedJournalEditorForTheVanishedJournalClearsThePath() {
         let path: [LibraryDestination] = [.journalEditor("gone")]
         let r = PlaceRouting.reroute(.journal("gone"), journals: [journal("j1", "1987")], detailPath: path)
-        XCTAssertEqual(r, PlaceRouting.Reroute(place: .capture, detailPath: []),
+        XCTAssertEqual(r, PlaceRouting.Reroute(place: .home, detailPath: []),
                        "a journal editor pushed for the journal that just vanished is a dead screen, "
                        + "not a survivor — it must clear exactly like the empty-path fallback")
     }
@@ -118,7 +118,7 @@ final class PlaceRoutingTests: XCTestCase {
     func testRerouteWithAnEntryThenAJournalEditorOnTopStillClearsThePath() {
         let path: [LibraryDestination] = [.entry("A"), .journalEditor("gone")]
         let r = PlaceRouting.reroute(.journal("gone"), journals: [journal("j1", "1987")], detailPath: path)
-        XCTAssertEqual(r, PlaceRouting.Reroute(place: .capture, detailPath: []),
+        XCTAssertEqual(r, PlaceRouting.Reroute(place: .home, detailPath: []),
                        "only the LAST element of the path decides survival — an .entry lower in the "
                        + "stack does not rescue a .journalEditor pushed on top of it")
     }
@@ -255,5 +255,60 @@ final class PlaceRoutingTests: XCTestCase {
             XCTAssertEqual(row.accessibilityIdentifier, expectation.accessibilityIdentifier,
                            "\(expectation.place) accessibilityIdentifier")
         }
+    }
+
+    func testEscapePopsOneLevelWhenSomethingIsPushed() {
+        let router = AppRouter()
+        router.place = .allEntries
+        router.detailPath = [.entry("A"), .journalEditor("j1")]
+        router.escape()
+        XCTAssertEqual(router.detailPath, [.entry("A")])
+        XCTAssertEqual(router.place, .allEntries)
+    }
+
+    func testEscapeOnAJournalListGoesHome() {
+        let router = AppRouter()
+        router.place = .journal("j1")
+        router.escape()
+        XCTAssertEqual(router.place, .home)
+        XCTAssertEqual(router.detailPath, [])
+    }
+
+    func testEscapeOnAnyOtherTopLevelPlaceGoesHome() {
+        for place in [Place.capture, .allEntries, .trash, .search, .about, .debug] {
+            let router = AppRouter()
+            router.place = place
+            router.escape()
+            XCTAssertEqual(router.place, .home, "\(place)")
+        }
+    }
+
+    func testEscapeOnHomeDoesNothing() {
+        let router = AppRouter()
+        router.escape()
+        XCTAssertEqual(router.place, .home)
+        XCTAssertEqual(router.detailPath, [])
+    }
+
+    func testReturnToRootClearsThePathOnlyForTheSelectedPlace() {
+        let router = AppRouter()
+        router.place = .allEntries
+        router.detailPath = [.entry("A")]
+        router.returnToRoot(ifSelected: .trash)
+        XCTAssertEqual(router.detailPath, [.entry("A")])
+        XCTAssertEqual(router.place, .allEntries)
+        router.returnToRoot(ifSelected: .allEntries)
+        XCTAssertEqual(router.detailPath, [])
+        XCTAssertEqual(router.place, .allEntries)
+    }
+
+    func testReturnToRootDoesNotFireJournalSelected() {
+        let router = AppRouter()
+        router.place = .journal("j1")
+        router.detailPath = [.entry("A")]
+        var fired = 0
+        router.onJournalSelected = { _ in fired += 1 }
+        router.returnToRoot(ifSelected: .journal("j1"))
+        XCTAssertEqual(fired, 0)
     }
 }

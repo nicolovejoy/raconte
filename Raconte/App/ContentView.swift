@@ -115,7 +115,7 @@ struct ContentView: View {
             }
         }
         // A deleted journal's place must not keep pointing at nothing forever — falls
-        // back to `.capture` rather than showing an empty list with no way out. Routed
+        // back to `.home` rather than showing an empty list with no way out. Routed
         // through `router.apply(_:)`, not a direct `router.place =` assignment (task
         // review, minor 3): a direct assignment would let a stale `detailPath` from
         // the deleted journal's place survive the fallback and push against a place it
@@ -127,7 +127,7 @@ struct ContentView: View {
         // journal the owner is mid-read in, with an `.entry` pushed on the path. Going
         // through `select` there would pop them straight out of the entry they were
         // reading. `PlaceRouting.reroute` carries the path decision: nothing pushed
-        // stays on `resolve`'s existing `.capture` fallback with an empty path;
+        // stays on `resolve`'s `.home` fallback with an empty path;
         // something pushed reroutes to `.allEntries` instead, WITH the path intact —
         // the entry still exists, now unfiled, and All Entries contains it.
         //

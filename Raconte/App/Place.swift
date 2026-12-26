@@ -164,13 +164,13 @@ enum PlaceRouting {
     }
 
     /// A `.journal(id)` for a journal that is not in the registry falls back to
-    /// `.capture`. Every other place resolves to itself. No `default:` — a new `Place`
+    /// `.home`. Every other place resolves to itself. No `default:` — a new `Place`
     /// case must be handled here explicitly, per the repo convention
     /// (`CaptureLayoutModel.make`, `MarkerControlsModel.make`).
     static func resolve(_ place: Place, journals: [Journal]) -> Place {
         switch place {
         case .journal(let id):
-            return journals.contains { $0.id == id } ? place : .capture
+            return journals.contains { $0.id == id } ? place : .home
         case .home, .capture, .allEntries, .trash, .search, .about, .debug:
             return place
         }
@@ -178,7 +178,7 @@ enum PlaceRouting {
 
     /// The pair `resolve` alone cannot express (#67 item 2): what happens to the
     /// pushed detail path when a background journals pull (CloudKit) removes the
-    /// journal you're currently in. `resolve` always lands `.capture` for a vanished
+    /// journal you're currently in. `resolve` always lands `.home` for a vanished
     /// journal, which is the right answer only when nothing is pushed — routing a
     /// vanished journal through `AppRouter.select` unconditionally clears the path
     /// (`detailPath(afterSelecting:from:path:)` always returns `[]`), which pops the
@@ -284,6 +284,29 @@ final class AppRouter {
     }
 
     var canGoBack: Bool { !detailPath.isEmpty }
+
+    /// Esc: up one level. A pushed screen pops; a top-level place other than Home goes
+    /// Home; Home itself has nowhere to go. No `default:`, same reasoning as `resolve`.
+    func escape() {
+        guard detailPath.isEmpty else {
+            goBack()
+            return
+        }
+        switch place {
+        case .home:
+            return
+        case .capture, .journal, .allEntries, .trash, .search, .about, .debug:
+            select(.home)
+        }
+    }
+
+    /// A click on the sidebar row that is already selected: pops to that place's root.
+    /// Sets only the path, so `onJournalSelected` does not fire for a journal the owner
+    /// never left. Any other row is ignored; selecting it is `select`'s job.
+    func returnToRoot(ifSelected selected: Place) {
+        guard selected == place, !detailPath.isEmpty else { return }
+        detailPath = []
+    }
 
     /// #101: a page turn — the top `.entry` element of the path is REPLACED, never
     /// popped-and-pushed, and never swapped in-place inside the detail view (its

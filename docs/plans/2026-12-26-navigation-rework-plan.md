@@ -22,7 +22,7 @@
 
 ## Rulings made without the owner
 
-- Esc on a journal's list or All Entries with Select mode on leaves Select mode; a second Esc goes Home. On Trash, Esc goes Home and drops a selection in progress.
+- Esc on a journal's list, All Entries or Trash with Select mode on leaves Select mode; a second Esc goes Home. One rule for every list (amended 2026-12-26; Trash first dropped the selection and went Home).
 - Esc on Home does nothing. Esc on Capture goes Home even while recording; the recording carries on, as it does for any other move away.
 - Esc on Search goes Home with the search field focused too. The query is kept by the search model as it is for any other move away.
 - The journal editor and Revision history are levels too: Esc pops each.
@@ -44,7 +44,10 @@
 - Every `xcodebuild` call runs in the FOREGROUND with the Bash tool's `timeout: 600000`. Never background it.
 - Unit suite (macOS), from the worktree root, exactly:
   `xcodebuild -project Raconte.xcodeproj -scheme Raconte -destination 'platform=macOS' -derivedDataPath "$PWD/.superpowers/dd" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS="$PWD/Raconte/Raconte-nocloud.entitlements" test`
-  Never `CODE_SIGNING_ALLOWED=NO` on macOS. Add `-only-testing:RaconteTests/<Class>` while iterating. A local Mac test run quits the owner's running Raconte: the controller has his go for this session before any task starts.
+  Never `CODE_SIGNING_ALLOWED=NO` on macOS. A local Mac test run quits the owner's running Raconte, so Tasks 1 to 5 NEVER run this command: it runs once, in Task 6, by the controller, with the owner's go.
+- Unit tests in Tasks 1 to 5 run on the simulator, which leaves the Mac app alone (amended 2026-12-26). Wherever a task says to run a unit class or the unit suite, use:
+  `xcodebuild -project Raconte.xcodeproj -scheme Raconte -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath "$PWD/.superpowers/dd-ios" test`
+  with `-only-testing:RaconteTests/<Class>` while iterating.
 - UI tests (simulator), one class per invocation:
   `xcodebuild -project Raconte.xcodeproj -scheme RaconteUI -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath "$PWD/.superpowers/dd-ui" -only-testing:RaconteUITests/<Class> test`
   Never delete, erase or recreate a simulator. "Executed 0 tests" is an install failure, not a result: stop and report it.
@@ -128,12 +131,12 @@ Change the existing expectations of `.capture` for a vanished journal (`resolve`
 
 **Files:**
 - Create: `Raconte/App/EscapeAction.swift`
-- Modify: `Raconte/Library/UI/EntryDetailView.swift`, `Raconte/Library/UI/RevisionHistoryView.swift`, `Raconte/Library/UI/JournalEditorView.swift`, `Raconte/Library/UI/LibraryView.swift`, `Raconte/App/ContentView.swift`
+- Modify: `Raconte/Library/UI/EntryDetailView.swift`, `Raconte/Library/UI/RevisionHistoryView.swift`, `Raconte/Library/UI/JournalEditorView.swift`, `Raconte/Library/UI/LibraryView.swift`, `Raconte/Library/UI/TrashView.swift`, `Raconte/App/ContentView.swift`
 - Test: `RaconteTests/EscapeActionSourceTests.swift` (create)
 
 **Interfaces:**
 - Consumes: `AppRouter.escape()` (Task 1).
-- Produces: `extension View { func onEscape(enabled: Bool = true, perform: @escaping () -> Void) -> some View }`; `LibraryView` gains `var onEscape: (() -> Void)? = nil`.
+- Produces: `extension View { func onEscape(enabled: Bool = true, perform: @escaping () -> Void) -> some View }`; `LibraryView` and `TrashView` each gain `var onEscape: (() -> Void)? = nil`.
 
 - [ ] **Step 1: `onEscape`.** A `.background` holding, only while `enabled`, one `Button` with `.keyboardShortcut(.cancelAction)`, `.opacity(0)` and `.accessibilityHidden(true)`. Not `.hidden()` and not `.disabled`: a hidden view loses its shortcut, and a disabled one may still claim the key. Same shape as the editor's own `Finish` button (`TranscriptEditorView.swift`, the `.background` block); leave that one as it is.
 - [ ] **Step 2: Wire it.**
@@ -141,8 +144,9 @@ Change the existing expectations of `.capture` for a vanished journal (`resolve`
   - `RevisionHistoryView`: `.onEscape { dismiss() }` (add `@Environment(\.dismiss)` if absent).
   - `JournalEditorView`: `.onEscape { dismiss() }` on the `Form`. Its `onDisappear` already commits the name and labels.
   - `LibraryView`: `.onEscape(enabled: onEscape != nil) { … }`: Select mode on, reset the selection the way the bar's own Cancel does (`selection = BulkSelection()`); otherwise call `onEscape`.
-  - `ContentView.detailRoot`, both `LibraryView` cases (journal and All Entries): `onEscape: services.router.detailPath.isEmpty ? { services.router.escape() } : nil`.
-  - `ContentView.detailRoot`, the `.capture`, `.trash`, `.search`, `.about` and `.debug` cases: `.onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }`. Home gets none.
+  - `TrashView`: the same as `LibraryView`: `.onEscape(enabled: onEscape != nil) { … }`, Select mode on resets the selection the way its own Done does (`selection = BulkSelection()`), otherwise calls `onEscape`.
+  - `ContentView.detailRoot`, both `LibraryView` cases (journal and All Entries) and the `TrashView` case: `onEscape: services.router.detailPath.isEmpty ? { services.router.escape() } : nil`.
+  - `ContentView.detailRoot`, the `.capture`, `.search`, `.about` and `.debug` cases: `.onEscape(enabled: services.router.detailPath.isEmpty) { services.router.escape() }`. Home gets none.
 - [ ] **Step 3: Source test** (`EscapeActionSourceTests`): reads the six files with comments stripped (reuse the comment stripper the existing source-scanning tests use; grep `RaconteTests` for it) and asserts: `RaconteCommands.swift` contains no `cancelAction` and no `.escape`; `EntryDetailView.swift` contains `onEscape(enabled: !showingEditor && !showingRevisionHistory)`; `cancelAction` appears outside `EscapeAction.swift` only in files that had it before this task (`TranscriptEditorView`, `ImageFramingView`, `JournalCoverLightbox`, plus any Task 5 adds). Show it RED by wiring `EntryDetailView` without the `enabled:` argument first.
 - [ ] **Step 4: `xcodegen generate`, whole unit suite.** Expected: PASS, count up by the new tests.
 - [ ] **Step 5: UI classes that open these screens**, one per invocation: `TranscriptEditorUITests`, `EntryDetailSheetUITests`, `EntryPagingUITests`, `JournalEditorUITests`, `BulkSelectUITests`, `NavigationUITests`. Expected: PASS, counts unchanged (an invisible button must not change what a test finds).

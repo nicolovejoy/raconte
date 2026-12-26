@@ -9,7 +9,8 @@ import UniformTypeIdentifiers
 /// directly rather than as a push nested under the library screen.
 enum LibraryDestination: Hashable {
     /// `highlight` is set only by a Search result: the terms the entry's detail view marks.
-    case entry(String, highlight: SearchHighlight? = nil)
+    /// `start` is `.reading` everywhere except New Entry (`EntryStart`).
+    case entry(String, highlight: SearchHighlight? = nil, start: EntryStart = .reading)
     /// The journal editor (Task 6), pushed from `LibraryCoverBand.onEdit`. Journal id.
     case journalEditor(String)
 }
@@ -28,10 +29,10 @@ struct LibraryView: View {
     /// Pushes `.journalEditor(id)` onto `router.detailPath` (wired in `ContentView`).
     /// A no-op default keeps `#Preview`/tests that never tap the header working.
     var onEditJournal: (String) -> Void = { _ in }
-    /// Pushes `.entry(captureID)` onto `router.detailPath` for a freshly minted blank
-    /// entry (image capture plan Task 7, "+ New entry" toolbar action) — same
-    /// no-op-default-for-previews shape as `onEditJournal` above.
-    var onCreateEntry: (String) -> Void = { _ in }
+    /// Pushes `.entry(captureID, start:)` onto `router.detailPath` for a freshly minted
+    /// blank entry (the New Entry toolbar menu's Write and Photo), with how its
+    /// screen begins — same no-op-default-for-previews shape as `onEditJournal` above.
+    var onCreateEntry: (String, EntryStart) -> Void = { _, _ in }
     /// The floating record button (Task 11, #117): selects this journal as current and
     /// routes to capture. Wired in `ContentView` — for a scoped journal, selects it via
     /// `CaptureScreenModel.selectJournal` first; for All Entries (not a journal), records
@@ -133,18 +134,32 @@ struct LibraryView: View {
                     .accessibilityIdentifier("library.select")
             }
             ToolbarItem {
-                Button {
-                    Task {
-                        if let captureID = await model.createBlankEntry(journalID: journal?.id) {
-                            onCreateEntry(captureID)
-                        } else {
-                            createEntryFailed = true
-                        }
+                // An SF Symbol only in this label: a macOS `Menu` label paints any other
+                // image at its intrinsic size.
+                Menu {
+                    Button { createEntry(.writing) } label: {
+                        Label("Write", systemImage: "square.and.pencil")
                     }
+                    .accessibilityIdentifier("library.newEntry.write")
+                    Button { createEntry(.addingPhoto) } label: {
+                        Label("Photo", systemImage: "photo")
+                    }
+                    .accessibilityIdentifier("library.newEntry.photo")
                 } label: {
                     Label("New Entry", systemImage: "plus")
                 }
                 .accessibilityIdentifier("library.newEntry")
+            }
+        }
+    }
+
+    /// Makes a blank entry in this journal and opens it with `start`.
+    private func createEntry(_ start: EntryStart) {
+        Task {
+            if let captureID = await model.createBlankEntry(journalID: journal?.id) {
+                onCreateEntry(captureID, start)
+            } else {
+                createEntryFailed = true
             }
         }
     }

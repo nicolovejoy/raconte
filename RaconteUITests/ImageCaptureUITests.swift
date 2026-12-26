@@ -58,28 +58,78 @@ final class ImageCaptureUITests: XCTestCase {
         }
     }
 
-    // MARK: - Blank-entry creation
+    // MARK: - New Entry
 
-    /// "+ New entry" (design doc decision 4): mints a blank entry and routes straight
-    /// to its (mostly empty) detail screen — no picker-first flow.
-    func testNewEntryCreatesABlankEntryAndLandsOnItsDetailScreen() {
+    /// The + is a menu: Write above Photo.
+    func testTheNewEntryMenuOffersWriteThenPhoto() {
         let app = launchApp()
-        openCapture(app)                    // #108: launch now lands on Home
-        XCTAssertTrue(app.buttons["capture.record"].firstMatch.waitForExistence(timeout: 30),
-                      "capture screen never appeared after openCapture")
-
         openPlace(app, "sidebar.allEntries")
 
         let newEntry = app.buttons["library.newEntry"].firstMatch
-        XCTAssertTrue(newEntry.waitForExistence(timeout: 15),
-                      "the library screen must offer a + New entry toolbar action")
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "the library screen offers no New Entry")
         press(newEntry)
 
-        // A blank entry has no audio and no words, so its Write button is what proves
-        // this landed on the fresh entry's detail screen.
-        let write = app.buttons["detail.writeInvite.button"].firstMatch
-        XCTAssertTrue(write.waitForExistence(timeout: 15),
-                      "+ New entry did not land on a fresh entry's detail screen")
+        let write = app.buttons["library.newEntry.write"].firstMatch
+        let photo = app.buttons["library.newEntry.photo"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 10), "the New Entry menu offers no Write")
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "the New Entry menu offers no Photo")
+        XCTAssertLessThan(write.frame.midY, photo.frame.midY, "Write must come above Photo")
+    }
+
+    /// New Entry > Photo makes an entry and opens the image picker over its screen. Leaving
+    /// the picker with no photo keeps nothing: the owner is back on an empty list.
+    func testNewPhotoEntryOpensThePickerAndCancellingKeepsNothing() {
+        let app = launchApp()
+        openPlace(app, "sidebar.allEntries")
+
+        let newEntry = app.buttons["library.newEntry"].firstMatch
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "the library screen offers no New Entry")
+        press(newEntry)
+        let photo = app.buttons["library.newEntry.photo"].firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "the New Entry menu offers no Photo")
+        press(photo)
+
+        let choosePhoto = app.buttons["imageCapture.choosePhoto"].firstMatch
+        XCTAssertTrue(choosePhoto.waitForExistence(timeout: 15),
+                      "New Entry > Photo did not open the image picker sheet")
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 15))
+        press(cancel)
+
+        waitUntil(25, "cancelling the picker did not land back on the list") {
+            newEntry.exists && newEntry.isHittable
+        }
+        let rows = app.descendants(matching: .any).matching(identifier: "library.entryLink")
+        waitUntil(20, "the untouched photo entry is still listed (\(rows.count) rows)") {
+            rows.count == 0
+        }
+        XCTAssertFalse(app.descendants(matching: .any)
+                        .matching(identifier: "entry.unavailable").firstMatch.exists,
+                       "the owner was left on the gone-entry page")
+    }
+
+    /// An entry that survives leaving it: New Entry > Write, one typed character, Done. Ends
+    /// on the entry's screen.
+    private func openAKeptEntry(_ app: XCUIApplication) {
+        openPlace(app, "sidebar.allEntries")
+        let newEntry = app.buttons["library.newEntry"].firstMatch
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "the library screen offers no New Entry")
+        press(newEntry)
+        let write = app.buttons["library.newEntry.write"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 10), "the New Entry menu offers no Write")
+        press(write)
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "Write did not open the editor")
+        app.typeText("x")
+        waitUntil(10, "the typed character never reached the text") {
+            textView.value as? String == "x"
+        }
+        let done = app.buttons["editor.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button in the editor")
+        press(done)
+        XCTAssertTrue(app.buttons["detail.moreButton"].firstMatch.waitForExistence(timeout: 15),
+                      "Done did not land on the new entry's screen")
     }
 
     // MARK: - Image add (picker precedent)
@@ -89,14 +139,7 @@ final class ImageCaptureUITests: XCTestCase {
     /// "Capture Image…" button and is dismissible, without driving an actual pick.
     func testCapturingAnImageOpensTheRealPickerSheet() {
         let app = launchApp()
-        openCapture(app)                    // #108: launch now lands on Home
-        XCTAssertTrue(app.buttons["capture.record"].firstMatch.waitForExistence(timeout: 30),
-                      "capture screen never appeared after openCapture")
-
-        openPlace(app, "sidebar.allEntries")
-        let newEntry = app.buttons["library.newEntry"].firstMatch
-        XCTAssertTrue(newEntry.waitForExistence(timeout: 15))
-        press(newEntry)
+        openAKeptEntry(app)
 
         // Task 6 (#55): "Add Image…" moved from an in-body button to a row in the `⋯`
         // info sheet.
@@ -198,6 +241,63 @@ final class ImageCaptureUITests: XCTestCase {
         waitUntil(20, "the library row's thumbnail did not disappear after the image was removed") {
             entryLinkAfterRemoval.exists && !entryLinkAfterRemoval.label.contains("Entry photo")
         }
+    }
+
+    /// An entry opened from the list is never discarded, even when it is empty. The seeded
+    /// entry has no audio and no words; once its photo is removed nothing is in it. Write,
+    /// then Done with nothing typed, must leave it on screen and in the list: only an entry
+    /// New Entry just made may be thrown away.
+    func testAnEmptyEntryOpenedFromTheListSurvivesWriteAndDone() {
+        let app = launchApp(seedImageEntry: true)
+        openPlace(app, "sidebar.allEntries")
+
+        let entryLink = app.descendants(matching: .any)
+            .matching(identifier: "library.entryLink").firstMatch
+        XCTAssertTrue(entryLink.waitForExistence(timeout: 20), "the seeded entry is not listed")
+        press(entryLink)
+
+        let stripThumbnail = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'entryDetail.images.thumbnail.'"))
+            .firstMatch
+        XCTAssertTrue(stripThumbnail.waitForExistence(timeout: 15),
+                      "the entry detail screen never showed the seeded image in its strip")
+        press(stripThumbnail)
+        let remove = app.buttons["entryDetail.images.remove"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 15),
+                      "the full-screen viewer must offer a Remove action")
+        press(remove)
+        let confirmRemove = app.buttons.matching(NSPredicate(
+            format: "label == 'Remove' AND identifier != 'entryDetail.images.remove'")).firstMatch
+        XCTAssertTrue(confirmRemove.waitForExistence(timeout: 15),
+                      "removing an image must confirm before deleting")
+        press(confirmRemove)
+        waitUntil(15, "the entry detail screen still shows an images strip after removal") {
+            !app.descendants(matching: .any)
+                .matching(identifier: "entryDetail.images.strip").firstMatch.exists
+        }
+
+        let write = app.buttons["detail.writeInvite.button"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 15), "the empty entry offers no Write")
+        press(write)
+        XCTAssertTrue(app.textViews["editor.text"].firstMatch.waitForExistence(timeout: 15),
+                      "Write did not open the editor")
+        let done = app.buttons["editor.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button in the editor")
+        press(done)
+
+        let more = app.buttons["detail.moreButton"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "Done did not land on the entry's screen")
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        XCTAssertTrue(more.exists, "the entry's screen closed after Done: the entry was discarded")
+
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 15), "no way back from the entry detail screen")
+        press(back)
+        openPlace(app, "sidebar.allEntries")
+        let rows = app.descendants(matching: .any).matching(identifier: "library.entryLink")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20),
+                      "the empty entry opened from the list is no longer listed")
+        XCTAssertEqual(rows.count, 1, "All Entries should still list the one seeded entry")
     }
 
     // MARK: - #121 crop + rotate

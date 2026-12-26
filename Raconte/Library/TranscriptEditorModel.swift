@@ -644,6 +644,15 @@ final class TranscriptEditorModel {
     static let structureHelp =
         "A blank line starts a paragraph. LN: or BN: at the start of a paragraph sets the voice."
 
+    /// The grey line over an empty editor.
+    static let startPrompt = "Start typing"
+
+    /// True only for the empty string. A lone space or newline is a typed character the
+    /// prompt would sit on top of.
+    static func showsStartPrompt(text: String) -> Bool {
+        text.isEmpty
+    }
+
     /// The read-only sentence for each refusal. One place, so the editor and any later
     /// surface (Task 8's history panel) cannot drift on what a state means.
     static func readOnlySentence(_ editability: EntryChainSnapshot.Editability) -> String {

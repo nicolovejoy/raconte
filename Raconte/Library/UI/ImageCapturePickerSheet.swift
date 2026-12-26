@@ -90,7 +90,10 @@ struct ImageCapturePickerSheet: View {
             .navigationTitle("Capture Image")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
+                    // Held while a pick is between its framing cover and the end of its
+                    // write: closing now could let the screen discard a new entry under it.
                     Button(batch.dismissButtonTitle) { dismiss() }
+                        .disabled(framingQueue.inFlight > 0)
                         .accessibilityIdentifier("imageCapture.dismiss")
                 }
             }
@@ -98,6 +101,7 @@ struct ImageCapturePickerSheet: View {
                 Button("OK", role: .cancel) {}
             }
         }
+        .interactiveDismissDisabled(framingQueue.inFlight > 0)
         .framingPresentation(item: $framingQueue.headBinding) { item, framing in
             Task { await resolveHead(item, framing: framing) }
         } onCancel: { item in

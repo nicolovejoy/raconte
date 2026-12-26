@@ -1762,6 +1762,19 @@ final class TranscriptEditorModelTests: XCTestCase {
         XCTAssertEqual(TranscriptEditorModel.structureHelp,
                        "A blank line starts a paragraph. LN: or BN: at the start of a paragraph sets the voice.")
     }
+
+    func testStartPromptIsTheSpecCopy() {
+        XCTAssertEqual(TranscriptEditorModel.startPrompt, "Start typing")
+    }
+
+    /// Only the empty string shows the prompt: a lone space or newline is a typed
+    /// character, and the prompt would sit on top of it.
+    func testStartPromptShowsOnlyForTheEmptyText() {
+        XCTAssertTrue(TranscriptEditorModel.showsStartPrompt(text: ""))
+        XCTAssertFalse(TranscriptEditorModel.showsStartPrompt(text: " "))
+        XCTAssertFalse(TranscriptEditorModel.showsStartPrompt(text: "\n"))
+        XCTAssertFalse(TranscriptEditorModel.showsStartPrompt(text: "a"))
+    }
 }
 
 // MARK: - Doubles

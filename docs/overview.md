@@ -156,9 +156,13 @@ with a grade:
 An edit can only lower the grade. One ruled exception: retyping a whole word
 ("Ellen" to "LN") keeps that word's own frames.
 
-**Typed entries.** An entry that never had audio (the library's New Entry
-button makes one) can be given its words by typing: its screen offers Write,
-and the editor saves the text as the entry's first revision, a `userEdit` with
+**Typed entries.** The library's New Entry is a menu of Write and Photo. Each
+makes an entry that never had audio. Write opens its editor; Photo opens its
+screen with the image picker up. A new entry left with nothing in it (no words
+when the editor closes, no photo when that first picker closes) is not kept:
+it is deleted for good, with no Trash row. An existing entry that never had
+audio can be given its words by typing: its screen offers Write, and the
+editor saves the text as the entry's first revision, a `userEdit` with
 no parent, flagged `textStructure`. "Never had audio" means a finalized
 manifest with zero frames, no final audio file and no live transcript log. An
 entry with audio and no transcript stays read-only. Lists label an audio-less

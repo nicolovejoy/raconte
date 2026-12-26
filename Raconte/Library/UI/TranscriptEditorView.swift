@@ -30,6 +30,9 @@ struct TranscriptEditorView: View {
     let images: [ImageSidecar]
     /// Where the photos are scrolled to, shared with the entry screen underneath.
     @Binding var photoPlace: PhotoColumnPlace?
+    /// True for an entry New Entry just made: closing the editor with nothing in the entry
+    /// deletes it. A plain value from the entry screen, never a callback into it.
+    let discardsIfUntouched: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var textFocused: Bool
@@ -96,7 +99,16 @@ struct TranscriptEditorView: View {
             // screen still alive to show an alert — reports it. This view is being removed;
             // it has nowhere to render a failure itself, which is precisely why the model
             // owns `unreportedSaveFailure` rather than this call owning the answer.
-            Task { await model.finishIfNeeded() }
+            //
+            // A sidebar click pops this screen and the entry screen together, and the entry
+            // screen's close handler may then never run, so the untouched-entry discard is
+            // asked for here too, after a save that went through.
+            Task {
+                let saved = await model.finishIfNeeded()
+                if saved && discardsIfUntouched {
+                    await library.discardUntouchedEntry(captureID)
+                }
+            }
         }
         // Leaving `.active` is one of the three flush triggers (§12.1), alongside the
         // debounce firing and Done. It is a flush, never a close: only `done()` and the
@@ -218,9 +230,28 @@ struct TranscriptEditorView: View {
                 .findNavigator(isPresented: $findShown)
                 .focused($textFocused)
                 .defaultFocus($textFocused, true)
+                // The text view does not exist while the model loads, so `defaultFocus`
+                // alone has nothing to land on; ask again once editing begins. Not on a
+                // recovery from a failed save: the text view never went away, and the
+                // owner may be typing in the Find bar.
+                .onChange(of: model.state, initial: true) { old, state in
+                    if case .failed = old { return }
+                    if state == .editing { textFocused = true }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("editor.text")
                 .onChange(of: model.text) { _, _ in model.textChanged() }
+                .overlay(alignment: .topLeading) {
+                    if TranscriptEditorModel.showsStartPrompt(text: model.text) {
+                        Text(TranscriptEditorModel.startPrompt)
+                            .font(TypeRole.reading.font)
+                            .foregroundStyle(InkTone.inkSecondary.color)
+                            .padding(.leading, Self.startPromptLeading)
+                            .padding(.top, Self.startPromptTop)
+                            .allowsHitTesting(false)
+                            .accessibilityIdentifier("editor.startPrompt")
+                    }
+                }
 
             Text("Every version is kept. Earlier ones stay in this entry’s history.")
                 .font(TypeRole.label.font)
@@ -231,6 +262,20 @@ struct TranscriptEditorView: View {
         .frame(maxWidth: 720)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    // MARK: - Start prompt
+
+    /// Where the text view puts its first typed character, so the prompt's first glyph
+    /// lands on it. The text views' own insets differ: UIKit pads the top by its 8 pt
+    /// container inset, AppKit's text view starts at the top edge; both pad the leading
+    /// edge by the 5 pt line-fragment padding.
+    #if os(iOS)
+    private static let startPromptLeading: CGFloat = 5
+    private static let startPromptTop: CGFloat = 8
+    #else
+    private static let startPromptLeading: CGFloat = 5
+    private static let startPromptTop: CGFloat = 0
+    #endif
 
     // MARK: - Read-only
 

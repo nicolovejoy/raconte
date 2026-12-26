@@ -33,6 +33,15 @@ final class TranscriptEditorUITests: XCTestCase {
         #endif
     }
 
+    /// New Entry is a menu: pick one of its items once it has opened.
+    private func chooseFromNewEntry(_ app: XCUIApplication, _ identifier: String,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let item = app.buttons[identifier].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "the New Entry menu has no \(identifier)",
+                      file: file, line: line)
+        press(item)
+    }
+
     private func waitUntil(_ timeout: TimeInterval = 20, _ message: String,
                            file: StaticString = #filePath, line: UInt = #line,
                            _ predicate: () -> Bool) {
@@ -73,9 +82,31 @@ final class TranscriptEditorUITests: XCTestCase {
         }
     }
 
-    /// Typed entries: New Entry, Write, type, Done. The entry screen shows the words and
-    /// no longer offers Write, and the library row says the entry was typed. Launched
-    /// without the seed so the only row is the new entry.
+    /// The editor takes the keyboard by itself: typing straight after it opens, with no tap
+    /// in the text, lands in the text.
+    func testTheEditorOpensWithTheCaretInTheText() throws {
+        let app = launchApp()
+        openSeededEntry(app)
+
+        let edit = app.buttons["detail.toolbarEdit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "no Edit button on the entry screen")
+        press(edit)
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        waitUntil(15, "editor never loaded the current text") {
+            textView.value as? String == "the machine heard these words"
+        }
+        app.typeText(" caret")
+        waitUntil(10, "typing without a tap never reached the text") {
+            (textView.value as? String)?.contains("caret") == true
+        }
+    }
+
+    /// Typed entries: New Entry > Write opens the editor with the prompt showing and the caret in the
+    /// text; type, Done. The entry screen shows the words and does not offer Write, and the
+    /// library row says the entry was typed. Launched without the seed so the only row is
+    /// the new entry.
     func testTypingIntoANewEntryMakesItsWords() throws {
         let app = launchApp(seedEntry: false)
         openPlace(app, "sidebar.allEntries")
@@ -83,15 +114,14 @@ final class TranscriptEditorUITests: XCTestCase {
         let newEntry = app.buttons["library.newEntry"].firstMatch
         XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "no New Entry button")
         press(newEntry)
-
-        let write = app.buttons["detail.writeInvite.button"].firstMatch
-        XCTAssertTrue(write.waitForExistence(timeout: 15), "a new entry offers no Write button")
-        press(write)
+        chooseFromNewEntry(app, "library.newEntry.write")
 
         let textView = app.textViews["editor.text"].firstMatch
-        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
-        press(textView)
-        textView.typeText("First line")
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "New Entry did not open the editor")
+        XCTAssertTrue(app.staticTexts["editor.startPrompt"].firstMatch.waitForExistence(timeout: 15),
+                      "the new entry's editor shows no Start typing prompt")
+        // No tap in the text: the caret is already there.
+        app.typeText("First line")
 
         let done = app.buttons["editor.done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button")
@@ -100,7 +130,8 @@ final class TranscriptEditorUITests: XCTestCase {
         waitUntil(25, "the entry screen never showed the typed words") {
             entryTranscriptText(app)?.contains("First line") == true
         }
-        XCTAssertFalse(write.exists, "Write still offered on an entry that has words")
+        XCTAssertFalse(app.buttons["detail.writeInvite.button"].firstMatch.exists,
+                       "Write still offered on an entry that has words")
 
         openPlace(app, "sidebar.allEntries")
         // Not a direct `library.row.origin` query: `library.entryLink` is a NavigationLink,
@@ -110,6 +141,117 @@ final class TranscriptEditorUITests: XCTestCase {
         waitUntil(15, "the row does not say Typed: \(row.label)") {
             row.label.contains("Typed")
         }
+    }
+
+    /// An empty editor says "Start typing"; the first character takes the prompt away.
+    func testAnEmptyEditorShowsStartTypingUntilTheFirstCharacter() throws {
+        let app = launchApp(seedEntry: false)
+        openPlace(app, "sidebar.allEntries")
+
+        let newEntry = app.buttons["library.newEntry"].firstMatch
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "no New Entry button")
+        press(newEntry)
+        chooseFromNewEntry(app, "library.newEntry.write")
+
+        let prompt = app.staticTexts["editor.startPrompt"].firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 15), "an empty editor shows no prompt")
+        XCTAssertEqual(prompt.label, "Start typing")
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never appeared")
+        textView.typeText("a")
+        waitUntil(10, "the prompt stayed after the first character") {
+            !prompt.exists
+        }
+    }
+
+    /// New Entry, then Done with nothing typed: no entry is left behind, in the library or
+    /// in the Trash, and the owner is back on the list.
+    func testLeavingANewEntryEmptyKeepsNothing() throws {
+        let app = launchApp(seedEntry: false)
+        openPlace(app, "sidebar.allEntries")
+
+        let newEntry = app.buttons["library.newEntry"].firstMatch
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "no New Entry button")
+        press(newEntry)
+        chooseFromNewEntry(app, "library.newEntry.write")
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "New Entry did not open the editor")
+        let done = app.buttons["editor.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button")
+        press(done)
+
+        waitUntil(25, "an empty Done did not land back on the list") {
+            newEntry.exists && newEntry.isHittable
+        }
+        let rows = app.descendants(matching: .any).matching(identifier: "library.entryLink")
+        waitUntil(20, "the untouched entry is still listed (\(rows.count) rows)") {
+            rows.count == 0
+        }
+        XCTAssertFalse(app.descendants(matching: .any)
+                        .matching(identifier: "entry.unavailable").firstMatch.exists,
+                       "the owner was left on the gone-entry page")
+
+        openPlace(app, "sidebar.trash")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "trash.empty")
+                        .firstMatch.waitForExistence(timeout: 20),
+                      "the Trash is not empty after an untouched entry was left")
+        XCTAssertEqual(app.staticTexts.matching(identifier: "trash.row.remaining").count, 0,
+                       "the untouched entry went to the Trash")
+    }
+
+    /// An entry that already has words is never discarded, even when an edit empties it:
+    /// only an entry New Entry just made, with nothing in it, is thrown away.
+    func testAnExistingEmptyEntrySurvivesAnEmptyEdit() throws {
+        let app = launchApp(seedEntry: false)
+        openPlace(app, "sidebar.allEntries")
+
+        let newEntry = app.buttons["library.newEntry"].firstMatch
+        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "no New Entry button")
+        press(newEntry)
+        chooseFromNewEntry(app, "library.newEntry.write")
+
+        let textView = app.textViews["editor.text"].firstMatch
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "New Entry did not open the editor")
+        app.typeText("x")
+        waitUntil(10, "the typed character never reached the text") {
+            textView.value as? String == "x"
+        }
+        let done = app.buttons["editor.done"].firstMatch
+        press(done)
+        waitUntil(25, "the entry screen never showed the typed word") {
+            entryTranscriptText(app)?.contains("x") == true
+        }
+
+        let edit = app.buttons["detail.toolbarEdit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "no Edit button on the entry screen")
+        press(edit)
+        XCTAssertTrue(textView.waitForExistence(timeout: 15), "editor never reopened")
+        waitUntil(15, "the editor never loaded the entry's word") {
+            textView.value as? String == "x"
+        }
+        app.typeText(XCUIKeyboardKey.delete.rawValue)
+        waitUntil(10, "the text never emptied") {
+            app.staticTexts["editor.startPrompt"].firstMatch.exists
+        }
+        let doneAgain = app.buttons["editor.done"].firstMatch
+        XCTAssertTrue(doneAgain.waitForExistence(timeout: 10), "no Done button")
+        press(doneAgain)
+
+        let more = app.buttons["detail.moreButton"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 20), "the entry screen did not come back")
+        // Still there a moment later: a discard would pop the screen after the save.
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        XCTAssertTrue(more.exists, "the entry screen was dismissed after an empty edit")
+
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "no way back from the entry screen")
+        press(back)
+        openPlace(app, "sidebar.allEntries")
+        let rows = app.descendants(matching: .any).matching(identifier: "library.entryLink")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20), "the entry was discarded")
+        XCTAssertEqual(rows.count, 1)
     }
 
     private func openSeededEntry(_ app: XCUIApplication) {

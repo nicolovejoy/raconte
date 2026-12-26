@@ -12,10 +12,20 @@ extension View {
     /// Presents the system picker for `source` directly, runs every pick through the
     /// framing step, and hands each result to `onPick`. `onPick` returns false when the
     /// bytes did not take.
+    ///
+    /// `onFinish` runs once a presentation is over: the chooser was cancelled or failed,
+    /// nothing it returned could be read, or every pick has been through `onPick`. It never
+    /// runs while a pick is still on its way, which `isPresented` going false cannot say:
+    /// the chooser closes before its files are read and framed. Nor while "Couldn't Use That
+    /// Photo" is up or waiting to go up: it runs after the owner dismisses it
+    /// (`PickFinishGate`). Once per presentation. Only `.files` reports a cancel;
+    /// `.photoLibrary` calls `onFinish` only after a pick.
     func directImagePick(isPresented: Binding<Bool>,
                          source: DirectImagePickSource,
-                         onPick: @escaping (Data, UTType) async -> Bool) -> some View {
-        modifier(DirectImagePickModifier(isPresented: isPresented, source: source, onPick: onPick))
+                         onPick: @escaping (Data, UTType) async -> Bool,
+                         onFinish: (() -> Void)? = nil) -> some View {
+        modifier(DirectImagePickModifier(isPresented: isPresented, source: source, onPick: onPick,
+                                         onFinish: onFinish))
     }
 }
 
@@ -31,24 +41,27 @@ private struct DirectImagePickModifier: ViewModifier {
     @Binding var isPresented: Bool
     let source: DirectImagePickSource
     let onPick: (Data, UTType) async -> Bool
+    let onFinish: (() -> Void)?
 
     @State private var photosPickerItem: PhotosPickerItem?
     @State private var pickError = false
     @State private var framingQueue = PendingFramingQueue()
     @State private var framingError = CameraErrorRelay()
     @State private var loadedPicks: [PendingFramingItem] = []
+    @State private var finishGate = PickFinishGate()
 
     func body(content: Content) -> some View {
         content
             .fileImporter(isPresented: presented(for: .files), allowedContentTypes: [.image],
-                          allowsMultipleSelection: true) { result in
+                          allowsMultipleSelection: true, onCompletion: { result in
                 switch result {
                 case .failure:
-                    pickError = true
+                    raisePickError()
+                    presentationOver()
                 case .success(let urls):
                     Task { await enqueueFileURLs(urls) }
                 }
-            }
+            }, onCancellation: { presentationOver() })
             .photosPicker(isPresented: presented(for: .photoLibrary), selection: $photosPickerItem,
                           matching: .images)
             .onChange(of: photosPickerItem) { _, newValue in
@@ -58,7 +71,7 @@ private struct DirectImagePickModifier: ViewModifier {
                 Task { await enqueuePhotosPickerItem(newValue) }
             }
             .onChange(of: isPresented) { _, shown in
-                if !shown { flushLoadedPicks() }
+                if shown { finishGate.presentationStarted() } else { flushLoadedPicks() }
             }
             .framingPresentation(item: $framingQueue.headBinding) { item, framing in
                 Task { await resolveHead(item, framing: framing) }
@@ -67,7 +80,9 @@ private struct DirectImagePickModifier: ViewModifier {
             } onDismiss: {
                 // An A->B item swap may fire onDismiss on iOS; only the final dismissal counts.
                 guard framingQueue.head == nil else { return }
-                if framingError.coverDismissed() { pickError = true }
+                let raised = framingError.coverDismissed()
+                if raised { pickError = true }
+                if finishGate.parkedResolved(raised: raised) { onFinish?() }
             }
             .onChange(of: framingQueue.head?.id) { old, new in
                 if old == nil, new != nil { framingError.cameraPresented() }
@@ -75,6 +90,26 @@ private struct DirectImagePickModifier: ViewModifier {
             .alert("Couldn’t Use That Photo", isPresented: $pickError) {
                 Button("OK", role: .cancel) {}
             }
+            .onChange(of: pickError) { _, shown in
+                if !shown, finishGate.alertDismissed() { onFinish?() }
+            }
+    }
+
+    /// Raises "Couldn't Use That Photo" and holds `onFinish` until it is dismissed.
+    private func raisePickError() {
+        finishGate.alertRaised()
+        pickError = true
+    }
+
+    /// Raises the alert for a failed add now if the framing cover is down, or parks it for
+    /// the cover's dismissal; either way `onFinish` waits for it.
+    private func addFailed() {
+        if framingError.addFailed() { raisePickError() } else { finishGate.failureParked() }
+    }
+
+    /// Nothing more will come from this presentation.
+    private func presentationOver() {
+        if finishGate.presentationOver() { onFinish?() }
     }
 
     /// `isPresented` for the picker matching `source`; the other picker never presents.
@@ -100,8 +135,9 @@ private struct DirectImagePickModifier: ViewModifier {
         let (data, type) = await Task.detached { PendingFramingQueue.resolve(item, framing: framing) }.value
         let landed = await onPick(data, type)
         framingQueue.finishResolving(item, landed: landed)
-        if framingQueue.libraryBatchIsOver, framingQueue.closeLibraryBatch(), framingError.addFailed() {
-            pickError = true
+        if framingQueue.libraryBatchIsOver {
+            if framingQueue.closeLibraryBatch() { addFailed() }
+            presentationOver()
         }
     }
 
@@ -136,7 +172,8 @@ private struct DirectImagePickModifier: ViewModifier {
     /// load is remembered for the batch's close.
     private func enqueue(_ loaded: [PendingFramingItem], anyFailed: Bool) {
         if loaded.isEmpty {
-            if anyFailed, framingError.addFailed() { pickError = true }
+            if anyFailed { addFailed() }
+            presentationOver()
             return
         }
         if anyFailed { framingQueue.recordLibraryLoadFailure() }

@@ -8,4 +8,16 @@ final class EntryInfoSheetTests: XCTestCase {
         XCTAssertTrue(subtitle.contains(CaptureCoordinator.formatDuration(161)))
         XCTAssertTrue(subtitle.contains(date.formatted(date: .abbreviated, time: .shortened)))
     }
+
+    func testAReadOnlySheetOffersOnlyCopy() {
+        XCTAssertEqual(EntryInfoSheet.rows(readOnly: true, canCopy: true), [.copyTranscript])
+        XCTAssertEqual(EntryInfoSheet.rows(readOnly: true, canCopy: false), [])
+    }
+
+    func testAnEditableSheetKeepsEveryRowInOrder() {
+        XCTAssertEqual(EntryInfoSheet.rows(readOnly: false, canCopy: true),
+                       [.journal, .backdate, .addImage, .editTranscript, .copyTranscript, .revisionHistory, .trash])
+        XCTAssertEqual(EntryInfoSheet.rows(readOnly: false, canCopy: false),
+                       [.journal, .backdate, .addImage, .editTranscript, .revisionHistory, .trash])
+    }
 }

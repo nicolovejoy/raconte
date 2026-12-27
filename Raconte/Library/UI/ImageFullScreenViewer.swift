@@ -28,6 +28,8 @@ struct ImageFullScreenViewer: View {
     /// #121: replace `sidecar`'s bytes with the framed `Data` — the caller runs
     /// `LibraryScreenModel.replaceImage`. false → the viewer alerts and stays up.
     let onReplace: (ImageSidecar, Data) async -> Bool
+    /// A trashed entry's photos are looked at only: no Crop, Remove or Replace.
+    var readOnly: Bool = false
 
     @Environment(\.dismiss) private var dismiss
     @State private var showingRemoveConfirmation = false
@@ -94,15 +96,17 @@ struct ImageFullScreenViewer: View {
                         .accessibilityIdentifier("entryDetail.images.viewer.next")
                 }
                 #endif
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Crop", systemImage: "crop") { beginCrop() }
-                        .disabled(images.isEmpty || removing || loadingCrop || cropping != nil)
-                        .accessibilityIdentifier("entryDetail.images.crop")
-                }
-                ToolbarItem(placement: .destructiveAction) {
-                    Button("Remove", role: .destructive) { showingRemoveConfirmation = true }
-                        .disabled(images.isEmpty || removing)
-                        .accessibilityIdentifier("entryDetail.images.remove")
+                if !readOnly {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Crop", systemImage: "crop") { beginCrop() }
+                            .disabled(images.isEmpty || removing || loadingCrop || cropping != nil)
+                            .accessibilityIdentifier("entryDetail.images.crop")
+                    }
+                    ToolbarItem(placement: .destructiveAction) {
+                        Button("Remove", role: .destructive) { showingRemoveConfirmation = true }
+                            .disabled(images.isEmpty || removing)
+                            .accessibilityIdentifier("entryDetail.images.remove")
+                    }
                 }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }

@@ -42,6 +42,9 @@ struct EntryDetailView: View {
     let start: EntryStart
 
     @State private var item: EntryListItem
+    /// A trashed entry can be read, played and copied from, and nothing on this screen
+    /// changes it. Restore is on the Trash row.
+    private var readOnly: Bool { item.isTrashed }
     @State private var playback: CapturePlayback?
     @State private var transcript = EntryTranscript(state: .absent, text: nil, degradations: [])
     /// #194: the matches of `highlight` in the loaded transcript and which one is current.
@@ -104,6 +107,8 @@ struct EntryDetailView: View {
     /// directly (#210, `showingDirectImagePick`); `ImagePickRoute.captureImage` picks which.
     @State private var showingImagePicker = false
     @State private var showingDirectImagePick = false
+    /// The direct pick's framing step or its failure alert is up.
+    @State private var directPickCovering = false
     @State private var showingImageViewer = false
     @State private var viewerIndex = 0
     /// The reading area's own width, for `EditorPhotoRule`: the same measure the editor uses,
@@ -197,7 +202,7 @@ struct EntryDetailView: View {
         // either way.
         .onDrop(of: [.image], isTargeted: $imageDropTargeted, perform: handleImageProviders)
         .overlay {
-            if imageDropTargeted {
+            if imageDropTargeted && !readOnly {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(Color.accentColor, lineWidth: 3)
                     .allowsHitTesting(false)
@@ -219,19 +224,22 @@ struct EntryDetailView: View {
             _ = handleImageProviders(providers)
         }
         #endif
+        .onEscape(enabled: isOnTop) { dismiss() }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
             ToolbarItem(placement: .principal) { navigationTitleView }
             // One tap from reading to editing: the find-and-edit path out of Search (#219).
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showingEditor = true
-                } label: {
-                    Label("Edit Transcript", systemImage: "pencil")
+            if !readOnly {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showingEditor = true
+                    } label: {
+                        Label("Edit Transcript", systemImage: "pencil")
+                    }
+                    .accessibilityIdentifier("detail.toolbarEdit")
                 }
-                .accessibilityIdentifier("detail.toolbarEdit")
             }
             // Task 5 (#55): the `⋯` sheet — placed before the paging chevrons so it
             // reads leading-to-trailing as "more about this entry, then page".
@@ -278,7 +286,7 @@ struct EntryDetailView: View {
         // reopening either.
         .task {
             guard !startApplied else { return }
-            switch start {
+            switch readOnly ? .reading : start {
             case .reading:
                 return
             case .writing:
@@ -338,6 +346,7 @@ struct EntryDetailView: View {
         .sheet(isPresented: $showingInfoSheet, onDismiss: performPendingInfoAction) {
             EntryInfoSheet(
                 item: item,
+                readOnly: readOnly,
                 onJournal: { pendingInfoAction = .journal; showingInfoSheet = false },
                 onBackdate: { pendingInfoAction = .backdate; showingInfoSheet = false },
                 onAddImage: { pendingInfoAction = .addImage; showingInfoSheet = false },
@@ -360,7 +369,7 @@ struct EntryDetailView: View {
             await addPickedImage(data: data, type: type)
         } onFinish: {
             startPickerClosed()
-        }
+        } onCoveringChange: { directPickCovering = $0 }
         // `fullScreenCover` doesn't exist on macOS — a large `.sheet` is this
         // platform's equivalent "full-screen" presentation for the viewer.
         #if os(iOS)
@@ -398,6 +407,16 @@ struct EntryDetailView: View {
         .alert("Couldn’t Use That Photo", isPresented: $imageAddFailed) {
             Button("OK", role: .cancel) {}
         }
+    }
+
+    /// Nothing is pushed over or presented over this screen, so Esc is this screen's. A new
+    /// sheet, alert, cover or push on this screen belongs in this list.
+    private var isOnTop: Bool {
+        let covered = showingEditor || showingRevisionHistory || showingInfoSheet
+            || metadata.isPresenting || showingImagePicker || showingDirectImagePick
+            || directPickCovering || showingImageViewer || showingTrashConfirmation
+        let alerting = trashFailed || editSaveFailed || imageAddFailed
+        return !covered && !alerting
     }
 
     /// The scrolling column. Out of `body` so the `ScrollViewReader` around it stays
@@ -444,6 +463,13 @@ struct EntryDetailView: View {
                         .font(TypeRole.body.font)
                         .foregroundStyle(InkTone.inkSecondary.color)
                         .accessibilityIdentifier("detail.outOfSpan")
+                }
+
+                if readOnly {
+                    Text("In the Trash. Restore it to make changes.")
+                        .font(TypeRole.footnote.font)
+                        .foregroundStyle(InkTone.inkSecondary.color)
+                        .accessibilityIdentifier("detail.trashedNotice")
                 }
 
                 // Task 6 (#55): images strip first (only when non-empty), transcript
@@ -637,7 +663,7 @@ struct EntryDetailView: View {
     @ViewBuilder
     private var navigationTitleView: some View {
         let text = Self.navigationTitleText(for: item)
-        if item.isBackdated {
+        if item.isBackdated && !readOnly {
             Text(text)
                 .font(TypeRole.headline.font)
                 .contentShape(Rectangle())
@@ -816,6 +842,11 @@ struct EntryDetailView: View {
                 .font(TypeRole.secondary.font)
                 .foregroundStyle(InkTone.inkSecondary.color)
                 .accessibilityIdentifier("detail.journalMissing")
+        } else if readOnly {
+            Label("Unfiled", systemImage: "book.closed")
+                .font(TypeRole.secondary.font)
+                .foregroundStyle(InkTone.inkSecondary.color)
+                .accessibilityIdentifier("detail.journalUnfiled")
         } else {
             // A button, like the journal name above: an unfiled entry is filed from
             // here, through the same picker the editor and the info sheet open.
@@ -892,7 +923,9 @@ struct EntryDetailView: View {
     /// work — the same pure step `ImageDropSourceTests` pins directly — and
     /// `addPickedImage` above is the same write path `imagePickerSheet` already uses.
     private func handleImageProviders(_ providers: [NSItemProvider]) -> Bool {
-        guard providers.contains(where: { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }) else {
+        // A trashed entry takes no dropped or pasted photo.
+        guard !readOnly,
+              providers.contains(where: { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }) else {
             return false
         }
         Task {
@@ -914,7 +947,7 @@ struct EntryDetailView: View {
             let ok = await model.replaceImage(captureID, imageID: sidecar.id, data: data)
             if ok { await refresh() }
             return ok
-        })
+        }, readOnly: readOnly)
     }
 
     // MARK: - Transcript
@@ -965,17 +998,19 @@ struct EntryDetailView: View {
     }
 
     /// An entry with no audio and no words: a Write button that opens the editor, the
-    /// same state the toolbar pencil sets.
+    /// same state the toolbar pencil sets. A trashed entry gets no Write button.
     private var writeInviteSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("No words yet.")
                 .font(TypeRole.body.font)
                 .foregroundStyle(InkTone.ink.color)
                 .accessibilityIdentifier("detail.writeInvite.text")
-            Button { showingEditor = true } label: {
-                Text("Write").font(TypeRole.body.font)
+            if !readOnly {
+                Button { showingEditor = true } label: {
+                    Text("Write").font(TypeRole.body.font)
+                }
+                .accessibilityIdentifier("detail.writeInvite.button")
             }
-            .accessibilityIdentifier("detail.writeInvite.button")
         }
     }
 

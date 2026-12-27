@@ -20,12 +20,17 @@ extension View {
     /// Photo" is up or waiting to go up: it runs after the owner dismisses it
     /// (`PickFinishGate`). Once per presentation. Only `.files` reports a cancel;
     /// `.photoLibrary` calls `onFinish` only after a pick.
+    ///
+    /// `onCoveringChange` reports whether the framing cover or that alert is over the
+    /// screen. Both outlast `isPresented`, so a screen that must know what is over it
+    /// needs both.
     func directImagePick(isPresented: Binding<Bool>,
                          source: DirectImagePickSource,
                          onPick: @escaping (Data, UTType) async -> Bool,
-                         onFinish: (() -> Void)? = nil) -> some View {
+                         onFinish: (() -> Void)? = nil,
+                         onCoveringChange: ((Bool) -> Void)? = nil) -> some View {
         modifier(DirectImagePickModifier(isPresented: isPresented, source: source, onPick: onPick,
-                                         onFinish: onFinish))
+                                         onFinish: onFinish, onCoveringChange: onCoveringChange))
     }
 }
 
@@ -42,6 +47,7 @@ private struct DirectImagePickModifier: ViewModifier {
     let source: DirectImagePickSource
     let onPick: (Data, UTType) async -> Bool
     let onFinish: (() -> Void)?
+    let onCoveringChange: ((Bool) -> Void)?
 
     @State private var photosPickerItem: PhotosPickerItem?
     @State private var pickError = false
@@ -86,6 +92,9 @@ private struct DirectImagePickModifier: ViewModifier {
             }
             .onChange(of: framingQueue.head?.id) { old, new in
                 if old == nil, new != nil { framingError.cameraPresented() }
+            }
+            .onChange(of: framingQueue.head != nil || pickError) { _, covering in
+                onCoveringChange?(covering)
             }
             .alert("Couldn’t Use That Photo", isPresented: $pickError) {
                 Button("OK", role: .cancel) {}

@@ -185,6 +185,58 @@ final class NavigationUITests: XCTestCase {
                       "selecting All Entries did not show the library screen in the detail column")
     }
 
+    /// The `List` drops a selection write of the value it already holds, so a click on the
+    /// selected row has to be heard by the row itself. iPad only: the sidebar has to be on
+    /// screen beside a pushed entry, which a collapsed iPhone stack never shows.
+    ///
+    /// iPadOS does write the same-value selection, so this passes without the row's
+    /// gesture and does not cover it. The Mac gesture is checked by hand.
+    func testTappingTheSelectedSidebarRowReturnsToItsList() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        // Landscape keeps both columns up. In portrait, reaching for the sidebar from a
+        // pushed entry can hit its Back button, which pops the entry and passes the test
+        // for the wrong reason.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+
+        let app = launchApp()
+        openCapture(app)                    // #108: launch now lands on Home
+        let record = recordButton(app)
+        XCTAssertTrue(record.waitForExistence(timeout: 15), "record button never appeared")
+        press(record)
+        waitUntil(10, "never entered recording") { record.label == "Stop" }
+        Thread.sleep(forTimeInterval: 1)
+        press(record)
+        finishReceipt(app)
+
+        openPlace(app, "sidebar.allEntries")
+        let link = app.descendants(matching: .any).matching(identifier: "library.entryLink").firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 15), "the recorded entry is not in All Entries")
+        press(link)
+        let entry = app.buttons["detail.moreButton"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 15), "the entry screen never opened")
+
+        // Tapped directly, not through `openPlace`: no reveal or Back step may run here.
+        let allEntriesRow = app.descendants(matching: .any)
+            .matching(identifier: "sidebar.allEntries").firstMatch
+        XCTAssertTrue(allEntriesRow.isHittable, "the sidebar is not beside the entry screen")
+        press(allEntriesRow)
+        XCTAssertTrue(entry.waitForNonExistence(timeout: 10),
+                      "tapping the selected sidebar row left the entry screen up")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "library.list")
+                        .firstMatch.waitForExistence(timeout: 15),
+                      "the list is not showing after returning from the entry")
+
+        // Another row, tapped with an entry still pushed, has to select.
+        press(link)
+        XCTAssertTrue(entry.waitForExistence(timeout: 15), "the entry screen never reopened")
+        let trashRow = app.descendants(matching: .any).matching(identifier: "sidebar.trash").firstMatch
+        press(trashRow)
+        XCTAssertTrue(app.navigationBars["Trash"].firstMatch.waitForExistence(timeout: 15),
+                      "a different sidebar row no longer selects with an entry pushed")
+        XCTAssertFalse(entry.exists, "the entry screen is still up over Trash")
+    }
+
     // MARK: - Design §3: the sidebar no longer hides the exits
 
     func testTheSidebarIsReachableWhileRecording() {

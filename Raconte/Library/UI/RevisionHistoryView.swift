@@ -5,6 +5,7 @@ import SwiftUI
 /// only layout.
 struct RevisionHistoryView: View {
     @Bindable var model: RevisionHistoryModel
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Group {
@@ -44,6 +45,7 @@ struct RevisionHistoryView: View {
                 }
             }
         }
+        .onEscape { dismiss() }
         .navigationTitle("Revision history")
         .task { await model.open() }
         .alert("Couldn’t revert", isPresented: Binding(

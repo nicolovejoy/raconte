@@ -57,6 +57,7 @@ struct ContentView: View {
                                     description: Text("This entry is no longer in the library. "
                                                       + "It may have been permanently deleted."))
                                 .accessibilityIdentifier("entry.unavailable")
+                                .onEscape { services.router.escape() }
                             }
                         case .journalEditor(let journalID):
                             JournalEditorView(model: services.library, journalID: journalID)
@@ -115,7 +116,7 @@ struct ContentView: View {
             }
         }
         // A deleted journal's place must not keep pointing at nothing forever — falls
-        // back to `.capture` rather than showing an empty list with no way out. Routed
+        // back to `.home` rather than showing an empty list with no way out. Routed
         // through `router.apply(_:)`, not a direct `router.place =` assignment (task
         // review, minor 3): a direct assignment would let a stale `detailPath` from
         // the deleted journal's place survive the fallback and push against a place it
@@ -127,7 +128,7 @@ struct ContentView: View {
         // journal the owner is mid-read in, with an `.entry` pushed on the path. Going
         // through `select` there would pop them straight out of the entry they were
         // reading. `PlaceRouting.reroute` carries the path decision: nothing pushed
-        // stays on `resolve`'s existing `.capture` fallback with an empty path;
+        // stays on `resolve`'s `.home` fallback with an empty path;
         // something pushed reroutes to `.allEntries` instead, WITH the path intact —
         // the entry still exists, now unfiled, and All Entries contains it.
         //
@@ -215,6 +216,7 @@ struct ContentView: View {
                 .background(InkTone.paper.color)
         case .capture:
             CaptureView(model: services.capture)
+                .escapesFromRoot(services.router)
         case .allEntries:
             // Not a journal (spec ruling 5) — the floating record button starts capture
             // into whatever journal is already current, unchanged (Task 11 drift ruling).
@@ -223,7 +225,8 @@ struct ContentView: View {
                         onRecord: {
                             services.router.select(.capture)
                             Task { await services.capture.beginCapture() }
-                        })
+                        },
+                        onEscape: listEscape)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .journal(let id):
@@ -241,29 +244,40 @@ struct ContentView: View {
                         onRecord: {
                             services.router.select(.capture)
                             Task { await services.capture.beginCapture(inJournal: id) }
-                        })
+                        },
+                        onEscape: listEscape)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .trash:
-            TrashView(model: services.library)
+            TrashView(model: services.library, onEscape: listEscape,
+                      onOpenEntry: { services.router.detailPath.append(.entry($0)) })
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .search:
             SearchView(model: services.searchScreen, library: services.library,
                        router: services.router)
+                .escapesFromRoot(services.router)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .about:
             AboutView(sync: services.sync, exportRunner: services.exportRunner)
+                .escapesFromRoot(services.router)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
         case .debug:
             #if DEBUG
             DebugMenuView(sync: services.sync)
+                .escapesFromRoot(services.router)
             #else
             CaptureView(model: services.capture)
+                .escapesFromRoot(services.router)
             #endif
         }
+    }
+
+    /// Esc for a list at the root of the detail column: nil while something is pushed over it.
+    private var listEscape: (() -> Void)? {
+        services.router.detailPath.isEmpty ? { services.router.escape() } : nil
     }
 
     /// The library screen's title comes from the PLACE, not a fixed "Library" string —
@@ -279,6 +293,14 @@ struct ContentView: View {
         case .home, .capture, .trash, .search, .about, .debug:
             return "Library"
         }
+    }
+}
+
+private extension View {
+    /// Esc for a screen at the root of the detail column: off while something is pushed
+    /// over it. The lists take `listEscape` instead.
+    func escapesFromRoot(_ router: AppRouter) -> some View {
+        onEscape(enabled: router.detailPath.isEmpty) { router.escape() }
     }
 }
 

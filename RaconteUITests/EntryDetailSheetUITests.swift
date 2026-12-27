@@ -182,6 +182,46 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(picker.waitForExistence(timeout: 15), "Unfiled did not open the journal picker")
     }
 
+    func testTheMoreSheetClosesWithDone() {
+        let app = launchApp()
+        openFirstEntry(app)
+        let more = app.buttons["detail.moreButton"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "`⋯` toolbar button missing on detail")
+        more.tap()
+        let sheet = app.descendants(matching: .any).matching(identifier: "detail.infoSheet").firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "info sheet did not present")
+
+        let done = app.buttons["detail.infoSheet.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "the More sheet has no Done button")
+        done.tap()
+
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "info sheet still present after Done")
+        XCTAssertTrue(more.isHittable, "Done should leave the entry screen up")
+        XCTAssertFalse(app.buttons["editor.done"].exists, "Done ran an action from the sheet")
+    }
+
+    func testTheJournalPickerClosesWithCancel() {
+        let app = launchApp()
+        openFirstEntry(app)
+        let unfiled = app.buttons["detail.journalUnfiled"].firstMatch
+        XCTAssertTrue(unfiled.waitForExistence(timeout: 15), "the seed entry should start unfiled")
+        let more = app.buttons["detail.moreButton"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        more.tap()
+        let journalRow = app.buttons["detail.journalPicker"].firstMatch
+        XCTAssertTrue(journalRow.waitForExistence(timeout: 10), "no Journal row in the info sheet")
+        journalRow.tap()
+        let picker = app.descendants(matching: .any).matching(identifier: "journalPicker.sheet").firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 15), "the journal picker never opened")
+
+        let cancel = app.buttons["journalPicker.cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "the journal picker has no Cancel button")
+        cancel.tap()
+
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 10), "the picker is still up after Cancel")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "Cancel started a new journal")
+    }
+
     /// #148: the detail screen names its journal and the name opens that journal.
     /// The seed's entry starts unfiled, so the test files it first through the existing
     /// info-sheet → Move → New Journal… flow, then reads the link that appears.

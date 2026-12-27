@@ -540,13 +540,13 @@ final class JournalEditorUITests: XCTestCase {
     /// A brand-new, empty journal that is NOT the last one in the registry (the sidebar
     /// `+` flow leaves the pre-existing default journal in place too) must be
     /// deletable. Confirming the dialog must both remove the sidebar row AND pop the
-    /// editor onto a real screen — never a stale "Journal Unavailable" push, the same
+    /// editor, landing on Home — never a stale "Journal Unavailable" push, the same
     /// hazard issue #32 named for a deleted entry, and never a blank detail column.
     /// Navigation is expected to fall out of the existing `ContentView`
     /// `.onChange(of: library.journals)` / `PlaceRouting.resolve` machinery (the #67
     /// guard's own documented id-left-registry case) rather than anything this test
     /// drives directly.
-    func testDeletingAnEmptyJournalRemovesItAndLandsSomewhereSane() {
+    func testDeletingAnEmptyJournalRemovesItAndLandsOnHome() {
         let app = launchApp()
         openCapture(app)                    // #108: launch now lands on Home
         XCTAssertTrue(app.buttons["capture.record"].firstMatch.waitForExistence(timeout: 30),
@@ -583,8 +583,8 @@ final class JournalEditorUITests: XCTestCase {
                       "no delete confirmation dialog appeared")
         press(confirm)
 
-        XCTAssertTrue(app.buttons["capture.record"].firstMatch.waitForExistence(timeout: 15),
-                      "deleting the open journal did not land on a real screen")
+        XCTAssertTrue(app.buttons["home.newEntry"].firstMatch.waitForExistence(timeout: 15),
+                      "deleting the open journal did not land on Home")
         XCTAssertFalse(app.textFields["journalEditor.name"].firstMatch.exists,
                        "the editor should have been popped once its journal was deleted")
         XCTAssertFalse(app.descendants(matching: .any)

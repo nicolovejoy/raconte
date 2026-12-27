@@ -4,16 +4,19 @@ Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later s
 the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
 intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
 
-## State (2026-12-26)
+## State (2026-12-26, evening)
 
-- `main` is at build 47 and carries typed entries, part one (PR #242), the fix that makes
+- `main` is at build 49 (48 plus the navigation rework's rule 4, PR #246, merged 2026-12-27;
+  Mac build 49 is built at `/tmp/raconte-smoke`, not yet installed) and carries typed entries, part one (PR #242), the fix that makes
   Unfiled on the entry screen open the journal picker (PR #243) and New Entry opens ready
   to type (PR #245, merged 2026-12-26). The editor hang fix
   (PR #236), the New Journal create fix (PR #238) and the editor structure work (PR #237)
   merged 2026-12-23.
-- `/Applications/Raconte.app` is build 47. The owner's New Entry smoke passed on it
-  (2026-12-26); his typed entries smoke passed on 46 (2026-12-24). TestFlight has build 45,
-  which carries neither; how it shows a typed entry synced from the Mac is unchecked.
+- `/Applications/Raconte.app` is build 47, locally signed, so it talks to CloudKit
+  Development. The owner's New Entry smoke passed on it (2026-12-26); his typed entries
+  smoke passed on 46 (2026-12-24). TestFlight has build 48 for iOS AND the Mac (uploaded
+  2026-12-26, the first Mac upload since August), which talks to Production: installing
+  the TestFlight Mac app replaces `/Applications/Raconte.app` and shows the phone's library.
 - Typed entries, part one (#232): an entry that never had audio opens in the editor and its
   typed words become its first revision; lists label audio-less entries Typed, Photo or
   Empty. Plan: `docs/plans/2026-12-23-typed-entries-plan.md`. Left of #232: importing typed
@@ -22,7 +25,7 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
   text and a grey `Start typing`; a new entry left with nothing in it is discarded
   silently. Plan: `docs/plans/2026-12-24-new-entry-ready-to-type-plan.md`. The PR body
   lists nine rulings made without the owner and what is known and accepted. Its phone
-  smoke steps wait for a TestFlight upload.
+  smoke steps can run on TestFlight build 48.
 - Owner, from the build 47 smoke (2026-12-26), all three for the navigation rework: a click
   on All Entries with an entry open does not return to the list (#244); Esc does not pop an
   entry opened from All Entries; Write from All Entries makes an Unfiled entry, which has
@@ -34,12 +37,21 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
   photos can be added to any entry later, a recording cannot. Esc always pops one level
   (entry to its list; journal to Home or the journal list; Edit to the reading view).
-- The navigation rework (four rules; the + gains Speak, Home's "New entry" bar and the red
-  circle in lists go) is proposed and not yet planned in `docs/plans`. PR #245 is its first
-  part. #244 (a click on the selected sidebar row does not pop a pushed entry, Mac and
-  iPad) belongs to it.
-- Main's CI runs since the build 46 bump were cancelled unrun or still queued at handoff;
-  PR #245's own run, which contained `main`, passed both jobs.
+- The navigation rework has four rules, built as four PRs in the order rule 4, rule 2,
+  rule 1, rule 3. Rule 4 (ways back: Esc pops one level, a click on the selected sidebar
+  row returns to its list (#244), every sheet has Done or Cancel, a trashed entry opens
+  read-only, a deleted journal lands on Home) is PR #246, merged 2026-12-27 (CI green), from `feat/nav-returns`
+  (worktree `.claude/worktrees/nav-returns`). Locally green on 2026-12-26: Mac unit suite
+  2676, all 17 UI classes (98 tests). The PR body lists ten rulings made without the owner,
+  the known iPad-keyboard gaps and 12 Mac smoke steps. No test presses Esc anywhere, and
+  the Mac sidebar click is unproven: both rest on the smoke. Owner, 2026-12-26: Restore
+  stays on the Trash row only. Rules 2, 1 and 3 are not yet planned.
+- The unit suite runs on the iPhone simulator too (`-scheme Raconte -destination
+  'platform=iOS Simulator,name=iPhone 17'`), which does not quit the owner's running Mac app.
+- CI on `main` shows `failure` since the build 46 bump. Through 2026-12-25 the UI job was
+  cancelled unrun (zero steps). On the build 48 push (2026-12-26) the unit job passed (2658
+  tests, 2 skipped) and the UI job failed in two minutes: the runner had no `iPhone 17`
+  simulator (`Unable to find a device matching the provided destination`). Undiagnosed.
 - Delete Journal is greyed out for every journal on the Mac: capture
   `01M217SR8AY5T6VG4WQPGPYXD8` (2026-09-08) has an `entry.json` holding "not json"; its
   `.bak` is good. The owner refused a manual restore; do not touch it. Unasked: whether the
@@ -78,16 +90,28 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
-1. **TestFlight upload of build 47 or later** (owner's call), then the 9 phone smoke steps
-   in PR #245's body.
+1. **Phone smoke of New Entry** (owner, TestFlight build 48): the 9 steps in PR #245's
+   body. **Mac TestFlight is unblocked** (2026-12-27): the tester
+   seat is on the owner's gmail Apple Account, the Mac's App Store was on me.com; the Mac's
+   App Store is now on gmail (memory: testflight-internal-tester-email). The Mac's
+   Development library was moved to `Raconte-development-backup-2026-12-27` beside the
+   `Raconte` folder in the container, so the TestFlight build starts empty. Whether he
+   installed build 48 and the phone's library arrived is not recorded.
+   **Bug, unfiled, fix before any local build runs on this Mac again:**
+   `Raconte/Sync/CloudKitEnvironment.swift:34` reads the profile's
+   `icloud-container-environment` as a String, a development profile carries an array, so
+   a locally signed build tags its sync bookkeeping `production` and the environment wipe
+   never fires. A local build would then sync Development against a Production-era folder.
 2. **Editor Find and metadata smoke** (owner, Mac build 44 carries it): the steps in
    PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
    smoke passes, close #230 by hand.
 3. **Close #234 by hand** (PR #238 fixed it) and decide #59, #60, #208, #231 against PR #237.
-4. **Navigation rework:** write its plan into `docs/plans` (the four rules plus the Esc
-   rule; the proposal text is saved, untracked, at
-   `.superpowers/navigation-proposal-2026-12-24.md`; mocks at
-   https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf), then build in the order rule 4, rule 2, rule 1, rule 3. #244 goes with it.
+4. **Navigation rework, rule 4 (PR #246, merged):** install Mac build 49 (cut from `main`)
+   with real signing (it replaces whatever is in `/Applications`; ask first if the
+   TestFlight Mac app is installed there), then the 12 Mac smoke steps in the PR body. If
+   step 3 passes, close #244 by hand after the merge. Then plan rule 2, rule 1, rule 3
+   (proposal text, untracked, at `.superpowers/navigation-proposal-2026-12-24.md`; mocks at
+   https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf).
    Recording into an existing entry is dropped (owner, 2026-12-24); what merge accept does
    to a flagged revision is still open (PR #237's body, item 2) and has no production caller.
 5. **Mac file chooser smoke** (owner, #210, Mac build 41): the 8 steps in PR #214's body.
@@ -97,11 +121,15 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 8. **Editor part 2:** old text beside the edit. Decide after using part 1 (same plan doc).
 9. **#107**: decide whether it can close. Words can be typed into an entry that began as a
    photo since typed entries; recording into one is dropped.
-10. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
-11. **Design sweep:** #173, then #55, #86.
-12. **#208**: Edit transcript needs work (owner, build 30 smoke; undiagnosed). The Mark voices
+10. **Voice recognition:** a diff of 15 edited entries in the Mac's Development library
+    (1,801 machine words, 2026-12-27) found 1.4% changed, nearly all names and labels (LN
+    heard as "ellen", #38); confidence scores do not flag the errors. Lead: a name list fed
+    to the recognizer. Unchecked: whether `SpeechTranscriber` accepts contextual strings.
+11. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
+12. **Design sweep:** #173, then #55, #86.
+13. **#208**: Edit transcript needs work (owner, build 30 smoke; undiagnosed). The Mark voices
     half is moot: that screen is gone.
-13. **Owner-only, any time:** #187 M4 acceptance gate
+14. **Owner-only, any time:** #187 M4 acceptance gate
     (`docs/plans/2026-08-17-m4-sync-implementation-plan.md` Gate B; never run) and #189 part 1
     (one capture with live transcription on an OS 27 device).
 

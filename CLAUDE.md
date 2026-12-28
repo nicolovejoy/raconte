@@ -52,8 +52,9 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
   device matching the provided destination`. The runner then lists NO concrete simulator
   at all (only the `Any iOS Simulator Device` placeholder), so it is the runner's
   simulator service not ready, not a missing `iPhone 17`. Seen on the build 48 and 49
-  pushes; the merge commit between them passed. Re-run the job. Unbuilt: a warm-up step
-  (`xcrun simctl list devices`) before the tests.
+  pushes; the merge commit between them passed. PR #248 (merged 2026-12-27) waits for
+  `simctl` to list the device first; unproven against the intermittent failure. The UI
+  job took 70 minutes on both PRs that day.
 - Delete Journal is greyed out for every journal on the Mac: capture
   `01M217SR8AY5T6VG4WQPGPYXD8` (2026-09-08) has an `entry.json` holding "not json"; its
   `.bak` is good. The owner refused a manual restore; do not touch it. Unasked: whether the
@@ -99,14 +100,19 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
    Development library was moved to `Raconte-development-backup-2026-12-27` beside the
    `Raconte` folder in the container, so the TestFlight build starts empty. Whether he
    installed build 48 and the phone's library arrived is not recorded.
-   **Environment detection fix (branch `fix/cloudkit-environment-detection`, 2026-12-27):**
-   every profile for this app, App Store ones included, lists both environments, so the
-   old parser detected `production` for every build. Now the Mac reads its signature (a
-   named environment wins; a claimed container with none named is Development) and iOS
-   settles the profile's array by `get-task-allow`. Until it merges and a build is cut
-   from it, do not launch a locally signed build: `/Applications/Raconte.app` IS one
-   (build 49, installed 2026-12-27 11:01, found with no `Raconte` library folder beside
-   the backup, so it has not run since the move).
+   **Environment detection fix (PR #247, merged 2026-12-27):** every profile for this
+   app, App Store ones included, lists both environments, so the old parser detected
+   `production` for every build. Now the Mac reads its signature (a named environment
+   wins; a claimed container with none named is Development) and iOS settles the
+   profile's array by `get-task-allow`. It merged with its own UI job red on
+   `LibraryTrashLingerUITests` (65 to 92 s on the runner, 25 s and green locally, green
+   on PR #248 from the same base). `/Applications/Raconte.app` is still the unfixed
+   local build 49: do not launch it; cut build 50 from `main` first. Unproven until
+   then: About on a locally signed Mac build shows Development. Open, owner has no
+   strong preference: whether the next local build makes a fresh Development library
+   or the TestFlight Mac build goes in first. The gate wipes bookkeeping only, so one
+   `Raconte` folder used by both would push each environment's entries into the other:
+   move the folder aside at every switch.
 2. **Editor Find and metadata smoke** (owner, Mac build 44 carries it): the steps in
    PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
    smoke passes, close #230 by hand.

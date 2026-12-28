@@ -1,152 +1,93 @@
 # CLAUDE.md
 
-Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later sessions are in
-the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
-intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
+Current state, intent and conventions. The system is described in
+[docs/overview.md](docs/overview.md). Git and the history DB
+(`~/.claude/prompt-history.db`) hold the history; PR bodies hold each change's rulings and
+smoke steps.
 
 ## State (2026-12-27)
 
-Settled narrative (how a thing came to be) is in [docs/history.md](docs/history.md).
-
-- `main` is at build 49: build 48 plus the navigation rework's rule 4 (PR #246), the
-  environment detection fix (PR #247) and CI's wait for the simulator (PR #248).
+- `main` is at build 49 plus the environment detection fix (PR #247) and CI's wait for
+  the simulator (PR #248).
 - `/Applications/Raconte.app` is build 49, locally signed, cut BEFORE the environment
-  fix: do not launch it; cut build 50 from `main` first. The owner's New Entry smoke passed on build 47 (2026-12-26); his typed entries
-  smoke passed on 46 (2026-12-24). TestFlight has build 48 for iOS AND the Mac (uploaded
-  2026-12-26, the first Mac upload since August), which talks to Production: installing
-  the TestFlight Mac app replaces `/Applications/Raconte.app` and shows the phone's library.
-- Typed entries, part one (#232): an entry that never had audio opens in the editor and its
-  typed words become its first revision; lists label audio-less entries Typed, Photo or
-  Empty. Plan: `docs/plans/2026-12-23-typed-entries-plan.md`. Left of #232: importing typed
-  files, an origin filter, and a stored origin.
-- New Entry opens ready to type (PR #245). The + is a Write / Photo menu; Write opens the editor with the caret in the
-  text and a grey `Start typing`; a new entry left with nothing in it is discarded
-  silently. Plan: `docs/plans/2026-12-24-new-entry-ready-to-type-plan.md`. The PR body
-  lists nine rulings made without the owner and what is known and accepted. Its phone
-  smoke steps can run on TestFlight build 48.
-- Owner, from the build 47 smoke (2026-12-26), all three for the navigation rework: a click
-  on All Entries with an entry open does not return to the list (#244); Esc does not pop an
-  entry opened from All Entries; Write from All Entries makes an Unfiled entry, which has
+  fix: do not launch it; cut build 50 from `main` first. TestFlight has build 48 for iOS
+  and the Mac, which talks to Production.
+- The Mac has no library folder: the Development one was moved to
+  `Raconte-development-backup-2026-12-27` beside where `Raconte` goes in the container,
+  and nothing has launched since. The TestFlight Mac build was never installed.
+- Owner, 2026-12-27: the local build goes in first and starts a fresh Development
+  library. The TestFlight Mac build waits for a library folder per environment (#249):
+  both environments use one `Raconte` folder and the gate wipes bookkeeping only, so a
+  TestFlight launch over a Development folder would push test entries into the phone's
+  journal.
+- Owner, 2026-12-27: Raconte is no longer audio-first. Recording, typing and a photo are
+  equal ways to begin an entry. Home's New entry button still starts a recording
+  (`ContentView.swift`), which predates this.
+- Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
+  photos can be added to any entry later, a recording cannot. Esc always pops one level.
+- The navigation rework has four rules, built in the order rule 4, rule 2, rule 1,
+  rule 3. Rule 4 (ways back) is merged (PR #246). Rule 2 is planned
+  (`docs/plans/2026-12-27-navigation-actions-plan.md`, 7 tasks, its rulings all made
+  without the owner) and begun in worktree `.claude/worktrees/nav-actions` (branch
+  `feat/nav-actions`; ledger under its `.superpowers/sdd/`). Rules 1 and 3 are not
+  planned; the proposal is untracked at `.superpowers/navigation-proposal-2026-12-24.md`,
+  mocks at https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf. Owner, 2026-12-26: Restore
+  stays on the Trash row only; Write from All Entries makes an Unfiled entry, which has
   no proper home.
 - A Mac build can be smoked without the owner's library: launch the app's binary with
   `RACONTE_UITEST_ID` and act on accessibility identifiers through System Events (no
   clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte` folder.
   It cannot send Esc, type, or read list row labels.
-- Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
-  photos can be added to any entry later, a recording cannot. Esc always pops one level
-  (entry to its list; journal to Home or the journal list; Edit to the reading view).
-- The navigation rework has four rules, built as four PRs in the order rule 4, rule 2,
-  rule 1, rule 3. Rule 4 (ways back) is PR #246, merged 2026-12-27; its body lists ten
-  rulings made without the owner, the iPad-keyboard gaps and 12 Mac smoke steps. No test
-  presses Esc and the Mac sidebar click is unproven: both rest on the smoke. Owner,
-  2026-12-26: Restore stays on the Trash row only. Rules 2, 1 and 3 are not yet planned.
 - The unit suite runs on the iPhone simulator too (`-scheme Raconte -destination
-'platform=iOS Simulator,name=iPhone 17'`), which does not quit the owner's running Mac app.
-- CI on `main`: the UI job fails intermittently in two minutes with `Unable to find a
-device matching the provided destination`: the runner's simulator service is not ready.
-  PR #248 waits for `simctl` to list the device first; unproven against it. Re-run it.
-- Delete Journal is greyed out for every journal on the Mac: capture
-  `01M217SR8AY5T6VG4WQPGPYXD8` (2026-09-08) has an `entry.json` holding "not json"; its
-  `.bak` is good. The owner refused a manual restore; do not touch it. Unasked: whether the
-  app should repair from `.bak` itself.
-- Editor structure, step one of three: the editor shows paragraphs and voices as text (blank
-  line = paragraph, `LN:` / `BN:` at a paragraph start = voice), a revision saved from it is
-  flagged `textStructure` and the reading view takes its structure from the text, never the
-  marker logs. The Mark voices screen and `MarkerCorrectionWriter` are gone. Plan:
-  `docs/plans/2026-12-22-editor-structure-plan.md`. PR #237's body lists eight things left
-  for the owner to rule on.
-- On `main`, owner-smoked on the Mac: Fix a Name (PR #225, replaces the find and replace
-  screen), the entry screen's Edit button (PR #226), the photos beside the transcript editor
-  (PR #227; plan `docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 1) and the entry
-  screen's photos beside the text on wide screens (PR #228).
-- On `main` since 2026-12-19: the photo columns keep their place between the entry screen and
-  the editor (PR #229). Mac build 41 was cut for its smoke; the result is not recorded here.
-- On `main`, not yet smoked: the Mac's direct file chooser (#210, PR #214) and the multi-shot
-  camera (#195, PR #223; iOS only, in TestFlight build 40). Deferred follow-ups:
-  #220 and #222.
-- On `main` since 2026-12-22, not yet smoked: Find, and the journal and date, in the
-  transcript editor (PR #235; refs #230 and #137, closes neither; plan
-  `docs/plans/2026-12-21-editor-find-and-metadata-plan.md`).
-- Also on `main` since 2026-12-22, not yet smoked: a typed line break and a paragraph mark
-  make one break in the reading view (PR #233). It merged minutes after #235 from the same
-  base, so main's own CI run is the first test of the two together.
-- CI: `JournalCaptureContextTests.testResumeWithBackdateOffDoesNotEraseAPreviouslyStoredBackdate`
-  failed once on CI with a `CancellationError` (PR #227's first run) and passed on the re-run
-  and locally. Intermittent, cause unknown. GitHub's macOS runners also cancel a job unrun
-  when none is free; re-run it.
+  'platform=iOS Simulator,name=iPhone 17'`), which does not quit the owner's running Mac app.
+- CI: the UI job fails intermittently in two minutes with `Unable to find a device
+  matching the provided destination` (PR #248's wait is unproven against it), one
+  backdate test failed once with a `CancellationError`, and GitHub cancels a macOS job
+  unrun when no runner is free. Re-run in each case.
+- The backup library's capture `01M217SR8AY5T6VG4WQPGPYXD8` has an `entry.json` holding
+  "not json", which greyed out Delete Journal for every journal on the Mac. The owner
+  refused a manual restore; do not touch it. Unchecked: whether a fresh library pulls a
+  healthy copy. Unasked: whether the app should repair from `.bak` itself.
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
 
-1. **Phone smoke of New Entry** (owner, TestFlight build 48): the 9 steps in PR #245's
-   body. **Mac TestFlight is unblocked** (2026-12-27; the Mac's App Store is on the
-   owner's gmail account). The Mac's Development library was moved to
-   `Raconte-development-backup-2026-12-27` beside the `Raconte` folder in the container.
-   Whether he installed build 48 and the phone's library arrived is not recorded.
-   **Environment detection fix (PR #247, merged 2026-12-27):** the Mac reads its
-   signature, iOS settles the profile's array by `get-task-allow`. It merged with its UI
-   job red on `LibraryTrashLingerUITests` (slow runner; green locally and on PR #248).
-   Unproven until build 50: About on a locally signed Mac build shows Development. Open, owner has no
-   strong preference: whether the next local build makes a fresh Development library
-   or the TestFlight Mac build goes in first. The gate wipes bookkeeping only, so one
-   `Raconte` folder used by both would push each environment's entries into the other:
-   move the folder aside at every switch (#249, filed 2026-12-27: a library folder per
-   environment).
-2. **Editor Find and metadata smoke** (owner, Mac build 44 carries it): the steps in
-   PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
-   smoke passes, close #230 by hand.
-3. **Close #234 by hand** (PR #238 fixed it) and decide #59, #60, #208, #231 against PR #237.
-4. **Navigation rework, rule 4 (PR #246, merged):** install Mac build 49 (cut from `main`)
-   with real signing (it replaces whatever is in `/Applications`; ask first if the
-   TestFlight Mac app is installed there), then the 12 Mac smoke steps in the PR body. If
-   step 3 passes, close #244 by hand after the merge. Then plan rule 2, rule 1, rule 3
-   (proposal text, untracked, at `.superpowers/navigation-proposal-2026-12-24.md`; mocks at
-   https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf).
-   Recording into an existing entry is dropped (owner, 2026-12-24); what merge accept does
-   to a flagged revision is still open (PR #237's body, item 2) and has no production caller.
-5. **Mac file chooser smoke** (owner, #210, Mac build 41): the 8 steps in PR #214's body.
-6. **iPad look at both photo columns** (owner, TestFlight build 40): the editor and the entry
-   screen, never yet seen on an iPad. Keeping their place needs a later upload.
-7. **Multi-shot camera device look** (owner, #195, TestFlight build 40): the 8 steps in PR #223's body.
-8. **Editor part 2:** old text beside the edit. Decide after using part 1 (same plan doc).
-9. **#107**: decide whether it can close. Words can be typed into an entry that began as a
-   photo since typed entries; recording into one is dropped.
-10. **Voice recognition:** a diff of 15 edited entries in the Mac's Development library
-    (1,801 machine words, 2026-12-27) found 1.4% changed, nearly all names and labels (LN
-    heard as "ellen", #38); confidence scores do not flag the errors. Lead: a name list fed
-    to the recognizer. Unchecked: whether `SpeechTranscriber` accepts contextual strings.
-11. **Transcript integrity:** T8 final pass before editing, with #44, #51, #2.
-12. **Design sweep:** #173, then #55, #86.
-13. **#208**: Edit transcript needs work (owner, build 30 smoke; undiagnosed). The Mark voices
-    half is moot: that screen is gone.
-14. **Owner-only, any time:** #187 M4 acceptance gate
-    (`docs/plans/2026-08-17-m4-sync-implementation-plan.md` Gate B; never run) and #189 part 1
-    (one capture with live transcription on an OS 27 device).
+1. **Build 50** (Mac, from `main`, real signing, fresh Development library). About must
+   show Development. Then the 12 Mac smoke steps in PR #246's body; if step 3 passes,
+   close #244.
+2. **A library folder per environment (#249)**, then the TestFlight Mac build. Production
+   keeps the name `Raconte`, so the phone needs no migration.
+3. **Navigation rule 2** in the `nav-actions` worktree, then plan rules 1 and 3.
+4. **Home's New entry** should offer Write and Photo, not start a recording. Not filed.
+5. **Owner smokes owed**, steps in each PR's body: New Entry on the phone (PR #245,
+   TestFlight build 48); editor Find and metadata (PR #235), then typed breaks (PR #233),
+   then close #230; the Mac file chooser (PR #214), then close #210; the multi-shot
+   camera (PR #223), then close #195; both photo columns on an iPad.
+6. **Typed entries, the rest (#232):** importing typed files, an origin filter, a stored
+   origin. #107 can fold into it: what is left is a title field.
+7. **Editor:** old text beside the edit
+   (`docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 2; decide after using
+   part 1). PR #237's body lists eight things left for the owner; item 2 (what merge
+   accept does to a flagged revision) has no production caller. #208 is undiagnosed.
+8. **Voice recognition (#38):** a diff of 15 edited entries (1,801 machine words) found
+   1.4% changed, nearly all names and labels (LN heard as "ellen"). Lead: a name list fed
+   to the recognizer. Unchecked: whether `SpeechTranscriber` accepts contextual strings.
+9. **Final transcription pass (T8)** before editing, with #51 and #2.
+10. **Design sweep:** #173, #55, #86.
+11. **Owner-only, any time:** #187, the sync acceptance gate, never run (move the app
+    container aside, relaunch, let sync settle, export, verify, compare counts with the
+    phone); and #189 (one capture with live transcription on an OS 27 device).
+12. **Code comments** in 14 places cite design docs deleted on 2026-12-27
+    (`git grep 'docs/plans/' Raconte RaconteTests`). Drop them with the next code change.
 
 ## What Raconte is
 
-Native SwiftUI universal app (iOS 26 + macOS 26) for private, single-user spoken-word
-journaling.
-**Audio is often a ground truth; the transcript is a derived, replaceable
-interpretation** — that principle drives every design choice.
+Native SwiftUI universal app (iOS 26 + macOS 26): a private, single-user journal. An
+entry is words, with optional audio and photos, and can begin as a recording, as typing
+or as a photo. A recording is kept untouched and its transcript can be re-derived;
+nothing a human wrote is ever overwritten by a machine.
 
-**Before the old web app goes away, tell prompt-lab.** prompt-lab runs an UptimeRobot monitor [fix this - or remove it rather]
-on https://recountly.org/ that pages the owner's phone. Before the Vercel deployment is removed
-or the domain is allowed to lapse, post a note first so the monitor can be deleted:
-`~/.claude/bin/handoff.sh append raconte-prompt-lab.md "<text>"`. (Asked by prompt-lab,
-2026-12-11.)
-
-Plan of record: `docs/native-rebuild-plan.md` (architecture, milestones, migration,
-web teardown). Detailed designs in `docs/plans/`:
-
-- `2026-07-29-m1-capture-design.md` — Milestone 1: indestructible capture (segment
-  format, state machine, recovery scan, task breakdown)
-- `2026-07-29-data-model-and-migration.md` — GRDB schema, CloudKit mapping, export
-  package spec, Neon migration
-- `2026-07-29-apple-sdk-recon.md` — SDK availability verified against installed Xcode
-
-Milestone 1 smoke doc: `docs/m1-paranoid-tests.md` (full iPhone pass + iPad and macOS
-delta passes, 32 tests total).
+Capture smoke doc: `docs/m1-paranoid-tests.md`.
 
 ## Identity
 
@@ -156,7 +97,7 @@ delta passes, 32 tests total).
   public-facing namespace for all his work — publisher, not product. Changed 2026-07-31
   from `org.recountly.raconte`, which was product-under-product; nothing had shipped.
 - Repo: github.com/nicolovejoy/raconte
-- Single user (the owner). No accounts, no server for the time being
+- Single user (the owner). No accounts, no server for the time being.
 
 ## Stack
 
@@ -212,7 +153,7 @@ xcodebuild -project Raconte.xcodeproj -scheme Raconte -destination 'platform=mac
 
 Hand the result over with `ditto` to **`/Applications/Raconte.app`** (the one place Spotlight
 resolves "Raconte" to; never a Desktop copy, never bare `cp -R`), and verify identity with
-`dwarfdump --uuid` on `Raconte.debug.dylib` — see the DerivedData/stale-build traps above.
+`dwarfdump --uuid` on `Raconte.debug.dylib` (never pick a build by newest mtime in DerivedData).
 
 **Then delete every other macOS `Raconte.app` on the machine, every time** (owner, 2026-09-25,
 after Spotlight handed him build 21 with build 23 sitting in `/Applications`). Every local
@@ -235,8 +176,7 @@ open /Applications/Raconte.app
 
 ## Working style
 
-- Plan → implement → review via subagents, one milestone task at a time (task breakdown
-  lives in the M1 design doc). Test-first for the pure core (state machine, recovery
+- Plan → implement → review via subagents, one task at a time. Test-first for the pure core (state machine, recovery
   planner, segment math) — hardware behind protocols.
 - Docs: plain and terse. No grandiose prose.
 - Signing: team `8UK463WB83` (in project.yml) is a **paid** Apple
@@ -261,9 +201,6 @@ open /Applications/Raconte.app
   (phase dispatch, the idle-timer hold, receipt reconciliation) lives on
   `CaptureScreenModel` itself, driven by the model's own observation of its state,
   never by `.onAppear`/`.onDisappear`/`.onChange` on a view.
-- **`ContentView.swift` is rewritten by both `nav/split-view` and `m4/sync`** and the
-  two will conflict on merge — expected and accepted (nav design §10); whichever
-  branch merges second resolves the conflict by hand.
 - **Paper screens take a `TypeRole`, never a bare text style or a size literal** (#162, PR #169).
   Apple's macOS scale runs ~30% smaller than iOS (`.caption` 10 vs 12, `.body` 13 vs 17) and
   `.dynamicTypeSize` is inert on macOS 26. `TypeRole` (`Raconte/App/TypeScale.swift`) keeps the

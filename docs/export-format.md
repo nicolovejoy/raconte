@@ -2,8 +2,7 @@
 
 T13: "Export archive…" on About writes an open-format package to a folder the owner
 picks, and immediately reads it back to prove it. This is the longevity story — CloudKit
-is only transport (`docs/native-rebuild-plan.md`, `plans/2026-07-29-data-model-and-migration.md`
-§3). The code is `Raconte/Export/` (`ArchiveWalker`, `ArchiveExporter`, `ArchiveVerifier`,
+is only transport. The code is `Raconte/Export/` (`ArchiveWalker`, `ArchiveExporter`, `ArchiveVerifier`,
 `ExportManifest`, `TranscriptMarkdown`); the About wiring is `ExportRunner` +
 `AboutView`'s "Archive" section.
 

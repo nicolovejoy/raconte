@@ -42,7 +42,8 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "info sheet did not present")
 
         let edit = app.buttons["detail.editButton"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit transcript row missing from the info sheet")
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit row missing from the info sheet")
+        XCTAssertEqual(edit.label, "Edit")
         edit.tap()
 
         // The sheet's own dismissal must complete before the editor push begins (the
@@ -56,7 +57,7 @@ final class EntryDetailSheetUITests: XCTestCase {
 
     /// Voices are marked in the transcript editor (`LN:` / `BN:` at the start of a
     /// paragraph) and nowhere else: the info sheet carries no Mark voices row, and
-    /// still carries the Edit transcript row that replaces it.
+    /// still carries the Edit row that replaces it.
     func testInfoSheetOffersNoMarkVoicesRow() {
         let app = launchApp()
         openFirstEntry(app)
@@ -69,7 +70,7 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "info sheet did not present")
 
         let edit = app.buttons["detail.editButton"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit transcript row missing from the info sheet")
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit row missing from the info sheet")
         XCTAssertFalse(app.buttons["detail.markVoicesButton"].firstMatch.exists,
                        "the info sheet still offers a Mark voices row")
     }
@@ -80,6 +81,7 @@ final class EntryDetailSheetUITests: XCTestCase {
 
         let edit = app.buttons["detail.toolbarEdit"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 10), "no Edit button on the entry")
+        XCTAssertEqual(edit.label, "Edit")
         edit.tap()
 
         let editorDone = app.buttons["editor.done"].firstMatch

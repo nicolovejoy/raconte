@@ -236,7 +236,7 @@ struct EntryDetailView: View {
                     Button {
                         showingEditor = true
                     } label: {
-                        Label("Edit Transcript", systemImage: "pencil")
+                        Label(EntryAction.edit.title, systemImage: EntryAction.edit.systemImage)
                     }
                     .accessibilityIdentifier("detail.toolbarEdit")
                 }

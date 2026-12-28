@@ -13,7 +13,7 @@ import SwiftUI
 /// never presents on iOS 26).
 ///
 /// Task 6 removed the old in-body sections this duplicated (journal/backdate/trash rows,
-/// the "Capture Image…"/"Edit transcript…"/"Revision history…" buttons) —
+/// the "Capture Image…", edit and "Revision history…" buttons) —
 /// this sheet is now their only home.
 struct EntryInfoSheet: View {
     let item: EntryListItem
@@ -157,7 +157,7 @@ struct EntryInfoSheet: View {
                 trailingValue: nil,
                 identifier: "entryDetail.images.captureButton", action: onAddImage)
         case .editTranscript:
-            row(systemImage: "pencil", label: "Edit transcript",
+            row(systemImage: EntryAction.edit.systemImage, label: EntryAction.edit.title,
                 trailingValue: nil,
                 identifier: "detail.editButton", action: onEditTranscript)
         case .copyTranscript:

@@ -63,7 +63,7 @@ struct TranscriptEditorView: View {
                 editingBody
             }
         }
-        .navigationTitle("Edit entry")
+        .navigationTitle(EntryAction.edit.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

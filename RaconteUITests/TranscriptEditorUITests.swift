@@ -73,7 +73,7 @@ final class TranscriptEditorUITests: XCTestCase {
         textView.typeText(" — kept on the way out")
 
         // Straight out via Back, well inside the 2 s window, with no Done anywhere.
-        let back = app.navigationBars["Edit entry"].buttons.element(boundBy: 0)
+        let back = app.navigationBars["Edit"].buttons.element(boundBy: 0)
         XCTAssertTrue(back.waitForExistence(timeout: 10), "no Back button on the editor")
         press(back)
 
@@ -261,14 +261,14 @@ final class TranscriptEditorUITests: XCTestCase {
         press(row)
     }
 
-    /// Task 6 (#55): "Edit transcript" moved from an in-body button to a row in the `⋯`
-    /// info sheet — open the sheet first, then hand back its edit row.
+    /// The edit control is a row in the `⋯` info sheet — open the sheet first, then hand
+    /// back its edit row (#55).
     private func openEditRow(_ app: XCUIApplication) -> XCUIElement {
         let more = app.buttons["detail.moreButton"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 10), "`⋯` toolbar button missing on detail")
         press(more)
         let edit = app.buttons["detail.editButton"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit transcript row missing from the info sheet")
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit row missing from the info sheet")
         return edit
     }
 

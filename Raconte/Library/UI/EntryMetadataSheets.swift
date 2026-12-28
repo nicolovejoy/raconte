@@ -88,6 +88,8 @@ struct EntryMetadataSheets: ViewModifier {
                     dateLine: { model.dateLine(forJournal: $0) },
                     entryCount: { model.entryCount(forJournal: $0) },
                     onSelect: { journalID in
+                        // Choosing the entry's own journal closes the sheet and writes nothing.
+                        guard journalID != item.journalID else { return }
                         Task {
                             if !(await model.moveEntry(item.captureID, toJournal: journalID)) {
                                 presenter.moveFailed = true

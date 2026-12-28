@@ -53,6 +53,25 @@ func openCapture(_ app: XCUIApplication, file: StaticString = #filePath, line: U
     openPlace(app, "sidebar.capture", file: file, line: line)
 }
 
+/// Shows the sidebar without selecting anything in it, for a test that needs a sidebar
+/// control `openPlace` does not reach, such as New Journal. `firstJournalRow` and
+/// `journalRow` try one reveal tap, which is enough from a place's own root screen; a
+/// pushed screen (the journal editor) can take two on the collapsed iPhone stack, so this
+/// loops rather than assuming a depth.
+func revealSidebar(_ app: XCUIApplication) {
+    for _ in 0..<4 {
+        if app.descendants(matching: .any)
+            .matching(identifier: "sidebar.allEntries").firstMatch.exists { return }
+        if app.buttons["Show Sidebar"].firstMatch.exists {
+            app.buttons["Show Sidebar"].firstMatch.tap()
+        } else if app.navigationBars.buttons.firstMatch.exists {
+            app.navigationBars.buttons.firstMatch.tap()
+        } else {
+            return
+        }
+    }
+}
+
 /// The first sidebar row for a real journal (`sidebar.journal.<id>`) — for tests that
 /// need to reach a journal whose id is minted fresh per run and so can't be named
 /// exactly the way `openPlace` requires. Mirrors `openPlace`'s own reveal step

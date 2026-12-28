@@ -51,26 +51,6 @@ final class JournalEditorUITests: XCTestCase {
         }
     }
 
-    /// `openPlace`/`firstJournalRow` (`UITestNavigation.swift`) each try exactly ONE
-    /// reveal tap before searching, which is enough from a place's own root screen. The
-    /// editor is a SECOND push on top of that root (sidebar -> journal list ->
-    /// `JournalEditorView`), so reaching the sidebar from inside it can take two taps on
-    /// the collapsed iPhone stack. Loops rather than assuming a fixed depth, so it stays
-    /// correct if a later task pushes the editor from somewhere already one level deeper.
-    private func revealSidebar(_ app: XCUIApplication) {
-        for _ in 0..<4 {
-            if app.descendants(matching: .any)
-                .matching(identifier: "sidebar.allEntries").firstMatch.exists { return }
-            if app.buttons["Show Sidebar"].firstMatch.exists {
-                app.buttons["Show Sidebar"].firstMatch.tap()
-            } else if app.navigationBars.buttons.firstMatch.exists {
-                app.navigationBars.buttons.firstMatch.tap()
-            } else {
-                return
-            }
-        }
-    }
-
     /// Tapping the journal header pushes the editor (Task 6), and its name field starts
     /// out prefilled with the journal's actual name — not just "some field exists".
     func testTappingTheHeaderOpensTheEditorPrefilledWithTheJournalName() {

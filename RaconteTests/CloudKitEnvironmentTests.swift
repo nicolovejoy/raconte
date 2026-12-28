@@ -43,6 +43,76 @@ final class CloudKitEnvironmentTests: XCTestCase {
         XCTAssertEqual(CloudKitEnvironment.parse(profileData: data), .production)
     }
 
+    // MARK: The real shape: an array naming both environments
+
+    /// Every profile Apple issues for this app, development and App Store alike,
+    /// carries the key as an ARRAY of both environments (read off the on-disk
+    /// profiles, 2026-12-27). The array says what the profile ALLOWS, so the
+    /// answer comes from the profile's debug flag instead.
+    private static let bothEnvironments = """
+                <key>com.apple.developer.icloud-container-environment</key>
+                <array><string>Production</string><string>Development</string></array>
+        """
+
+    func testArrayOfBothWithGetTaskAllowTrueIsDevelopment() {
+        let data = profileFixture(entitlements: Self.bothEnvironments + """
+
+                <key>get-task-allow</key><true/>
+        """)
+        XCTAssertEqual(CloudKitEnvironment.parse(profileData: data), .development)
+    }
+
+    func testArrayOfBothWithGetTaskAllowFalseIsProduction() {
+        let data = profileFixture(entitlements: Self.bothEnvironments + """
+
+                <key>get-task-allow</key><false/>
+        """)
+        XCTAssertEqual(CloudKitEnvironment.parse(profileData: data), .production)
+    }
+
+    /// The Mac profiles carry no debug flag at all: the profile cannot answer.
+    func testArrayOfBothWithoutGetTaskAllowParsesNil() {
+        XCTAssertNil(CloudKitEnvironment.parse(profileData: profileFixture(entitlements: Self.bothEnvironments)))
+    }
+
+    func testArrayOfOneIsThatEnvironment() {
+        let data = profileFixture(entitlements: """
+                <key>com.apple.developer.icloud-container-environment</key>
+                <array><string>Development</string></array>
+        """)
+        XCTAssertEqual(CloudKitEnvironment.parse(profileData: data), .development)
+    }
+
+    // MARK: The signature (macOS)
+
+    private static let containers = ["iCloud.org.pianohouseproject.raconte"]
+
+    func testSignedEnvironmentStringWins() {
+        XCTAssertEqual(CloudKitEnvironment.resolve(signedEnvironment: "Production",
+                                                   signedContainers: Self.containers), .production)
+        XCTAssertEqual(CloudKitEnvironment.resolve(signedEnvironment: "Development",
+                                                   signedContainers: Self.containers), .development)
+    }
+
+    /// A locally signed Mac build: the signature claims the container and names no
+    /// environment (read off build 49's signature, 2026-12-27). CloudKit then
+    /// talks to Development.
+    func testSignedContainerWithoutEnvironmentIsDevelopment() {
+        XCTAssertEqual(CloudKitEnvironment.resolve(signedEnvironment: nil,
+                                                   signedContainers: Self.containers), .development)
+    }
+
+    /// The nocloud test host: no container claimed, so the signature has no answer.
+    func testNoSignedContainerResolvesNil() {
+        XCTAssertNil(CloudKitEnvironment.resolve(signedEnvironment: nil, signedContainers: nil))
+        XCTAssertNil(CloudKitEnvironment.resolve(signedEnvironment: nil, signedContainers: []))
+    }
+
+    func testUnknownSignedEnvironmentResolvesNil() {
+        XCTAssertNil(CloudKitEnvironment.resolve(signedEnvironment: "Staging",
+                                                 signedContainers: Self.containers))
+    }
+
     func testMissingKeyParsesNil() {
         XCTAssertNil(CloudKitEnvironment.parse(profileData: profileFixture(entitlements: "")))
     }

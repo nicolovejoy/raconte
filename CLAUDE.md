@@ -7,13 +7,13 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 ## State (2026-12-26, evening)
 
 - `main` is at build 49 (48 plus the navigation rework's rule 4, PR #246, merged 2026-12-27;
-  Mac build 49 is built at `/tmp/raconte-smoke`, not yet installed) and carries typed entries, part one (PR #242), the fix that makes
+  Mac build 49, locally signed, is in `/Applications`) and carries typed entries, part one (PR #242), the fix that makes
   Unfiled on the entry screen open the journal picker (PR #243) and New Entry opens ready
   to type (PR #245, merged 2026-12-26). The editor hang fix
   (PR #236), the New Journal create fix (PR #238) and the editor structure work (PR #237)
   merged 2026-12-23.
-- `/Applications/Raconte.app` is build 47, locally signed, so it talks to CloudKit
-  Development. The owner's New Entry smoke passed on it (2026-12-26); his typed entries
+- `/Applications/Raconte.app` is build 49, locally signed, so it talks to CloudKit
+  Development. The owner's New Entry smoke passed on build 47 (2026-12-26); his typed entries
   smoke passed on 46 (2026-12-24). TestFlight has build 48 for iOS AND the Mac (uploaded
   2026-12-26, the first Mac upload since August), which talks to Production: installing
   the TestFlight Mac app replaces `/Applications/Raconte.app` and shows the phone's library.
@@ -48,10 +48,12 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
   stays on the Trash row only. Rules 2, 1 and 3 are not yet planned.
 - The unit suite runs on the iPhone simulator too (`-scheme Raconte -destination
   'platform=iOS Simulator,name=iPhone 17'`), which does not quit the owner's running Mac app.
-- CI on `main` shows `failure` since the build 46 bump. Through 2026-12-25 the UI job was
-  cancelled unrun (zero steps). On the build 48 push (2026-12-26) the unit job passed (2658
-  tests, 2 skipped) and the UI job failed in two minutes: the runner had no `iPhone 17`
-  simulator (`Unable to find a device matching the provided destination`). Undiagnosed.
+- CI on `main`: the UI job fails intermittently in two minutes with `Unable to find a
+  device matching the provided destination`. The runner then lists NO concrete simulator
+  at all (only the `Any iOS Simulator Device` placeholder), so it is the runner's
+  simulator service not ready, not a missing `iPhone 17`. Seen on the build 48 and 49
+  pushes; the merge commit between them passed. Re-run the job. Unbuilt: a warm-up step
+  (`xcrun simctl list devices`) before the tests.
 - Delete Journal is greyed out for every journal on the Mac: capture
   `01M217SR8AY5T6VG4WQPGPYXD8` (2026-09-08) has an `entry.json` holding "not json"; its
   `.bak` is good. The owner refused a manual restore; do not touch it. Unasked: whether the
@@ -97,11 +99,14 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
    Development library was moved to `Raconte-development-backup-2026-12-27` beside the
    `Raconte` folder in the container, so the TestFlight build starts empty. Whether he
    installed build 48 and the phone's library arrived is not recorded.
-   **Bug, unfiled, fix before any local build runs on this Mac again:**
-   `Raconte/Sync/CloudKitEnvironment.swift:34` reads the profile's
-   `icloud-container-environment` as a String, a development profile carries an array, so
-   a locally signed build tags its sync bookkeeping `production` and the environment wipe
-   never fires. A local build would then sync Development against a Production-era folder.
+   **Environment detection fix (branch `fix/cloudkit-environment-detection`, 2026-12-27):**
+   every profile for this app, App Store ones included, lists both environments, so the
+   old parser detected `production` for every build. Now the Mac reads its signature (a
+   named environment wins; a claimed container with none named is Development) and iOS
+   settles the profile's array by `get-task-allow`. Until it merges and a build is cut
+   from it, do not launch a locally signed build: `/Applications/Raconte.app` IS one
+   (build 49, installed 2026-12-27 11:01, found with no `Raconte` library folder beside
+   the backup, so it has not run since the move).
 2. **Editor Find and metadata smoke** (owner, Mac build 44 carries it): the steps in
    PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
    smoke passes, close #230 by hand.

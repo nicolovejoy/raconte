@@ -261,8 +261,8 @@ final class TranscriptEditorUITests: XCTestCase {
         press(row)
     }
 
-    /// The edit control is a row in the `⋯` info sheet — open the sheet first, then hand
-    /// back its edit row (#55).
+    /// This helper reaches the editor through the Edit row in the `⋯` info sheet (#55). It
+    /// opens the sheet and returns the row.
     private func openEditRow(_ app: XCUIApplication) -> XCUIElement {
         let more = app.buttons["detail.moreButton"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 10), "`⋯` toolbar button missing on detail")

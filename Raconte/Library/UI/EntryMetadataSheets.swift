@@ -101,7 +101,8 @@ struct EntryMetadataSheets: ViewModifier {
             }
             // Creates through `model.journalStore` directly, then `model.rescan()` before
             // moving the entry so the new journal is durable first — the same ordering
-            // `CaptureScreenModel.createJournal` uses.
+            // `CaptureScreenModel.createJournal` uses. The name handed in is unused: the
+            // presenter reads its own `draftJournalName`, which the prompt's field edits.
             .newJournalPrompt(isPresented: $presenter.showingNewJournalPrompt,
                               name: $presenter.draftJournalName, idPrefix: idPrefix) { _ in
                 Task {

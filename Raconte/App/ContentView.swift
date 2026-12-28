@@ -151,7 +151,7 @@ struct ContentView: View {
         }
         // ⌘N (nav T8, `RaconteCommands`) must work from any place — All Entries, Trash,
         // a journal, not just Capture — so this alert lives on the outermost view rather
-        // than inside `JournalHeaderView`, which only mounts on the capture screen.
+        // than on `CaptureView`, which is only mounted while Capture is showing.
         // The capture screen's journal picker keeps its own New Journal row and prompt:
         // that picker is capture configuration, not navigation (design §3), and removing
         // it would take the affordance away on iPhone, where there is no menu bar to

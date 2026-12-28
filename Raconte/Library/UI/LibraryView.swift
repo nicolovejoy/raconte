@@ -148,7 +148,7 @@ struct LibraryView: View {
         }
     }
 
-    /// The toolbar, extracted (with the two dialog modifier groups below) because one
+    /// The toolbar, extracted (with the three dialog modifier groups below) because one
     /// monolithic `body` expression stopped type-checking in reasonable time once the
     /// select-mode chrome joined it.
     @ToolbarContentBuilder

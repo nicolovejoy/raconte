@@ -470,14 +470,13 @@ final class JournalEditorUITests: XCTestCase {
                       + "header was: \(headerAgain.label)")
     }
 
-    /// Fix-round-1 item 2: the capture screen's own "New Journal…" (`JournalHeaderView`,
-    /// `CaptureView.swift:398,421,474`) is a DIFFERENT code path from the shared root
-    /// alert the sidebar `+`/⌘N use (`ContentView.swift`'s `$router.showingNewJournalPrompt`)
-    /// — it owns its own private `showingNewJournalPrompt`/`draftName` state and its
-    /// Create button calls `model.createJournal` directly with no `router` interaction
-    /// at all. By design (spec ruling 6, #69): you meet a new paper journal at the
-    /// moment you sit down to read it, and editing its name/cover/span is housekeeping
-    /// for later — dropping the owner into an editor mid-capture would be wrong. Pinned
+    /// Fix-round-1 item 2: the capture screen's own "New Journal…" (`CaptureView`) shares
+    /// the `newJournalPrompt` alert with the sidebar `+`/⌘N, but not their code path
+    /// (`ContentView.swift`'s `$router.showingNewJournalPrompt`): `CaptureView` holds its
+    /// own private `showingNewJournalPrompt`/`draftJournalName` state, and its Create calls
+    /// `model.createJournal` directly with no `router` interaction at all. By design (spec
+    /// ruling 6, #69): you meet a new paper journal at the moment you sit down to read it,
+    /// and editing its name/cover/span is housekeeping for later — dropping the owner into an editor mid-capture would be wrong. Pinned
     /// here so a future edit that accidentally routes this path through the shared
     /// alert (and inherits its editor push) can't do so silently.
     func testCaptureScreenNewJournalStaysOnCapture() {

@@ -70,10 +70,11 @@ final class LibraryMoveRequestTests: XCTestCase {
     }
 
     func testIDsAreSorted() throws {
-        let items = [item(), item(), item()]
-        let sorted = items.map(\.captureID).sorted()
+        let sorted = [ULID.make(), ULID.make(), ULID.make()].sorted()
+        // Newest first, as the library lists them, so list order is never already sorted.
+        let items = sorted.reversed().map { item($0) }
 
-        let request = try XCTUnwrap(LibraryMoveRequest(captureIDs: sorted.reversed(), items: items))
+        let request = try XCTUnwrap(LibraryMoveRequest(captureIDs: items.map(\.captureID), items: items))
 
         XCTAssertEqual(request.captureIDs, sorted)
     }

@@ -112,7 +112,8 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
    strong preference: whether the next local build makes a fresh Development library
    or the TestFlight Mac build goes in first. The gate wipes bookkeeping only, so one
    `Raconte` folder used by both would push each environment's entries into the other:
-   move the folder aside at every switch.
+   move the folder aside at every switch (#249, filed 2026-12-27: a library folder per
+   environment).
 2. **Editor Find and metadata smoke** (owner, Mac build 44 carries it): the steps in
    PR #235's body, then the reading view's typed breaks (PR #233's body). After the Find
    smoke passes, close #230 by hand.

@@ -29,7 +29,7 @@ struct RaconteCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Journal…") { services.router.requestNewJournal() }
+            Button(EntryAction.newJournal.title) { services.router.requestNewJournal() }
                 .keyboardShortcut("n", modifiers: .command)
         }
         // #194: ⌘F focuses the search field, only while the Search screen itself is on top

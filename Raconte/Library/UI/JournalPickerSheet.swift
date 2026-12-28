@@ -128,10 +128,10 @@ struct JournalPickerSheet: View {
                     .strokeBorder(InkTone.accent.color, style: StrokeStyle(lineWidth: 1, dash: [4]))
                     .frame(width: 52, height: 52)
                     .overlay {
-                        Image(systemName: "plus")
+                        Image(systemName: EntryAction.newJournal.systemImage)
                             .foregroundStyle(InkTone.accent.color)
                     }
-                Text("New Journal…")
+                Text(EntryAction.newJournal.title)
                     .foregroundStyle(InkTone.accent.color)
                 Spacer(minLength: 0)
             }

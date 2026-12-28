@@ -100,21 +100,16 @@ struct EntryMetadataSheets: ViewModifier {
             // Creates through `model.journalStore` directly, then `model.rescan()` before
             // moving the entry so the new journal is durable first — the same ordering
             // `CaptureScreenModel.createJournal` uses.
-            .alert("New Journal", isPresented: $presenter.showingNewJournalPrompt) {
-                TextField("Journal name", text: $presenter.draftJournalName)
-                    .accessibilityIdentifier("\(idPrefix).newJournalNameField")
-                Button("Create") {
-                    Task {
-                        guard let created = await presenter.createDraftJournal(in: model.journalStore) else { return }
-                        await model.rescan()
-                        if !(await model.moveEntry(item.captureID, toJournal: created.id)) {
-                            presenter.moveFailed = true
-                        }
-                        await onChanged()
+            .newJournalPrompt(isPresented: $presenter.showingNewJournalPrompt,
+                              name: $presenter.draftJournalName, idPrefix: idPrefix) { _ in
+                Task {
+                    guard let created = await presenter.createDraftJournal(in: model.journalStore) else { return }
+                    await model.rescan()
+                    if !(await model.moveEntry(item.captureID, toJournal: created.id)) {
+                        presenter.moveFailed = true
                     }
+                    await onChanged()
                 }
-                .disabled(JournalRegistry.isBlankName(presenter.draftJournalName))
-                Button("Cancel", role: .cancel) {}
             }
             .sheet(isPresented: $presenter.showingBackdatePicker) { backdateSheet }
             .alert("Couldn’t create the journal", isPresented: $presenter.createFailed) {

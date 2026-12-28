@@ -64,10 +64,14 @@ struct LibraryView: View {
         var journalID: String
     }
 
-    /// The picker, or a prompt or alert that follows it, is up. On iPad a sheet shares the
-    /// window, so Esc must not reach the list underneath.
-    private var isChoosingJournal: Bool {
-        moveRequest != nil || pendingNewJournalPrompt || showingNewJournalPrompt || createJournalFailed
+    /// Any of this list's sheets, alerts or dialogs is up, or a picked journal or the New
+    /// Journal prompt is waiting for the picker to go. On iPad a sheet shares the window, so
+    /// Esc must not reach the list underneath.
+    private var isPresenting: Bool {
+        let choosingJournal = moveRequest != nil || pendingMove != nil || pendingNewJournalPrompt
+            || showingNewJournalPrompt || createJournalFailed
+        let alerting = moveFailed || trashFailed || createEntryFailed || bulkFailure != nil
+        return choosingJournal || alerting || confirmingBulkTrash
     }
 
     /// Select mode (#128). On the VIEW, deliberately — the inverse of the
@@ -103,7 +107,7 @@ struct LibraryView: View {
         // time once the select-mode chrome (#128) joined it.
         withBulkDialogs(withMovePicker(withSingleEntryDialogs(screenStack)))
             // In Select mode Esc leaves the mode first, as its Done button does.
-            .onEscape(enabled: onEscape != nil && !isChoosingJournal) {
+            .onEscape(enabled: onEscape != nil && !isPresenting) {
                 if selection.isActive {
                     selection = BulkSelection()
                 } else {
@@ -200,11 +204,16 @@ struct LibraryView: View {
     private func withMovePicker(_ base: some View) -> some View {
         base
         .sheet(item: $moveRequest, onDismiss: {
-            if let move = pendingMove {
-                pendingMove = nil
+            // Both are cleared whichever one runs: a journal row and the New Journal row can
+            // both be tapped while the sheet is going, and a leftover would act next time.
+            let move = pendingMove
+            let wantsNewJournal = pendingNewJournalPrompt
+            pendingMove = nil
+            pendingNewJournalPrompt = false
+            if let move {
+                newJournalRequest = nil
                 Task { await perform(move.request, toJournal: move.journalID) }
-            } else if pendingNewJournalPrompt {
-                pendingNewJournalPrompt = false
+            } else if wantsNewJournal {
                 draftJournalName = ""
                 showingNewJournalPrompt = true
             }

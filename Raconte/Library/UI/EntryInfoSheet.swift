@@ -208,9 +208,9 @@ struct EntryInfoSheet: View {
     private var trashRow: some View {
         Button(action: onTrash) {
             HStack(spacing: 12) {
-                Image(systemName: "trash")
+                Image(systemName: EntryAction.moveToTrash.systemImage)
                     .frame(width: 22)
-                Text("Move to Trash")
+                Text(EntryAction.moveToTrash.title)
                 Spacer()
             }
             .foregroundStyle(InkTone.record.color)

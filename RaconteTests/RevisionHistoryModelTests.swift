@@ -208,7 +208,7 @@ final class RevisionHistoryModelTests: XCTestCase {
 
         await model.revert(row)
 
-        XCTAssertEqual(model.errorMessage, "This entry is in the trash, so it can’t be reverted. Restore it first.")
+        XCTAssertEqual(model.errorMessage, "This entry is in the Trash, so it can’t be reverted. Restore it first.")
         XCTAssertEqual(model.rows.map(\.id).sorted(), ["CUR", "M1"], "a failed revert must not reopen with lost rows")
 
         model.acknowledgeError()

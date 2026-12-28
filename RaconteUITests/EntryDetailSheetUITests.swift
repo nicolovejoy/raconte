@@ -133,10 +133,13 @@ final class EntryDetailSheetUITests: XCTestCase {
 
         let trash = app.buttons["detail.trashButton"].firstMatch
         XCTAssertTrue(trash.waitForExistence(timeout: 10), "Move to Trash row missing from the info sheet")
+        XCTAssertEqual(app.buttons["detail.trashButton"].label, "Move to Trash")
         trash.tap()
 
         let confirm = app.buttons["detail.confirmTrash"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "trash confirmation dialog never appeared")
+        XCTAssertTrue(app.staticTexts["Move this entry to the Trash?"].waitForExistence(timeout: 5),
+                      "the confirmation does not name the Trash")
 
         // No explicit Cancel row to tap here (unrelated to this task): at this
         // window's size class the system renders this `confirmationDialog` as a

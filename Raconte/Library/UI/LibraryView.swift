@@ -196,7 +196,7 @@ struct LibraryView: View {
             }
             Button("Cancel", role: .cancel) { pendingMoveCaptureID = nil }
         }
-        .alert("Couldn’t move this entry to the trash", isPresented: $trashFailed) {
+        .alert(EntryAction.trashFailedOne, isPresented: $trashFailed) {
             Button("OK") { trashFailed = false }
         } message: {
             Text("The change didn’t save. Try again.")
@@ -218,15 +218,15 @@ struct LibraryView: View {
     /// whole point: it is what makes a mis-selection visible before it lands.
     private func withBulkDialogs(_ base: some View) -> some View {
         base
-        .confirmationDialog("Move \(entryCountText(selection.count)) to the Trash?",
+        .confirmationDialog(EntryAction.trashConfirmation(count: selection.count),
                             isPresented: $confirmingBulkTrash,
                             titleVisibility: .visible) {
-            Button("Move to Trash", role: .destructive) {
+            Button(EntryAction.moveToTrash.title, role: .destructive) {
                 confirmingBulkTrash = false
                 let ids = selection.sortedIDs
                 Task {
                     finishBulkAction(await model.bulkTrash(ids),
-                                     failureTitle: "Some entries couldn’t be moved to the trash")
+                                     failureTitle: EntryAction.trashFailedSome)
                 }
             }
             .accessibilityIdentifier("library.confirmBulkTrash")
@@ -313,7 +313,7 @@ struct LibraryView: View {
             Button("Move…") { choosingBulkMoveDestination = true }
                 .disabled(selection.isEmpty)
                 .accessibilityIdentifier("library.bulkMove")
-            Button("Trash", role: .destructive) { confirmingBulkTrash = true }
+            Button(EntryAction.moveToTrash.shortTitle, role: .destructive) { confirmingBulkTrash = true }
                 .disabled(selection.isEmpty)
                 .accessibilityIdentifier("library.bulkTrash")
         }
@@ -500,7 +500,7 @@ struct LibraryView: View {
             Task { await model.undoTrash(item.captureID) }
         } label: {
             HStack {
-                Label("Deleting this entry…", systemImage: "trash")
+                Label("Deleting this entry…", systemImage: EntryAction.moveToTrash.systemImage)
                 Spacer()
                 Text("Tap to undo")
             }
@@ -538,7 +538,7 @@ struct LibraryView: View {
             Button {
                 Task { if !(await model.swipeTrash(item.captureID)) { trashFailed = true } }
             } label: {
-                Label("Trash", systemImage: "trash")
+                Label(EntryAction.moveToTrash.shortTitle, systemImage: EntryAction.moveToTrash.systemImage)
             }
             .tint(.red)
             .accessibilityIdentifier("library.row.trashSwipe")
@@ -560,8 +560,9 @@ struct LibraryView: View {
             Button(role: .destructive) {
                 Task { if !(await model.swipeTrash(item.captureID)) { trashFailed = true } }
             } label: {
-                Label("Move to Trash", systemImage: "trash")
+                Label(EntryAction.moveToTrash.title, systemImage: EntryAction.moveToTrash.systemImage)
             }
+            .accessibilityIdentifier("library.row.trashMenu")
         }
     }
 

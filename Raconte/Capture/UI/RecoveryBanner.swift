@@ -34,8 +34,9 @@ struct RecoveryBanner: View {
                 Button("Keep", action: onKeep)
                     .buttonStyle(.bordered)
 
-                Button("Delete", role: .destructive, action: onDelete)
+                Button(EntryAction.moveToTrash.title, role: .destructive, action: onDelete)
                     .buttonStyle(.bordered)
+                    .accessibilityIdentifier("recovery.trash")
 
                 Spacer()
             }

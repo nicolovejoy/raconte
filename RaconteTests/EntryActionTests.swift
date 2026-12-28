@@ -21,6 +21,14 @@ final class EntryActionTests: XCTestCase {
         XCTAssertEqual(EntryAction.newJournal.shortTitle, "New Journal")
     }
 
+    func testTrashProseSaysTheTrashWithACapital() {
+        XCTAssertEqual(EntryAction.trashConfirmationOne, "Move this entry to the Trash?")
+        XCTAssertEqual(EntryAction.trashConfirmation(count: 1), "Move 1 entry to the Trash?")
+        XCTAssertEqual(EntryAction.trashConfirmation(count: 3), "Move 3 entries to the Trash?")
+        XCTAssertEqual(EntryAction.trashFailedOne, "Couldn’t move this entry to the Trash")
+        XCTAssertEqual(EntryAction.trashFailedSome, "Some entries couldn’t be moved to the Trash")
+    }
+
     func testIcons() {
         XCTAssertEqual(EntryAction.edit.systemImage, "pencil")
         XCTAssertEqual(EntryAction.moveToJournal.systemImage, "book.closed")

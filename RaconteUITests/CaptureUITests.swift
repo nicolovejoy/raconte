@@ -300,7 +300,7 @@ final class CaptureUITests: XCTestCase {
                       "no countdown on the trashed row: \(remaining.label)")
 
         press(app.buttons["trash.row.restore"].firstMatch)
-        waitUntil(20, "the restored entry is still in the trash") {
+        waitUntil(20, "the restored entry is still in the Trash") {
             app.staticTexts.matching(identifier: "trash.row.remaining").count == 0
         }
     }

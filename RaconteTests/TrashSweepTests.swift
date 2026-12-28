@@ -142,7 +142,7 @@ final class TrashSweepTests: XCTestCase {
             }
             if disposition == .delete {
                 XCTAssertTrue(inTrash.contains(item.captureID),
-                              "everything the sweep deletes must have been visible in the trash")
+                              "everything the sweep deletes must have been visible in the Trash")
             }
         }
     }

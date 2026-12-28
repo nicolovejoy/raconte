@@ -3,6 +3,14 @@
 enum EntryAction: CaseIterable, Sendable {
     case edit, moveToJournal, moveToTrash, newJournal
 
+    static let trashConfirmationOne = "Move this entry to the Trash?"
+    static let trashFailedOne = "Couldn’t move this entry to the Trash"
+    static let trashFailedSome = "Some entries couldn’t be moved to the Trash"
+
+    static func trashConfirmation(count: Int) -> String {
+        "Move \(count) \(count == 1 ? "entry" : "entries") to the Trash?"
+    }
+
     var title: String {
         switch self {
         case .edit: "Edit"

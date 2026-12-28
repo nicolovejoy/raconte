@@ -24,6 +24,14 @@ final class EntryActionSourceTests: XCTestCase {
         XCTAssertEqual(
             spelledOutActions(in: #".confirmationDialog("Move \(count) entries to journal", isPresented: $shown) {}"#),
             [#"confirmationDialog("Move \(…) to journal"#])
+        XCTAssertEqual(spelledOutActions(in: #"Button("Move to Journal\u{2026}") {}"#), [#""Move to Journal…""#])
+        XCTAssertEqual(
+            spelledOutActions(in: """
+                .confirmationDialog(
+                    "Move \\(count) entries to journal",
+                    isPresented: $shown) {}
+                """),
+            [#"confirmationDialog("Move \(…) to journal"#])
     }
 
     private let literals = [
@@ -41,10 +49,11 @@ final class EntryActionSourceTests: XCTestCase {
 
     /// The action words `source` spells out in code; comments don't count.
     private func spelledOutActions(in source: String) -> [String] {
-        let code = strippingComments(source)
+        // A title may write its ellipsis as an escape; match both spellings.
+        let code = strippingComments(source).replacingOccurrences(of: #"\u{2026}"#, with: "…")
         var hits = literals.filter { code.contains($0) }
         // The move confirmation carries a count, so it is matched by its two ends.
-        if code.range(of: #"confirmationDialog\("Move \\\(.*to journal"#, options: .regularExpression) != nil {
+        if code.range(of: #"confirmationDialog\(\s*"Move \\\(.*to journal"#, options: .regularExpression) != nil {
             hits.append(#"confirmationDialog("Move \(…) to journal"#)
         }
         return hits

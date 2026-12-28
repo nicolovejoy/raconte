@@ -95,6 +95,22 @@ jobs:
           unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen-dist
       - name: Generate project
         run: /tmp/xcodegen-dist/xcodegen/bin/xcodegen generate
+      # The runner's simulator service is sometimes not up when xcodebuild asks: it
+      # then offers no concrete simulator at all and the job dies in two minutes with
+      # "Unable to find a device matching the provided destination" (main, builds 48
+      # and 49). Asking simctl starts the service; wait until it lists the device.
+      - name: Wait for the iPhone 17 simulator
+        run: |
+          for attempt in $(seq 1 18); do
+            if xcrun simctl list devices available | grep -q "iPhone 17 ("; then
+              echo "iPhone 17 listed on attempt $attempt"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "iPhone 17 never listed. What simctl offers:"
+          xcrun simctl list devices
+          exit 1
       - name: UI tests (iOS simulator)
         run: |
           xcodebuild -project Raconte.xcodeproj -scheme RaconteUI \

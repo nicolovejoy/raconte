@@ -145,7 +145,7 @@ struct EntryInfoSheet: View {
     private func listRow(_ entry: Row) -> some View {
         switch entry {
         case .journal:
-            row(systemImage: "book.closed", label: "Journal",
+            row(systemImage: EntryAction.moveToJournal.systemImage, label: EntryAction.moveToJournal.title,
                 trailingValue: item.journal?.name ?? "Unfiled",
                 identifier: "detail.journalPicker", action: onJournal)
         case .backdate:

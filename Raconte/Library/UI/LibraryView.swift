@@ -43,21 +43,41 @@ struct LibraryView: View {
     /// on top, so nil means Esc is not this screen's to take.
     var onEscape: (() -> Void)? = nil
 
-    /// Row swipe/context-menu state (owner request, 2026-08-03): the row that asked to
-    /// move, if any. Held here rather than per-row `@State` because the confirmation
-    /// dialog is a single instance shared across every row, keyed by the captured id.
-    /// Trash has no pending state: a swipe trashes at once and lingers (#83).
-    @State private var pendingMoveCaptureID: String?
+    /// What the journal picker is moving, for a row's Move and the Select bar's alike.
+    /// Held here rather than per-row `@State` because one sheet serves every row. Trash has
+    /// no pending state: a swipe trashes at once and lingers (#83).
+    @State private var moveRequest: LibraryMoveRequest?
+    /// The journal picked in the sheet, held until it has gone: a move that fails raises an
+    /// alert, and an alert raised over a sheet that is still up can be lost.
+    @State private var pendingMove: PendingMove?
+    /// Set by the picker's New Journal row while the sheet is still up; the sheet's
+    /// `onDismiss` turns it into the prompt.
+    @State private var pendingNewJournalPrompt = false
+    @State private var showingNewJournalPrompt = false
+    @State private var draftJournalName = ""
+    /// What the New Journal prompt will move. `moveRequest` is nil once the sheet has gone.
+    @State private var newJournalRequest: LibraryMoveRequest?
+    @State private var createJournalFailed = false
+
+    private struct PendingMove {
+        var request: LibraryMoveRequest
+        var journalID: String
+    }
+
+    /// The picker, or a prompt or alert that follows it, is up. On iPad a sheet shares the
+    /// window, so Esc must not reach the list underneath.
+    private var isChoosingJournal: Bool {
+        moveRequest != nil || pendingNewJournalPrompt || showingNewJournalPrompt || createJournalFailed
+    }
 
     /// Select mode (#128). On the VIEW, deliberately — the inverse of the
     /// capture-screen lifetime invariant: selection *should* die on navigation away.
     /// Flat set of capture ids, so it spans the year/month grouping for free.
     @State private var selection = BulkSelection()
-    /// The two bulk confirmations. Trash confirms because a seven-entry action is not a
-    /// one-entry action (a single-row swipe lingers with undo instead, #83);
-    /// Move confirms implicitly by being a destination picker.
+    /// Bulk trash confirms because a seven-entry action is not a one-entry action (a
+    /// single-row swipe lingers with undo instead, #83). Move needs no confirmation of its
+    /// own: picking the journal is one.
     @State private var confirmingBulkTrash = false
-    @State private var choosingBulkMoveDestination = false
     /// A completed bulk operation with a nonzero `failed` — presented with BOTH counts,
     /// never swallowed. The failed ids are re-selected by then (see `finishBulkAction`).
     @State private var bulkFailure: BulkFailureReport?
@@ -78,12 +98,12 @@ struct LibraryView: View {
     @State private var createEntryFailed = false
 
     var body: some View {
-        // Split into `screenStack` + two dialog-group functions + `toolbarContent`
+        // Split into `screenStack` + three dialog-group functions + `toolbarContent`
         // because one monolithic modifier chain stopped type-checking in reasonable
         // time once the select-mode chrome (#128) joined it.
-        withBulkDialogs(withSingleEntryDialogs(screenStack))
+        withBulkDialogs(withMovePicker(withSingleEntryDialogs(screenStack)))
             // In Select mode Esc leaves the mode first, as its Done button does.
-            .onEscape(enabled: onEscape != nil) {
+            .onEscape(enabled: onEscape != nil && !isChoosingJournal) {
                 if selection.isActive {
                     selection = BulkSelection()
                 } else {
@@ -115,7 +135,7 @@ struct LibraryView: View {
         .background(InkTone.paper.color)
         .overlay(alignment: .bottomTrailing) {
             // Hidden in select mode: the selection bar owns the bottom edge, and a
-            // record button floating over "n selected · Move… · Trash" would sit on
+            // record button floating over "n selected · Move · Trash" would sit on
             // top of the very controls the mode exists for.
             if !selection.isActive { floatingRecordButton }
         }
@@ -175,27 +195,85 @@ struct LibraryView: View {
         }
     }
 
-    /// The pre-#128 per-row dialogs and alerts, moved out of `body` verbatim (see the
-    /// type-checking note there). Still attached above the screen's whole stack, per
-    /// the repo rule that a dialog on a nested child can silently never present.
+    /// The journal picker for a row's Move and the Select bar's, with the New Journal
+    /// prompt that can follow it. Both the prompt and the move wait for the sheet to go.
+    private func withMovePicker(_ base: some View) -> some View {
+        base
+        .sheet(item: $moveRequest, onDismiss: {
+            if let move = pendingMove {
+                pendingMove = nil
+                Task { await perform(move.request, toJournal: move.journalID) }
+            } else if pendingNewJournalPrompt {
+                pendingNewJournalPrompt = false
+                draftJournalName = ""
+                showingNewJournalPrompt = true
+            }
+        }) { request in
+            JournalPickerSheet(
+                journals: model.journals,
+                covers: model.journalCovers,
+                currentJournalID: request.currentJournalID,
+                dateLine: { model.dateLine(forJournal: $0) },
+                entryCount: { model.entryCount(forJournal: $0) },
+                onSelect: { journalID in
+                    guard journalID != request.currentJournalID else { return }
+                    pendingMove = PendingMove(request: request, journalID: journalID)
+                },
+                onNewJournal: {
+                    newJournalRequest = request
+                    pendingNewJournalPrompt = true
+                })
+        }
+        .newJournalPrompt(isPresented: $showingNewJournalPrompt, name: $draftJournalName,
+                          idPrefix: "library", onCancel: { newJournalRequest = nil }) { name in
+            guard let request = newJournalRequest else { return }
+            newJournalRequest = nil
+            Task { await createJournal(named: name, andMove: request) }
+        }
+        .alert("Couldn’t create the journal", isPresented: $createJournalFailed) {
+            Button("OK") { createJournalFailed = false }
+        } message: {
+            Text("The journal didn’t save. Try again.")
+        }
+    }
+
+    private func requestMove(_ captureIDs: [String]) {
+        moveRequest = LibraryMoveRequest(captureIDs: captureIDs, items: model.items)
+    }
+
+    private func perform(_ request: LibraryMoveRequest, toJournal journalID: String) async {
+        if request.isBulk {
+            finishBulkAction(await model.bulkMove(request.captureIDs, toJournal: journalID),
+                             failureTitle: "Some entries couldn’t be moved")
+        } else if await model.moveEntry(request.captureIDs[0], toJournal: journalID) {
+            // One entry can also come from the Select bar, which a finished move leaves.
+            if selection.isActive { selection = BulkSelection() }
+        } else {
+            moveFailed = true
+        }
+    }
+
+    /// A journal that didn't save moves nothing. The rescan comes before the move so the
+    /// list knows the new journal first.
+    private func createJournal(named name: String, andMove request: LibraryMoveRequest) async {
+        let created: Journal
+        do {
+            created = try await model.journalStore.create(name: name)
+        } catch JournalError.emptyName {
+            return      // Create is disabled for a blank name.
+        } catch {
+            createJournalFailed = true
+            return
+        }
+        await model.rescan()
+        await perform(request, toJournal: created.id)
+    }
+
+    /// The per-row alerts, out of `body` (see the type-checking note there). Attached above
+    /// the screen's whole stack, per the repo rule that a dialog on a nested child can
+    /// silently never present.
     private func withSingleEntryDialogs(_ base: some View) -> some View {
         base
-        .confirmationDialog("Move to journal",
-                            isPresented: Binding(
-                                get: { pendingMoveCaptureID != nil },
-                                set: { if !$0 { pendingMoveCaptureID = nil } })) {
-            if let id = pendingMoveCaptureID {
-                ForEach(journalChoices(for: id)) { journal in
-                    Button(journal.name) {
-                        Task {
-                            if !(await model.moveEntry(id, toJournal: journal.id)) { moveFailed = true }
-                        }
-                        pendingMoveCaptureID = nil
-                    }
-                }
-            }
-            Button("Cancel", role: .cancel) { pendingMoveCaptureID = nil }
-        }
         .alert(EntryAction.trashFailedOne, isPresented: $trashFailed) {
             Button("OK") { trashFailed = false }
         } message: {
@@ -213,8 +291,8 @@ struct LibraryView: View {
         }
     }
 
-    /// #128 bulk confirmations and the partial-failure alert — same outer-view
-    /// attachment rule as `withSingleEntryDialogs`. The count in each title is the
+    /// #128 bulk trash confirmation and the partial-failure alert — same outer-view
+    /// attachment rule as `withSingleEntryDialogs`. The count in the title is the
     /// whole point: it is what makes a mis-selection visible before it lands.
     private func withBulkDialogs(_ base: some View) -> some View {
         base
@@ -234,21 +312,6 @@ struct LibraryView: View {
         } message: {
             Text("You can restore them from the Trash for \(TrashPolicy.retentionDays) days.")
         }
-        .confirmationDialog("Move \(entryCountText(selection.count)) to journal",
-                            isPresented: $choosingBulkMoveDestination,
-                            titleVisibility: .visible) {
-            ForEach(bulkJournalChoices()) { journal in
-                Button(journal.name) {
-                    choosingBulkMoveDestination = false
-                    let ids = selection.sortedIDs
-                    Task {
-                        finishBulkAction(await model.bulkMove(ids, toJournal: journal.id),
-                                         failureTitle: "Some entries couldn’t be moved")
-                    }
-                }
-            }
-            Button("Cancel", role: .cancel) { choosingBulkMoveDestination = false }
-        }
         .alert(bulkFailure?.title ?? "", isPresented: Binding(
             get: { bulkFailure != nil },
             set: { if !$0 { bulkFailure = nil } })
@@ -263,10 +326,6 @@ struct LibraryView: View {
     }
 
     // MARK: - Select mode (#128)
-
-    private func entryCountText(_ count: Int) -> String {
-        count == 1 ? "1 entry" : "\(count) entries"
-    }
 
     /// The shared epilogue of both bulk operations: full success leaves select mode;
     /// partial failure stays in it with EXACTLY the failed ids re-selected — so the
@@ -284,19 +343,6 @@ struct LibraryView: View {
         }
     }
 
-    /// `journalChoices(for:)` generalized to the selection: a journal is excluded only
-    /// when EVERY selected entry is already in it (for a single-journal-scoped list that
-    /// is exactly the scoped journal, matching the single-row rule); a mixed selection
-    /// keeps every journal, since the move is a real change for at least one entry.
-    private func bulkJournalChoices() -> [Journal] {
-        let selectedJournalIDs = Set(model.items
-            .filter { selection.isSelected($0.captureID) }
-            .map(\.journalID))
-        return model.journals.filter { journal in
-            !(selectedJournalIDs.count == 1 && selectedJournalIDs.first == journal.id)
-        }
-    }
-
     /// The bottom action bar, present only in select mode. Explicit point sizes, not
     /// text-style names — `.callout` is 16 pt on iOS but 12 pt on macOS, and this bar
     /// renders on both platforms from this one file.
@@ -310,7 +356,7 @@ struct LibraryView: View {
                 .foregroundStyle(InkTone.inkSecondary.color)
                 .accessibilityIdentifier("library.selectionCount")
             Spacer()
-            Button("Move…") { choosingBulkMoveDestination = true }
+            Button(EntryAction.moveToJournal.shortTitle) { requestMove(selection.sortedIDs) }
                 .disabled(selection.isEmpty)
                 .accessibilityIdentifier("library.bulkMove")
             Button(EntryAction.moveToTrash.shortTitle, role: .destructive) { confirmingBulkTrash = true }
@@ -321,15 +367,6 @@ struct LibraryView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(InkTone.paperInset.color)
-    }
-
-    /// Every journal except the entry's current one — reassigning to where it already is
-    /// isn't a choice. `model.items` (not `allEntries`): the library list is already
-    /// scoped to non-trashed entries (bar a swiped row lingering for its undo window, #83),
-    /// which is the only place these rows appear.
-    private func journalChoices(for captureID: String) -> [Journal] {
-        let currentJournalID = model.items.first { $0.captureID == captureID }?.journalID
-        return model.journals.filter { $0.id != currentJournalID }
     }
 
     /// The scan knew the registry was damaged and nothing said so. Calm and specific:
@@ -544,19 +581,20 @@ struct LibraryView: View {
             .accessibilityIdentifier("library.row.trashSwipe")
 
             Button {
-                pendingMoveCaptureID = item.captureID
+                requestMove([item.captureID])
             } label: {
-                Label("Move", systemImage: "folder")
+                Label(EntryAction.moveToJournal.shortTitle, systemImage: EntryAction.moveToJournal.systemImage)
             }
             .tint(.blue)
             .accessibilityIdentifier("library.row.moveSwipe")
         }
         .contextMenu {
             Button {
-                pendingMoveCaptureID = item.captureID
+                requestMove([item.captureID])
             } label: {
-                Label("Move to Journal…", systemImage: "folder")
+                Label(EntryAction.moveToJournal.title, systemImage: EntryAction.moveToJournal.systemImage)
             }
+            .accessibilityIdentifier("library.row.moveMenu")
             Button(role: .destructive) {
                 Task { if !(await model.swipeTrash(item.captureID)) { trashFailed = true } }
             } label: {

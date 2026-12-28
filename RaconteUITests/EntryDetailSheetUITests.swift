@@ -214,7 +214,8 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 10))
         more.tap()
         let journalRow = app.buttons["detail.journalPicker"].firstMatch
-        XCTAssertTrue(journalRow.waitForExistence(timeout: 10), "no Journal row in the info sheet")
+        XCTAssertTrue(journalRow.waitForExistence(timeout: 10), "no Move to Journal row in the info sheet")
+        XCTAssertTrue(journalRow.label.hasPrefix("Move to Journal…"), "row label was: \(journalRow.label)")
         journalRow.tap()
         let picker = app.descendants(matching: .any).matching(identifier: "journalPicker.sheet").firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 15), "the journal picker never opened")
@@ -229,7 +230,7 @@ final class EntryDetailSheetUITests: XCTestCase {
 
     /// #148: the detail screen names its journal and the name opens that journal.
     /// The seed's entry starts unfiled, so the test files it first through the existing
-    /// info-sheet → Move → New Journal… flow, then reads the link that appears.
+    /// info-sheet → Move to Journal… → New Journal… flow, then reads the link that appears.
     func testJournalRowNamesTheJournalAndOpensIt() {
         let app = launchApp()
         openFirstEntry(app)

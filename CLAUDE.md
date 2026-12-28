@@ -4,16 +4,14 @@ Session history up to 2026-09-10 is in [docs/devlog.md](docs/devlog.md); later s
 the history DB (`~/.claude/prompt-history.db`). This file carries the current state, project
 intent and conventions. The system itself is described in [docs/overview.md](docs/overview.md).
 
-## State (2026-12-26, evening)
+## State (2026-12-27)
 
-- `main` is at build 49 (48 plus the navigation rework's rule 4, PR #246, merged 2026-12-27;
-  Mac build 49, locally signed, is in `/Applications`) and carries typed entries, part one (PR #242), the fix that makes
-  Unfiled on the entry screen open the journal picker (PR #243) and New Entry opens ready
-  to type (PR #245, merged 2026-12-26). The editor hang fix
-  (PR #236), the New Journal create fix (PR #238) and the editor structure work (PR #237)
-  merged 2026-12-23.
-- `/Applications/Raconte.app` is build 49, locally signed, so it talks to CloudKit
-  Development. The owner's New Entry smoke passed on build 47 (2026-12-26); his typed entries
+Settled narrative (how a thing came to be) is in [docs/history.md](docs/history.md).
+
+- `main` is at build 49: build 48 plus the navigation rework's rule 4 (PR #246), the
+  environment detection fix (PR #247) and CI's wait for the simulator (PR #248).
+- `/Applications/Raconte.app` is build 49, locally signed, cut BEFORE the environment
+  fix: do not launch it; cut build 50 from `main` first. The owner's New Entry smoke passed on build 47 (2026-12-26); his typed entries
   smoke passed on 46 (2026-12-24). TestFlight has build 48 for iOS AND the Mac (uploaded
   2026-12-26, the first Mac upload since August), which talks to Production: installing
   the TestFlight Mac app replaces `/Applications/Raconte.app` and shows the phone's library.
@@ -38,23 +36,15 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
   photos can be added to any entry later, a recording cannot. Esc always pops one level
   (entry to its list; journal to Home or the journal list; Edit to the reading view).
 - The navigation rework has four rules, built as four PRs in the order rule 4, rule 2,
-  rule 1, rule 3. Rule 4 (ways back: Esc pops one level, a click on the selected sidebar
-  row returns to its list (#244), every sheet has Done or Cancel, a trashed entry opens
-  read-only, a deleted journal lands on Home) is PR #246, merged 2026-12-27 (CI green), from `feat/nav-returns`
-  (worktree `.claude/worktrees/nav-returns`). Locally green on 2026-12-26: Mac unit suite
-  2676, all 17 UI classes (98 tests). The PR body lists ten rulings made without the owner,
-  the known iPad-keyboard gaps and 12 Mac smoke steps. No test presses Esc anywhere, and
-  the Mac sidebar click is unproven: both rest on the smoke. Owner, 2026-12-26: Restore
-  stays on the Trash row only. Rules 2, 1 and 3 are not yet planned.
+  rule 1, rule 3. Rule 4 (ways back) is PR #246, merged 2026-12-27; its body lists ten
+  rulings made without the owner, the iPad-keyboard gaps and 12 Mac smoke steps. No test
+  presses Esc and the Mac sidebar click is unproven: both rest on the smoke. Owner,
+  2026-12-26: Restore stays on the Trash row only. Rules 2, 1 and 3 are not yet planned.
 - The unit suite runs on the iPhone simulator too (`-scheme Raconte -destination
-  'platform=iOS Simulator,name=iPhone 17'`), which does not quit the owner's running Mac app.
+'platform=iOS Simulator,name=iPhone 17'`), which does not quit the owner's running Mac app.
 - CI on `main`: the UI job fails intermittently in two minutes with `Unable to find a
-  device matching the provided destination`. The runner then lists NO concrete simulator
-  at all (only the `Any iOS Simulator Device` placeholder), so it is the runner's
-  simulator service not ready, not a missing `iPhone 17`. Seen on the build 48 and 49
-  pushes; the merge commit between them passed. PR #248 (merged 2026-12-27) waits for
-  `simctl` to list the device first; unproven against the intermittent failure. The UI
-  job took 70 minutes on both PRs that day.
+device matching the provided destination`: the runner's simulator service is not ready.
+  PR #248 waits for `simctl` to list the device first; unproven against it. Re-run it.
 - Delete Journal is greyed out for every journal on the Mac: capture
   `01M217SR8AY5T6VG4WQPGPYXD8` (2026-09-08) has an `entry.json` holding "not json"; its
   `.bak` is good. The owner refused a manual restore; do not touch it. Unasked: whether the
@@ -65,8 +55,6 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
   marker logs. The Mark voices screen and `MarkerCorrectionWriter` are gone. Plan:
   `docs/plans/2026-12-22-editor-structure-plan.md`. PR #237's body lists eight things left
   for the owner to rule on.
-- PR #237's last CI run never ran the Mac unit job (no runner; cancelled unrun). The suite
-  passed locally on the merged tree: 2606 unit tests. CI's UI job passed on the same commit.
 - On `main`, owner-smoked on the Mac: Fix a Name (PR #225, replaces the find and replace
   screen), the entry screen's Edit button (PR #226), the photos beside the transcript editor
   (PR #227; plan `docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 1) and the entry
@@ -82,10 +70,6 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - Also on `main` since 2026-12-22, not yet smoked: a typed line break and a paragraph mark
   make one break in the reading view (PR #233). It merged minutes after #235 from the same
   base, so main's own CI run is the first test of the two together.
-- Filed 2026-12-21: #230 (Find in the editor), #231 (basic formatting), #232 (typed entries),
-  #234 (a failed New Journal create is silent). Filed 2026-12-23: #241 (cover image removal
-  needs undo).
-- #219 and #170 are closed. Crop: #201, #203 and #206 are closed.
 - CI: `JournalCaptureContextTests.testResumeWithBackdateOffDoesNotEraseAPreviouslyStoredBackdate`
   failed once on CI with a `CancellationError` (PR #227's first run) and passed on the re-run
   and locally. Intermittent, cause unknown. GitHub's macOS runners also cancel a job unrun
@@ -93,22 +77,16 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 - The repo is public. No license is granted (README, "Rights").
 
 **Next steps:**
+
 1. **Phone smoke of New Entry** (owner, TestFlight build 48): the 9 steps in PR #245's
-   body. **Mac TestFlight is unblocked** (2026-12-27): the tester
-   seat is on the owner's gmail Apple Account, the Mac's App Store was on me.com; the Mac's
-   App Store is now on gmail (memory: testflight-internal-tester-email). The Mac's
-   Development library was moved to `Raconte-development-backup-2026-12-27` beside the
-   `Raconte` folder in the container, so the TestFlight build starts empty. Whether he
-   installed build 48 and the phone's library arrived is not recorded.
-   **Environment detection fix (PR #247, merged 2026-12-27):** every profile for this
-   app, App Store ones included, lists both environments, so the old parser detected
-   `production` for every build. Now the Mac reads its signature (a named environment
-   wins; a claimed container with none named is Development) and iOS settles the
-   profile's array by `get-task-allow`. It merged with its own UI job red on
-   `LibraryTrashLingerUITests` (65 to 92 s on the runner, 25 s and green locally, green
-   on PR #248 from the same base). `/Applications/Raconte.app` is still the unfixed
-   local build 49: do not launch it; cut build 50 from `main` first. Unproven until
-   then: About on a locally signed Mac build shows Development. Open, owner has no
+   body. **Mac TestFlight is unblocked** (2026-12-27; the Mac's App Store is on the
+   owner's gmail account). The Mac's Development library was moved to
+   `Raconte-development-backup-2026-12-27` beside the `Raconte` folder in the container.
+   Whether he installed build 48 and the phone's library arrived is not recorded.
+   **Environment detection fix (PR #247, merged 2026-12-27):** the Mac reads its
+   signature, iOS settles the profile's array by `get-task-allow`. It merged with its UI
+   job red on `LibraryTrashLingerUITests` (slow runner; green locally and on PR #248).
+   Unproven until build 50: About on a locally signed Mac build shows Development. Open, owner has no
    strong preference: whether the next local build makes a fresh Development library
    or the TestFlight Mac build goes in first. The gate wipes bookkeeping only, so one
    `Raconte` folder used by both would push each environment's entries into the other:
@@ -148,11 +126,11 @@ intent and conventions. The system itself is described in [docs/overview.md](doc
 ## What Raconte is
 
 Native SwiftUI universal app (iOS 26 + macOS 26) for private, single-user spoken-word
-journaling. It replaces an older web app, now frozen, whose 36 entries migrate in later.
-**Audio is ground truth; the transcript is a derived, replaceable
+journaling.
+**Audio is often a ground truth; the transcript is a derived, replaceable
 interpretation** — that principle drives every design choice.
 
-**Before the old web app goes away, tell prompt-lab.** prompt-lab runs an UptimeRobot monitor
+**Before the old web app goes away, tell prompt-lab.** prompt-lab runs an UptimeRobot monitor [fix this - or remove it rather]
 on https://recountly.org/ that pages the owner's phone. Before the Vercel deployment is removed
 or the domain is allowed to lapse, post a note first so the monitor can be deleted:
 `~/.claude/bin/handoff.sh append raconte-prompt-lab.md "<text>"`. (Asked by prompt-lab,
@@ -160,6 +138,7 @@ or the domain is allowed to lapse, post a note first so the monitor can be delet
 
 Plan of record: `docs/native-rebuild-plan.md` (architecture, milestones, migration,
 web teardown). Detailed designs in `docs/plans/`:
+
 - `2026-07-29-m1-capture-design.md` — Milestone 1: indestructible capture (segment
   format, state machine, recovery scan, task breakdown)
 - `2026-07-29-data-model-and-migration.md` — GRDB schema, CloudKit mapping, export
@@ -171,13 +150,13 @@ delta passes, 32 tests total).
 
 ## Identity
 
-- App name: **Raconte** (French, "tell!" — English *recount* comes from *raconter*)
+- App name: **Raconte**
 - Bundle id: `org.pianohouseproject.raconte` (CloudKit container later:
   `iCloud.org.pianohouseproject.raconte`). `pianohouseproject.org` is the owner's
   public-facing namespace for all his work — publisher, not product. Changed 2026-07-31
   from `org.recountly.raconte`, which was product-under-product; nothing had shipped.
 - Repo: github.com/nicolovejoy/raconte
-- Single user (the owner). No accounts, no server. iCloud identity only (Milestone 4).
+- Single user (the owner). No accounts, no server for the time being
 
 ## Stack
 
@@ -194,7 +173,7 @@ delta passes, 32 tests total).
 - `xcodegen generate` — (re)create Raconte.xcodeproj from project.yml
 
 **Signing changed with M4 (2026-08-17) — the old bare macOS commands no longer work.**
-The app now carries `com.apple.developer.icloud-*` entitlements, which are *restricted*:
+The app now carries `com.apple.developer.icloud-*` entitlements, which are _restricted_:
 macOS refuses to ad-hoc-sign a binary that has them (`"Raconte" has entitlements that
 require signing with a development certificate`). Two macOS recipes, and it matters which:
 
@@ -297,7 +276,7 @@ open /Applications/Raconte.app
   `.font` still renders at Apple's macOS 13 pt, so a title that must grow needs the role stated.
 - **Never put an `Image` in a macOS `Menu` label.** On macOS a `Menu`'s label discards
   SwiftUI's sizing of a resizable `Image` and paints it at intrinsic size — a 768×1024
-  cover photo laid out at 768×1024 *points*, covering the whole screen and pushing the
+  cover photo laid out at 768×1024 _points_, covering the whole screen and pushing the
   rest of the label off-window (#69). Proven by a six-variant harness: no in-place
   clamp and no `.menuStyle` fixes it — the image has to leave the label entirely. A
   `Button` label is fine; the image only breaks inside a `Menu`.
@@ -411,6 +390,7 @@ open /Applications/Raconte.app
   `ps -o %cpu`.
 
 **UI design rules (owner, 2026-08-02):**
+
 - The capture screen pins a near-black background; any system control placed on it must
   pin `.environment(\.colorScheme, .dark)` — ambient-scheme bubbles render dark-on-dark
   in light mode (bit us once).
@@ -420,6 +400,7 @@ open /Applications/Raconte.app
   Owner wants metadata edits auditable eventually (fold into T6 revision design).
 
 <!-- SHARED-CONVENTIONS:BEGIN v=ca40cc916ccf — auto-managed, do not edit here; source: prompt-lab/workflow/claude-md-shared.md (edit + re-sync) -->
+
 ## Shared conventions
 
 <!-- These are Nico's cross-repo output rules. They're materialized into each repo's

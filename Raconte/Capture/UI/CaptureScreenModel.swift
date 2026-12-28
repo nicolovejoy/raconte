@@ -171,7 +171,7 @@ final class CaptureScreenModel {
     /// is history, not a choice.
     private var sessionOffJournals: Set<String> = []
 
-    /// Launch-recovered captures the user hasn't dismissed (via Keep/Delete) yet.
+    /// Launch-recovered captures the user hasn't dismissed (via Keep/Move to Trash) yet.
     var visibleRecovered: [RecoveredRecording] {
         recovered.filter { !dismissed.contains($0.captureID) }
     }
@@ -520,7 +520,7 @@ final class CaptureScreenModel {
 
     func keep(_ id: String) { dismissed.insert(id) }
 
-    /// The recovery banner's Delete. Trash semantics since M3 T5, not a hard delete:
+    /// The recovery banner's Move to Trash. Trash semantics since M3 T5, not a hard delete:
     /// a capture the owner rejects at launch is a delete like any other, and "delete
     /// anywhere, recoverable 30 days" has no exception for the one delete that happens
     /// before he has heard the recording.

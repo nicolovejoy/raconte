@@ -3,7 +3,7 @@ import SwiftUI
 /// "Recovered recording: MM:SS" banner shown for each capture rescued at launch
 /// (design §3). Keep is the default (nothing auto-deletes a real recording); Play
 /// streams it via `CapturePlayback` (finalized `.m4a` or raw-segment fallback);
-/// Delete removes the capture directory.
+/// Move to Trash files the capture in the Trash.
 struct RecoveryBanner: View {
     let recording: RecoveredRecording
     let capturesRoot: URL

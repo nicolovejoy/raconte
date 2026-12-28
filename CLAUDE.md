@@ -7,14 +7,15 @@ smoke steps.
 
 ## State (2026-12-27)
 
-- `main` is at build 49 plus the environment detection fix (PR #247) and CI's wait for
-  the simulator (PR #248).
-- `/Applications/Raconte.app` is build 49, locally signed, cut BEFORE the environment
-  fix: do not launch it; cut build 50 from `main` first. TestFlight has build 48 for iOS
-  and the Mac, which talks to Production.
-- The Mac has no library folder: the Development one was moved to
-  `Raconte-development-backup-2026-12-27` beside where `Raconte` goes in the container,
-  and nothing has launched since. The TestFlight Mac build was never installed.
+- `main` is at build 50: build 49 plus the environment detection fix (PR #247) and CI's
+  wait for the simulator (PR #248).
+- `/Applications/Raconte.app` is build 50, locally signed, launched 2026-12-27 on a fresh
+  `Raconte` library folder; its log reads `environment tag written (development)`. The
+  old Development library is `Raconte-development-backup-2026-12-27` beside it.
+- **`/Applications/Raconte 2.app` is the TestFlight Mac build 48 (Production). Do not
+  launch it**: it would push the Development folder's entries into the phone's journal.
+  Whether to delete it is the owner's call, not yet asked. TestFlight has build 48 for
+  iOS and the Mac.
 - Owner, 2026-12-27: the local build goes in first and starts a fresh Development
   library. The TestFlight Mac build waits for a library folder per environment (#249):
   both environments use one `Raconte` folder and the gate wipes bookkeeping only, so a
@@ -52,8 +53,8 @@ smoke steps.
 
 **Next steps:**
 
-1. **Build 50** (Mac, from `main`, real signing, fresh Development library). About must
-   show Development. Then the 12 Mac smoke steps in PR #246's body; if step 3 passes,
+1. **Build 50 smoke** (owner, Mac): About must show build 50 and Development. Whether
+   the Development entries arrived from iCloud is not recorded. Then the 12 Mac smoke steps in PR #246's body; if step 3 passes,
    close #244.
 2. **A library folder per environment (#249)**, then the TestFlight Mac build. Production
    keeps the name `Raconte`, so the phone needs no migration.

@@ -13,6 +13,9 @@ struct JournalPickerSheet: View {
     let journals: [Journal]
     let covers: [String: Data]
     let currentJournalID: String?
+    /// The sheet's title: a bulk move states its count (`LibraryMoveRequest.pickerTitle`).
+    var title: String = JournalPickerSheet.defaultTitle
+    static let defaultTitle = "Choose Journal"
     /// `nil` when the caller has no cheap per-journal count source — the subtitle
     /// then falls back to `dateLine` alone (see `rowSubtitle`).
     let dateLine: (String) -> String?
@@ -44,7 +47,7 @@ struct JournalPickerSheet: View {
                 newJournalRow
             }
             .listStyle(.plain)
-            .navigationTitle("Choose Journal")
+            .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

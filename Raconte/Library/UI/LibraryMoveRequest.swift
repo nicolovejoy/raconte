@@ -9,6 +9,11 @@ struct LibraryMoveRequest: Equatable, Identifiable {
 
     var id: String { captureIDs.joined(separator: ",") }
     var isBulk: Bool { captureIDs.count > 1 }
+    /// The picker's title. A bulk move states how many entries it moves, the one place a
+    /// wrong selection would otherwise go unseen (owner, 2026-12-28).
+    var pickerTitle: String {
+        isBulk ? "Move \(captureIDs.count) entries" : JournalPickerSheet.defaultTitle
+    }
 
     /// Drops ids not found in `items`; nil when none is left.
     init?(captureIDs: [String], items: [EntryListItem]) {

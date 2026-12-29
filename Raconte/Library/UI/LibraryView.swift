@@ -222,6 +222,7 @@ struct LibraryView: View {
                 journals: model.journals,
                 covers: model.journalCovers,
                 currentJournalID: request.currentJournalID,
+                title: request.pickerTitle,
                 dateLine: { model.dateLine(forJournal: $0) },
                 entryCount: { model.entryCount(forJournal: $0) },
                 onSelect: { journalID in

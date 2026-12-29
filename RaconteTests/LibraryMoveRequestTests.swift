@@ -78,4 +78,19 @@ final class LibraryMoveRequestTests: XCTestCase {
 
         XCTAssertEqual(request.captureIDs, sorted)
     }
+
+    func testABulkMoveStatesItsCountAndASingleMoveDoesNot() throws {
+        let items = [item(), item(), item(), item()]
+
+        let one = try XCTUnwrap(LibraryMoveRequest(captureIDs: [items[0].captureID], items: items))
+        XCTAssertEqual(one.pickerTitle, "Choose Journal")
+
+        let three = try XCTUnwrap(LibraryMoveRequest(captureIDs: items.prefix(3).map(\.captureID), items: items))
+        XCTAssertEqual(three.pickerTitle, "Move 3 entries")
+
+        // An id that is not in the list is not counted.
+        let two = try XCTUnwrap(LibraryMoveRequest(
+            captureIDs: [items[0].captureID, items[1].captureID, ULID.make()], items: items))
+        XCTAssertEqual(two.pickerTitle, "Move 2 entries")
+    }
 }

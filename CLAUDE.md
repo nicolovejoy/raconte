@@ -8,7 +8,8 @@ smoke steps.
 ## State (2026-12-27)
 
 - `main` is at build 50: build 49 plus the environment detection fix (PR #247) and CI's
-  wait for the simulator (PR #248).
+  wait for the simulator (PR #248). Local `main` is ahead of `origin/main` (the docs cut,
+  the build 50 bump and what follows); push it before cutting build 51.
 - `/Applications/Raconte.app` is build 50, locally signed, launched 2026-12-27 on a fresh
   `Raconte` library folder; its log reads `environment tag written (development)`. The
   old Development library is `Raconte-development-backup-2026-12-27` beside it.
@@ -27,11 +28,12 @@ smoke steps.
 - Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
   photos can be added to any entry later, a recording cannot. Esc always pops one level.
 - The navigation rework has four rules, built in the order rule 4, rule 2, rule 1,
-  rule 3. Rule 4 (ways back) is merged (PR #246). Rule 2 is planned
-  (`docs/plans/2026-12-27-navigation-actions-plan.md`, 7 tasks, its rulings all made
-  without the owner) and begun in worktree `.claude/worktrees/nav-actions` (branch
-  `feat/nav-actions`; ledger under its `.superpowers/sdd/`). Rules 1 and 3 are not
-  planned; the proposal is untracked at `.superpowers/navigation-proposal-2026-12-24.md`,
+  rule 3. Rule 4 (ways back) is merged (PR #246). Rule 2 is built and reviewed
+  (`docs/plans/2026-12-27-navigation-actions-plan.md`) and waits in PR #250 for the
+  owner: its rulings were all made without him, its body asks whether the bulk Move
+  picker should state a count, and it lists the Mac smoke for a build 51. The worktree
+  `.claude/worktrees/nav-actions` (branch `feat/nav-actions`) stays until it merges.
+  Rule 1 is being designed in #251; rule 3 is not planned; the proposal is untracked at `.superpowers/navigation-proposal-2026-12-24.md`,
   mocks at https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf. Owner, 2026-12-26: Restore
   stays on the Trash row only; Write from All Entries makes an Unfiled entry, which has
   no proper home.
@@ -58,8 +60,12 @@ smoke steps.
    close #244.
 2. **A library folder per environment (#249)**, then the TestFlight Mac build. Production
    keeps the name `Raconte`, so the phone needs no migration.
-3. **Navigation rule 2** in the `nav-actions` worktree, then plan rules 1 and 3.
-4. **Home's New entry** should offer Write and Photo, not start a recording. Not filed.
+3. **Navigation rule 2** (PR #250): the owner reads its rulings and answers its
+   question; merge, cut build 51, run its smoke. Then rule 1 (#251): the owner picks how
+   a + pressed outside a journal chooses the journal, then design doc and plan. Then
+   rule 3.
+4. **Home's New entry** should offer Write and Photo, not start a recording. Part of
+   rule 1 (#251).
 5. **Owner smokes owed**, steps in each PR's body: New Entry on the phone (PR #245,
    TestFlight build 48); editor Find and metadata (PR #235), then typed breaks (PR #233),
    then close #230; the Mac file chooser (PR #214), then close #210; the multi-shot
@@ -77,8 +83,9 @@ smoke steps.
 10. **Design sweep:** #173, #55, #86.
 11. **Owner-only, any time:** #187, the sync acceptance gate, never run (move the app
     container aside, relaunch, let sync settle, export, verify, compare counts with the
-    phone); and #189 (one capture with live transcription on an OS 27 device).
-12. **Code comments** in 14 places cite design docs deleted on 2026-12-27
+    phone); and #189 (one capture with live transcription on an OS 27 device; the unit
+    suite no longer crashes on macOS 27).
+12. **Code comments** on 12 lines cite design docs deleted on 2026-12-27
     (`git grep 'docs/plans/' Raconte RaconteTests`). Drop them with the next code change.
 
 ## What Raconte is

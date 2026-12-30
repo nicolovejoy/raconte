@@ -5,11 +5,11 @@ Current state, intent and conventions. The system is described in
 (`~/.claude/prompt-history.db`) hold the history; PR bodies hold each change's rulings and
 smoke steps.
 
-## State (2026-12-27)
+## State (2026-12-30)
 
 - `main` is at build 50: build 49 plus the environment detection fix (PR #247) and CI's
-  wait for the simulator (PR #248). Local `main` is ahead of `origin/main` (the docs cut,
-  the build 50 bump and what follows); push it before cutting build 51.
+  wait for the simulator (PR #248), plus navigation rules 2 and 1 (PRs #250, #252,
+  merged 2026-12-30), which no cut build holds yet. Build 51 is not cut.
 - `/Applications/Raconte.app` is build 50, locally signed, launched 2026-12-27 on a fresh
   `Raconte` library folder; its log reads `environment tag written (development)`. The
   old Development library is `Raconte-development-backup-2026-12-27` beside it.
@@ -28,20 +28,16 @@ smoke steps.
 - Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
   photos can be added to any entry later, a recording cannot. Esc always pops one level.
 - The navigation rework has four rules, built in the order rule 4, rule 2, rule 1,
-  rule 3. Rule 4 (ways back) is merged (PR #246). Rule 2 is built and reviewed
-  (`docs/plans/2026-12-27-navigation-actions-plan.md`) and waits in PR #250 for the
-  owner: its rulings were all made without him, its body asks whether the bulk Move
-  picker should state a count, and it lists the Mac smoke for a build 51. The worktree
-  `.claude/worktrees/nav-actions` (branch `feat/nav-actions`) stays until it merges.
-  Rule 1 (the + begins every entry: Write, Photo, Speak, headed by the journal) is
-  built and reviewed (`docs/plans/2026-12-28-navigation-plus-plan.md` on its branch) and
-  waits in PR #252, stacked on #250: its body lists nine rulings made without the owner,
-  the known limits and the Mac smoke. The macOS unit suite was not run locally on it; its
-  CI is the first. The worktree `.claude/worktrees/nav-plus` (branch `feat/nav-plus`)
-  stays until it merges. Rule 3 is not planned; the proposal is untracked at `.superpowers/navigation-proposal-2026-12-24.md`,
+  rule 3. Rule 4 (ways back, PR #246), rule 2 (one name, icon and picker for the entry
+  actions, PR #250) and rule 1 (the + begins every entry: Write, Photo, Speak, headed by
+  the journal, PR #252) are merged. The owner merged rules 2 and 1 on 2026-12-30; each
+  PR body lists rulings made without him, known limits and a Mac smoke, none yet run.
+  The worktrees `.claude/worktrees/nav-actions` and `.claude/worktrees/nav-plus` and
+  their branches can go; #251 is still open.
+  Rule 3 is not planned; the proposal is untracked at `.superpowers/navigation-proposal-2026-12-24.md`,
   mocks at https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf. Owner, 2026-12-26: Restore
-  stays on the Trash row only; Write from All Entries makes an Unfiled entry, which has
-  no proper home.
+  stays on the Trash row only. Write from All Entries now files into the last-used
+  journal.
 - A Mac build can be smoked without the owner's library: launch the app's binary with
   `RACONTE_UITEST_ID` and act on accessibility identifiers through System Events (no
   clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte` folder.
@@ -65,11 +61,11 @@ smoke steps.
    close #244.
 2. **A library folder per environment (#249)**, then the TestFlight Mac build. Production
    keeps the name `Raconte`, so the phone needs no migration.
-3. **Navigation rule 2** (PR #250): the owner reads its rulings and answers its
-   question; merge, cut build 51, run its smoke. Then rule 1 (step 4), then
-   rule 3.
-4. **Navigation rule 1** (PR #252): after #250 merges, `git merge origin/main` into
-   `feat/nav-plus`, let CI run, the owner reads its rulings, merge, run its smoke.
+3. **Cut build 51 and smoke it** (next session, owner asked to be walked through it,
+   one step at a time): bump `CFBundleVersion`, append `docs/builds.md`, build signed,
+   `ditto` to `/Applications/Raconte.app`. Then PR #250's Mac smoke, then PR #252's.
+   Close #251 if rule 1's smoke passes.
+4. **Navigation rule 3**: not planned.
 5. **Owner smokes owed**, steps in each PR's body: New Entry on the phone (PR #245,
    TestFlight build 48); editor Find and metadata (PR #235), then typed breaks (PR #233),
    then close #230; the Mac file chooser (PR #214), then close #210; the multi-shot

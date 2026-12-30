@@ -8,6 +8,9 @@ import Foundation
 /// never inside `captures/` — a stray non-ULID child of `captures/` would be walked by
 /// `DirectorySnapshot.gather` and handed to the recovery planner.
 ///
+/// The folder's name depends on the CloudKit environment the build talks to
+/// (`LibraryFolder`, #249); `Raconte` is Production's.
+///
 ///     <Application Support>/Raconte/
 ///       captures/<ULID>/…      capture machine territory
 ///       journals.json          journals registry (M3 T1)
@@ -18,7 +21,14 @@ import Foundation
 ///       sync/staging/<ULID>/   new-entry ingest assembly area, disposable (M4 T7)
 ///       search/index.sqlite    full-text index, disposable, excluded from backup (#194)
 enum AppContainer {
-    static let directoryName = "Raconte"
+    /// Which library folder this launch opens, settled once before anything reads the
+    /// disk: the first call may rename a Development library out of `Raconte`
+    /// (`LibraryFolder.resolve`), and every later path must agree with that answer.
+    static let libraryFolder: LibraryFolder.Resolution = LibraryFolder.resolve(
+        base: applicationSupport(),
+        kind: LibraryFolder.kind(environment: CloudKitEnvironment.detectFromBundle(),
+                                 canSync: SyncCoordinator.hasCloudKitEntitlement),
+        setAsideName: LibraryFolder.setAsideName())
     static let capturesDirectoryName = "captures"
     static let journalsFileName = "journals.json"
     /// Not the same name as `journalsFileName` — a directory named `journals` sitting
@@ -68,15 +78,19 @@ enum AppContainer {
     static let searchDirectoryName = "search"
     static let searchIndexFileName = "index.sqlite"
 
-    /// Application Support/Raconte, created on demand. Falls back to the temporary
-    /// directory if Application Support is unavailable, matching the pre-existing
-    /// capture-root behaviour (losing recordings to a throw at launch is worse).
-    static func root() -> URL {
+    /// Application Support, or the temporary directory if it is unavailable, matching
+    /// the pre-existing capture-root behaviour (losing recordings to a throw at launch
+    /// is worse).
+    private static func applicationSupport() -> URL {
         let fm = FileManager.default
-        let base = (try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                appropriateFor: nil, create: true)) ?? fm.temporaryDirectory
-        let root = base.appendingPathComponent(directoryName, isDirectory: true)
-        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
+        return (try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                            appropriateFor: nil, create: true)) ?? fm.temporaryDirectory
+    }
+
+    /// This launch's library folder under Application Support, created on demand.
+    static func root() -> URL {
+        let root = applicationSupport().appendingPathComponent(libraryFolder.folderName, isDirectory: true)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }
 

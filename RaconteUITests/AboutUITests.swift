@@ -62,6 +62,8 @@ final class AboutUITests: XCTestCase {
 
         XCTAssertTrue(revealRow(app, "about.environment").exists, "environment row missing")
 
+        XCTAssertTrue(revealRow(app, "about.libraryFolder").exists, "library folder row missing")
+
         XCTAssertTrue(revealRow(app, "about.sync.unavailable").exists,
                       "harness builds have no sync coordinator — the Sync section must "
                       + "degrade to its explanatory row, never hide")

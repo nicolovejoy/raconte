@@ -14,4 +14,16 @@ struct NewEntryTarget: Equatable, Sendable {
         let journal = scopeJournal ?? journals.first { $0.id == lastUsedJournalID }
         return NewEntryTarget(journalID: journal?.id, journalName: journal?.name)
     }
+
+    /// The target to file into. Early in a launch the journals are not loaded yet and
+    /// `current` names none; then this waits for `bootstrap`, which loads them, and reads
+    /// `current` again. A target that still names no journal means an Unfiled entry.
+    @MainActor
+    static func settled(current: @MainActor () -> NewEntryTarget,
+                        bootstrap: @MainActor () async -> Void) async -> NewEntryTarget {
+        let target = current()
+        guard target.journalID == nil else { return target }
+        await bootstrap()
+        return current()
+    }
 }

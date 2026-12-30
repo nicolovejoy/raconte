@@ -12,8 +12,7 @@ struct HomeView: View {
     /// The +'s Speak: shows Capture and starts recording.
     let onSpeak: () -> Void
 
-    /// The blank entry could not be written, so there is nothing to open.
-    @State private var createEntryFailed = false
+    @State private var newEntryCreator = NewEntryCreator()
 
     /// The face-out cover's width; its caption is capped to it (#170).
     private static let faceOutCoverWidth: CGFloat = 104
@@ -52,11 +51,7 @@ struct HomeView: View {
                              onSpeak: onSpeak)
             }
         }
-        .alert("Couldn’t create a new entry", isPresented: $createEntryFailed) {
-            Button("OK") { createEntryFailed = false }
-        } message: {
-            Text("The change didn’t save. Try again.")
-        }
+        .newEntryFailureAlert(newEntryCreator)
     }
 
     /// Home is not a journal, so a new entry goes into the last-used one. Computed on every
@@ -66,15 +61,9 @@ struct HomeView: View {
                                journals: library.journals)
     }
 
-    /// Makes a blank entry in the journal the menu names and opens it with `start`.
     private func createEntry(_ start: EntryStart) {
-        let journalID = newEntryTarget.journalID
-        Task {
-            if let captureID = await library.createBlankEntry(journalID: journalID) {
-                onCreateEntry(captureID, start)
-            } else {
-                createEntryFailed = true
-            }
+        newEntryCreator.create(scopeJournal: nil, library: library, capture: capture) {
+            onCreateEntry($0, start)
         }
     }
 

@@ -209,13 +209,13 @@ struct ContentView: View {
         case .allEntries:
             // Not a journal (spec ruling 5): a new entry goes into the last-used one, which
             // is the capture journal, so Speak passes no journal of its own.
-            LibraryView(model: services.library, title: "All Entries", journal: nil,
+            LibraryView(model: services.library, capture: services.capture,
+                        title: "All Entries", journal: nil,
                         onCreateEntry: { services.router.detailPath.append(.entry($0, start: $1)) },
                         onSpeak: {
                             services.router.select(.capture)
                             Task { await services.capture.beginCapture() }
                         },
-                        lastUsedJournalID: services.capture.selectedJournalID,
                         onEscape: listEscape)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)
@@ -227,6 +227,7 @@ struct ContentView: View {
             // menu's Speak and the capture-screen picker never disagree about how a
             // journal gets chosen — then starts recording.
             LibraryView(model: services.library,
+                        capture: services.capture,
                         title: libraryTitle,
                         journal: services.library.journals.first { $0.id == id },
                         onEditJournal: { services.router.detailPath.append(.journalEditor($0)) },
@@ -235,7 +236,6 @@ struct ContentView: View {
                             services.router.select(.capture)
                             Task { await services.capture.beginCapture(inJournal: id) }
                         },
-                        lastUsedJournalID: services.capture.selectedJournalID,
                         onEscape: listEscape)
                 .tint(InkTone.accent.color)
                 .background(InkTone.paper.color)

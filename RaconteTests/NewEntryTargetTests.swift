@@ -54,4 +54,43 @@ final class NewEntryTargetTests: XCTestCase {
         XCTAssertEqual(target.journalID, garden.id)
         XCTAssertEqual(target.header, "New entry in Garden")
     }
+
+    // MARK: - Filing early in a launch
+
+    @MainActor
+    func testATargetThatNamesAJournalIsUsedWithoutWaiting() async {
+        let garden = NewEntryTarget(journalID: ULID.make(), journalName: "Garden")
+        var bootstraps = 0
+
+        let target = await NewEntryTarget.settled(current: { garden }, bootstrap: { bootstraps += 1 })
+
+        XCTAssertEqual(target, garden)
+        XCTAssertEqual(bootstraps, 0, "waited although a journal was already named")
+    }
+
+    @MainActor
+    func testATargetThatNamesNothingWaitsForTheJournalsAndIsReadAgain() async {
+        let garden = NewEntryTarget(journalID: ULID.make(), journalName: "Garden")
+        var current = NewEntryTarget(journalID: nil, journalName: nil)
+        var bootstraps = 0
+
+        let target = await NewEntryTarget.settled(current: { current }, bootstrap: {
+            bootstraps += 1
+            current = garden
+        })
+
+        XCTAssertEqual(target, garden)
+        XCTAssertEqual(bootstraps, 1)
+    }
+
+    @MainActor
+    func testATargetThatStillNamesNothingAfterTheWaitIsUnfiled() async {
+        var bootstraps = 0
+
+        let target = await NewEntryTarget.settled(
+            current: { NewEntryTarget(journalID: nil, journalName: nil) }, bootstrap: { bootstraps += 1 })
+
+        XCTAssertNil(target.journalID)
+        XCTAssertEqual(bootstraps, 1, "gave up without waiting")
+    }
 }

@@ -20,6 +20,8 @@ enum LibraryDestination: Hashable {
 /// `effectiveDate` descending, one quiet row each. Trashed entries are never shown here, except a swiped row that lingers for its undo window (#83).
 struct LibraryView: View {
     let model: LibraryScreenModel
+    /// Read for the last-used journal, where a new entry goes when this list is All Entries.
+    let capture: CaptureScreenModel
     /// From the PLACE that routed here (`ContentView.libraryTitle`) — "All Entries" for
     /// the cross-journal scope, a journal's own name for a scoped one.
     let title: String
@@ -37,8 +39,6 @@ struct LibraryView: View {
     /// — a scoped journal records into itself; All Entries (not a journal) into the last-used
     /// one. Same no-op-default-for-previews shape as `onEditJournal`/`onCreateEntry` above.
     var onSpeak: () -> Void = {}
-    /// Where a new entry goes when this list is All Entries.
-    var lastUsedJournalID: String? = nil
     /// What Esc does on this list: `ContentView` passes it only while the list is the screen
     /// on top, so nil means Esc is not this screen's to take.
     var onEscape: (() -> Void)? = nil
@@ -70,7 +70,7 @@ struct LibraryView: View {
     private var isPresenting: Bool {
         let choosingJournal = moveRequest != nil || pendingMove != nil || pendingNewJournalPrompt
             || showingNewJournalPrompt || createJournalFailed
-        let alerting = moveFailed || trashFailed || createEntryFailed || bulkFailure != nil
+        let alerting = moveFailed || trashFailed || newEntryCreator.failed || bulkFailure != nil
         return choosingJournal || alerting || confirmingBulkTrash
     }
 
@@ -97,9 +97,7 @@ struct LibraryView: View {
     /// `EntryDetailView`/`TrashView`.
     @State private var trashFailed = false
     @State private var moveFailed = false
-    /// `BlankEntryMinter` write failure surfaced to the owner — one more instance of the
-    /// `trashFailed`/`moveFailed` family (image capture plan Task 7).
-    @State private var createEntryFailed = false
+    @State private var newEntryCreator = NewEntryCreator()
 
     var body: some View {
         // Split into `screenStack` + three dialog-group functions + `toolbarContent`
@@ -174,19 +172,13 @@ struct LibraryView: View {
 
     /// Computed on every read, never stored, so a renamed or deleted journal is seen at once.
     private var newEntryTarget: NewEntryTarget {
-        NewEntryTarget.resolve(scopeJournal: journal, lastUsedJournalID: lastUsedJournalID,
+        NewEntryTarget.resolve(scopeJournal: journal, lastUsedJournalID: capture.selectedJournalID,
                                journals: model.journals)
     }
 
-    /// Makes a blank entry in the journal the menu names and opens it with `start`.
     private func createEntry(_ start: EntryStart) {
-        let journalID = newEntryTarget.journalID
-        Task {
-            if let captureID = await model.createBlankEntry(journalID: journalID) {
-                onCreateEntry(captureID, start)
-            } else {
-                createEntryFailed = true
-            }
+        newEntryCreator.create(scopeJournal: journal, library: model, capture: capture) {
+            onCreateEntry($0, start)
         }
     }
 
@@ -285,11 +277,7 @@ struct LibraryView: View {
         } message: {
             Text("The change didn’t save. Try again.")
         }
-        .alert("Couldn’t create a new entry", isPresented: $createEntryFailed) {
-            Button("OK") { createEntryFailed = false }
-        } message: {
-            Text("The change didn’t save. Try again.")
-        }
+        .newEntryFailureAlert(newEntryCreator)
     }
 
     /// #128 bulk trash confirmation and the partial-failure alert — same outer-view

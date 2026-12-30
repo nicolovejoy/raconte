@@ -1,7 +1,6 @@
 import XCTest
 
-/// Home (#108): the bookshelf landing, reachable via the sidebar this task — the
-/// launch place itself does not change until Task 3.
+/// Home, the launch screen: the bookshelf of journals, and the + that begins an entry.
 final class HomeUITests: XCTestCase {
 
     private var testID: String!

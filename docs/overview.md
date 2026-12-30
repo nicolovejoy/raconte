@@ -162,13 +162,14 @@ screen, or the last used one from Home and All Entries. Speak records. Write and
 Photo each make an entry that never had audio. Write opens its editor; Photo
 opens its screen with the image picker up. A new entry left with nothing in it
 (no words when the editor closes, no photo when that first picker closes) is not
-kept: it is deleted for good, with no Trash row. An existing entry that never had audio can be given
-its words by typing: its screen offers Write, and the editor saves the text as
-the entry's first revision, a `userEdit` with no parent, flagged
-`textStructure`. "Never had audio" means a finalized manifest with zero frames,
-no final audio file and no live transcript log. An entry with audio and no
-transcript stays read-only. Lists label an audio-less entry Typed, Photo or
-Empty where a spoken one shows its duration; the label is derived, not stored.
+kept: it is deleted for good, with no Trash row. An existing entry that never
+had audio can be given its words by typing: its screen offers Write, and the
+editor saves the text as the entry's first revision, a `userEdit` with no
+parent, flagged `textStructure`. "Never had audio" means a finalized manifest
+with zero frames, no final audio file and no live transcript log. An entry with
+audio and no transcript stays read-only. Lists label an audio-less entry Typed,
+Photo or Empty where a spoken one shows its duration; the label is derived, not
+stored.
 
 **Voices and paragraphs after the fact.** The editor shows them as text: a
 blank line starts a paragraph, and `LN:` or `BN:` at the start of a paragraph

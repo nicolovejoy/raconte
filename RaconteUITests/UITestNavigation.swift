@@ -113,6 +113,28 @@ func journalRow(_ app: XCUIApplication, named name: String) -> XCUIElement {
     return row
 }
 
+/// Opens the + menu and picks one of its items. `identifier` is the item's own, such as
+/// `library.newEntry.write`; its first two components name the + it belongs to.
+func chooseFromNewEntry(_ app: XCUIApplication, _ identifier: String,
+                        file: StaticString = #filePath, line: UInt = #line) {
+    let plusIdentifier = identifier.split(separator: ".").prefix(2).joined(separator: ".")
+    let plus = app.buttons[plusIdentifier].firstMatch
+    XCTAssertTrue(plus.waitForExistence(timeout: 15), "no \(plusIdentifier) button", file: file, line: line)
+    let item = app.buttons[identifier].firstMatch
+    #if os(macOS)
+    plus.click()
+    #else
+    plus.tap()
+    #endif
+    XCTAssertTrue(item.waitForExistence(timeout: 10), "the New Entry menu has no \(identifier)",
+                  file: file, line: line)
+    #if os(macOS)
+    item.click()
+    #else
+    item.tap()
+    #endif
+}
+
 /// Wait for the post-stop receipt and open its entry.
 ///
 /// #118 §3 deleted "Record another", so the receipt has two exits: the bar's record

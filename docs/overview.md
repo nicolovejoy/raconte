@@ -156,8 +156,10 @@ with a grade:
 An edit can only lower the grade. One ruled exception: retyping a whole word
 ("Ellen" to "LN") keeps that word's own frames.
 
-**Typed entries.** The library's New Entry is a menu of Write and Photo. Each
-makes an entry that never had audio. Write opens its editor; Photo opens its
+**Typed entries.** The library's New Entry is a menu of Write, Photo and Speak,
+headed by the journal the entry goes into: the one on screen, or the last used
+one from All Entries. Speak records. Write and Photo each
+make an entry that never had audio. Write opens its editor; Photo opens its
 screen with the image picker up. A new entry left with nothing in it (no words
 when the editor closes, no photo when that first picker closes) is not kept:
 it is deleted for good, with no Trash row. An existing entry that never had

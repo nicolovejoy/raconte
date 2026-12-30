@@ -98,7 +98,6 @@ enum TypeScale {
     static let libraryRowMeta: CGFloat = 15
     static let libraryOutOfSpanGlyph: CGFloat = 16
     static let trashUnreadableTitle: CGFloat = 18
-    static let libraryRecordGlyph: CGFloat = 24
     static let selectionBarText: CGFloat = 17
     #else
     static let homeRelativeTime: CGFloat = 14
@@ -109,7 +108,6 @@ enum TypeScale {
     static let libraryRowMeta: CGFloat = 13
     static let libraryOutOfSpanGlyph: CGFloat = 14
     static let trashUnreadableTitle: CGFloat = 16
-    static let libraryRecordGlyph: CGFloat = 22
     static let selectionBarText: CGFloat = 15
     #endif
     static let detailPlayGlyph: CGFloat = 36
@@ -125,7 +123,6 @@ enum TypeScale {
         ("libraryRowMeta", libraryRowMeta, 13),
         ("libraryOutOfSpanGlyph", libraryOutOfSpanGlyph, 14),
         ("trashUnreadableTitle", trashUnreadableTitle, 16),
-        ("libraryRecordGlyph", libraryRecordGlyph, 22),
         ("selectionBarText", selectionBarText, 15),
         ("detailPlayGlyph", detailPlayGlyph, 36),
     ]

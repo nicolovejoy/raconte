@@ -442,12 +442,11 @@ final class CaptureScreenModel {
         }
     }
 
-    /// Start a reading from outside the capture screen — the library's floating record
-    /// button and Home's "New entry" (record-flow plan, Task 5).
+    /// Start a reading from outside the capture screen — the library's New Entry > Speak and
+    /// Home's "New entry".
     ///
-    /// Owner ruling 2026-08-29, option 1: those buttons used to preselect the journal and
-    /// route to capture's IDLE screen, where a second tap was needed and the "Last entry"
-    /// card read as noise. A big red mic button should record.
+    /// Owner ruling 2026-08-29: this records on arrival. Stopping at capture's IDLE screen
+    /// needed a second tap.
     ///
     /// Lives here rather than in the call site's closure because of the repo invariant:
     /// nothing that must happen while a capture is running may hang off a view's
@@ -460,7 +459,7 @@ final class CaptureScreenModel {
     /// Task 4 made this method able to avoid.
     ///
     /// The `.idle` guard is the safety property, and it sits BEFORE the journal select on
-    /// purpose: a second tap of the floating button, or arriving from the library while a
+    /// purpose: a second Speak, or arriving from the library while a
     /// reading is already under way, must leave that reading exactly alone — including
     /// which journal it is filed in. Selecting first and then bailing out would re-file a
     /// live capture underneath the owner, which is the worse half of the bug.

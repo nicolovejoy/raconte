@@ -32,8 +32,7 @@ final class InkSurfaceTests: XCTestCase {
         XCTAssertNotEqual(InkTone.hairline.lightColor, InkTone.paper.lightColor)
     }
 
-    /// Record red on paper (the library's floating button draws white-on-record):
-    /// white on record must clear 3.0 (large text / graphical object floor).
+    /// White on record red must clear 3.0 (large text / graphical object floor).
     func testWhiteOnRecordClearsGraphicalFloor() {
         let record = InkTone.record.lightColor
         let luminanceRecord = CaptureSurface.relativeLuminance(record)

@@ -23,8 +23,8 @@ smoke steps.
   TestFlight launch over a Development folder would push test entries into the phone's
   journal.
 - Owner, 2026-12-27: Raconte is no longer audio-first. Recording, typing and a photo are
-  equal ways to begin an entry. Home's New entry button still starts a recording
-  (`ContentView.swift`), which predates this.
+  equal ways to begin an entry. On `main` Home's New entry button still starts a
+  recording; PR #252 replaces it with the + menu.
 - Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
   photos can be added to any entry later, a recording cannot. Esc always pops one level.
 - The navigation rework has four rules, built in the order rule 4, rule 2, rule 1,
@@ -33,7 +33,12 @@ smoke steps.
   owner: its rulings were all made without him, its body asks whether the bulk Move
   picker should state a count, and it lists the Mac smoke for a build 51. The worktree
   `.claude/worktrees/nav-actions` (branch `feat/nav-actions`) stays until it merges.
-  Rule 1 is being designed in #251; rule 3 is not planned; the proposal is untracked at `.superpowers/navigation-proposal-2026-12-24.md`,
+  Rule 1 (the + begins every entry: Write, Photo, Speak, headed by the journal) is
+  built and reviewed (`docs/plans/2026-12-28-navigation-plus-plan.md` on its branch) and
+  waits in PR #252, stacked on #250: its body lists nine rulings made without the owner,
+  the known limits and the Mac smoke. The macOS unit suite was not run locally on it; its
+  CI is the first. The worktree `.claude/worktrees/nav-plus` (branch `feat/nav-plus`)
+  stays until it merges. Rule 3 is not planned; the proposal is untracked at `.superpowers/navigation-proposal-2026-12-24.md`,
   mocks at https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf. Owner, 2026-12-26: Restore
   stays on the Trash row only; Write from All Entries makes an Unfiled entry, which has
   no proper home.
@@ -61,11 +66,10 @@ smoke steps.
 2. **A library folder per environment (#249)**, then the TestFlight Mac build. Production
    keeps the name `Raconte`, so the phone needs no migration.
 3. **Navigation rule 2** (PR #250): the owner reads its rulings and answers its
-   question; merge, cut build 51, run its smoke. Then rule 1 (#251): the owner picks how
-   a + pressed outside a journal chooses the journal, then design doc and plan. Then
+   question; merge, cut build 51, run its smoke. Then rule 1 (step 4), then
    rule 3.
-4. **Home's New entry** should offer Write and Photo, not start a recording. Part of
-   rule 1 (#251).
+4. **Navigation rule 1** (PR #252): after #250 merges, `git merge origin/main` into
+   `feat/nav-plus`, let CI run, the owner reads its rulings, merge, run its smoke.
 5. **Owner smokes owed**, steps in each PR's body: New Entry on the phone (PR #245,
    TestFlight build 48); editor Find and metadata (PR #235), then typed breaks (PR #233),
    then close #230; the Mac file chooser (PR #214), then close #210; the multi-shot

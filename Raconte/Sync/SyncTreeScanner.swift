@@ -5,8 +5,7 @@ import Foundation
 /// no CloudKit, no bookkeeping comparison; `SyncPlanner` decides what to enqueue from
 /// this output plus the upload ledger.
 ///
-/// Eligibility (`docs/plans/2026-08-17-m4-sync-implementation-plan.md` "Locked
-/// decisions"): a capture syncs only when its manifest reads cleanly AND reports a
+/// Eligibility (an M4 locked decision): a capture syncs only when its manifest reads cleanly AND reports a
 /// verified final m4a (`final.verifiedAt` present), and the directory sits directly
 /// under `captures/` — this scanner never looks inside `trash-pending/`, by
 /// construction: it only lists `capturesRoot`'s own children, so a staged-for-removal

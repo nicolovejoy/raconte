@@ -3,8 +3,7 @@ import Foundation
 /// The app-wide "ink & paper" palette as pure channel values, extending the
 /// `CaptureSurface` idea (constant surface ⇒ checkable contrast) to the reading
 /// surfaces. Light values are the design's committed hex values
-/// (spec: docs/plans/2026-08-29-ux-redesign-design.md, retuned for #149 in
-/// docs/plans/2026-09-08-design-system-type-and-ink.md batch 2). Dark counterparts live
+/// (retuned for #149). Dark counterparts live
 /// here too — both are pure numbers; only `color` (SwiftUI) is in `InkSurface+SwiftUI.swift`.
 enum InkTone: CaseIterable, Sendable {
     /// Reading background — warm white.

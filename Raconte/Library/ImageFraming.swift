@@ -26,8 +26,7 @@ struct ImageFraming: Equatable, Sendable {
     }
 
     /// #203, #206: where the crop rectangle starts for an image new to the app (a camera shot
-    /// or a library pick), 10% in from every edge of the photo
-    /// (`docs/plans/2026-11-18-crop-inset-pinch-design.md`). The owner photographs a page with
+    /// or a library pick), 10% in from every edge of the photo. The owner photographs a page with
     /// margin around it, so the crop he wants is nearly always inside the photo. Not
     /// `identity`, so an image left alone is cropped to it.
     static let newImageStartRect = CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8)

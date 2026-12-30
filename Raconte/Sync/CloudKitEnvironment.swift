@@ -4,7 +4,7 @@ import Security
 #endif
 
 /// #90: which CloudKit environment this binary talks to, and where that answer
-/// comes from. Design: docs/plans/2026-08-24-90-environment-tag-design.md.
+/// comes from.
 ///
 /// The `com.apple.developer.icloud-container-environment` entitlement is injected
 /// at signing/export time (it is absent from the source entitlements). Two sources,

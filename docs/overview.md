@@ -14,17 +14,18 @@ photos, and can begin as a recording, as typing or as a photo.
 
 ## 1. Ways in
 
-- **Write**: the + on a journal or All Entries offers Write and Photo. Write
-  opens the editor with the caret in the text.
+- **The +**, on Home and in the library, is a menu of Write, Photo and Speak,
+  headed by the journal the entry goes into: the one on screen, or the last used
+  one from Home and All Entries.
+- **Write** opens the editor with the caret in the text.
 - **Photo**: makes an entry and opens the image picker (the file chooser on the
   Mac; camera or photo library on iPhone and iPad).
-- **Record**: the record button, the Capture place, and Home's New entry button.
+- **Record**: Speak in the + menu, and the Capture place.
 - A new entry left with nothing in it is deleted for good, with no Trash row.
 - Lists label an audio-less entry Typed, Photo or Empty where a recorded one
   shows its duration. The label is derived, not stored.
 
-Not built: importing text or audio files. Home's New entry still starts a
-recording and does not offer Write.
+Not built: importing text or audio files.
 
 ## 2. An entry on disk
 
@@ -140,7 +141,7 @@ photos. Photos sync and export with the entry.
 One `NavigationSplitView`. The sidebar lists places: Home, Capture, one row per
 journal, All Entries, Trash, Search, About.
 
-- The app opens on Home, a bookshelf of journals.
+- The app opens on Home, a bookshelf of journals with the + in its toolbar.
 - On iPhone the split view collapses to a stack.
 - A list pushes to an entry, which pushes to the editor or history. Selecting a
   sidebar place clears that path, so a screen holding edits commits them on the

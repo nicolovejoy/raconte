@@ -92,24 +92,20 @@ enum TypeScale {
     #if os(macOS)
     static let homeRelativeTime: CGFloat = 14
     static let homeChevron: CGFloat = 15
-    static let homeNewEntryButton: CGFloat = 19
     static let homeEmptyTitle: CGFloat = 28
     static let homeEmptyBody: CGFloat = 17
     static let libraryRowMeta: CGFloat = 15
     static let libraryOutOfSpanGlyph: CGFloat = 16
     static let trashUnreadableTitle: CGFloat = 18
-    static let libraryRecordGlyph: CGFloat = 24
     static let selectionBarText: CGFloat = 17
     #else
     static let homeRelativeTime: CGFloat = 14
     static let homeChevron: CGFloat = 13
-    static let homeNewEntryButton: CGFloat = 17
     static let homeEmptyTitle: CGFloat = 24
     static let homeEmptyBody: CGFloat = 15
     static let libraryRowMeta: CGFloat = 13
     static let libraryOutOfSpanGlyph: CGFloat = 14
     static let trashUnreadableTitle: CGFloat = 16
-    static let libraryRecordGlyph: CGFloat = 22
     static let selectionBarText: CGFloat = 15
     #endif
     static let detailPlayGlyph: CGFloat = 36
@@ -119,13 +115,11 @@ enum TypeScale {
     static let namedSizes: [(name: String, size: CGFloat, iOSSize: CGFloat)] = [
         ("homeRelativeTime", homeRelativeTime, 14),
         ("homeChevron", homeChevron, 13),
-        ("homeNewEntryButton", homeNewEntryButton, 17),
         ("homeEmptyTitle", homeEmptyTitle, 24),
         ("homeEmptyBody", homeEmptyBody, 15),
         ("libraryRowMeta", libraryRowMeta, 13),
         ("libraryOutOfSpanGlyph", libraryOutOfSpanGlyph, 14),
         ("trashUnreadableTitle", trashUnreadableTitle, 16),
-        ("libraryRecordGlyph", libraryRecordGlyph, 22),
         ("selectionBarText", selectionBarText, 15),
         ("detailPlayGlyph", detailPlayGlyph, 36),
     ]

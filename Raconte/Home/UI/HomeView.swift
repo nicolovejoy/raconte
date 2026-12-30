@@ -1,13 +1,18 @@
 import SwiftUI
 
 /// The launch landing (#108): journals as a bookshelf — face-out covers ranked by
-/// capture activity, the rest as quiet spines — and one New entry action.
+/// capture activity, the rest as quiet spines — with the shared + in the toolbar.
 /// Design doc: docs/plans/2026-08-29-home-bookshelf-design.md.
 struct HomeView: View {
     let library: LibraryScreenModel
     let capture: CaptureScreenModel
     let onOpenJournal: (String) -> Void
-    let onNewEntry: () -> Void
+    /// Opens the entry the +'s Write or Photo just made, with how its screen begins.
+    let onCreateEntry: (String, EntryStart) -> Void
+    /// The +'s Speak: shows Capture and starts recording.
+    let onSpeak: () -> Void
+
+    @State private var newEntryCreator = NewEntryCreator()
 
     /// The face-out cover's width; its caption is capped to it (#170).
     private static let faceOutCoverWidth: CGFloat = 104
@@ -34,10 +39,32 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            newEntryButton
         }
         .background(InkTone.paper.color)
         .navigationTitle("Raconte")
+        .toolbar {
+            ToolbarItem {
+                NewEntryMenu(target: newEntryTarget,
+                             idPrefix: "home",
+                             onWrite: { createEntry(.writing) },
+                             onPhoto: { createEntry(.addingPhoto) },
+                             onSpeak: onSpeak)
+            }
+        }
+        .newEntryFailureAlert(newEntryCreator)
+    }
+
+    /// Home is not a journal, so a new entry goes into the last-used one. Computed on every
+    /// read, never stored, so a renamed or deleted journal is seen at once.
+    private var newEntryTarget: NewEntryTarget {
+        NewEntryTarget.resolve(scopeJournal: nil, lastUsedJournalID: capture.selectedJournalID,
+                               journals: library.journals)
+    }
+
+    private func createEntry(_ start: EntryStart) {
+        newEntryCreator.create(scopeJournal: nil, library: library, capture: capture) {
+            onCreateEntry($0, start)
+        }
     }
 
     /// #108: crash-recovery banners, shown here since Home is now the launch root and
@@ -146,33 +173,15 @@ struct HomeView: View {
         }
     }
 
-    private var newEntryButton: some View {
-        Button(action: onNewEntry) {
-            HStack(spacing: 10) {
-                Image(systemName: "mic.fill")
-                Text("New entry")
-                    .font(.system(size: TypeScale.homeNewEntryButton, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(InkTone.accent.color, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
-        .accessibilityIdentifier("home.newEntry")
-    }
-
     private var emptyInvitation: some View {
         VStack(spacing: 14) {
-            Text("Speak your first entry.")
+            Text("Begin your first entry.")
                 .font(.system(size: TypeScale.homeEmptyTitle, design: .serif))
                 .foregroundStyle(InkTone.ink.color)
             Text("Your journals will appear here.")
                 .font(.system(size: TypeScale.homeEmptyBody))
                 .foregroundStyle(InkTone.inkSecondary.color)
         }
-        .frame(maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

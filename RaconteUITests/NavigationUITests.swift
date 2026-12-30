@@ -388,23 +388,65 @@ final class NavigationUITests: XCTestCase {
         }
     }
 
-    // MARK: - Task 11 (#117): the floating record button
+    // MARK: - The library's +
 
-    /// `library.record`: tap it and land on the capture screen — the smoke the brief
-    /// calls for. All Entries (not a journal) exercises the "records into the current
-    /// journal unchanged" path; the journal-scoped preselect path reuses the exact
-    /// `CaptureScreenModel.selectJournal` call the capture screen's own picker already
-    /// has thorough coverage for (`testSelectingAJournalPlaceScopesTheEntryList` and
-    /// `JournalEditorUITests`), so this smoke doesn't re-prove that call works — only
-    /// that the button reaches capture from the library screen at all.
-    func testFloatingRecordButtonRoutesToCapture() {
+    /// The default journal's name, read from its sidebar row. Call it while the journal has
+    /// no entries: the row's label gains a date range once it has one.
+    private func defaultJournalName(_ app: XCUIApplication,
+                                    file: StaticString = #filePath, line: UInt = #line) -> String {
+        let row = firstJournalRow(app)
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "no journal in the sidebar", file: file, line: line)
+        return row.label
+    }
+
+    /// Speak lands on the capture screen. All Entries is not a journal, so this is the path
+    /// that records into the current journal; a journal's own list goes through
+    /// `beginCapture(inJournal:)`, which `CaptureScreenModelTests` covers.
+    func testSpeakFromThePlusReachesCapture() {
         let app = launchApp()
         openPlace(app, "sidebar.allEntries")
-        let record = app.buttons["library.record"].firstMatch
-        XCTAssertTrue(record.waitForExistence(timeout: 15), "no floating record button on the library screen")
-        press(record)
+        XCTAssertTrue(app.buttons["library.newEntry"].firstMatch.waitForExistence(timeout: 15),
+                      "the library screen offers no New Entry")
+        XCTAssertFalse(app.buttons["library.record"].exists,
+                       "the library still has a record button beside the +")
+        chooseFromNewEntry(app, "library.newEntry.speak")
         XCTAssertTrue(recordButton(app).waitForExistence(timeout: 15),
-                      "tapping the library's floating record button did not reach the capture screen")
+                      "Speak did not reach the capture screen")
+    }
+
+    /// All Entries is not a journal, so an entry begun there goes into the last-used one.
+    func testWriteFromAllEntriesFilesIntoTheLastUsedJournal() {
+        let app = launchApp()
+        let journalName = defaultJournalName(app)
+        openPlace(app, "sidebar.allEntries")
+        chooseFromNewEntry(app, "library.newEntry.write")
+
+        XCTAssertTrue(app.textViews["editor.text"].firstMatch.waitForExistence(timeout: 15),
+                      "Write did not open the editor")
+        app.typeText("filed")
+        let done = app.buttons["editor.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button")
+        press(done)
+        waitUntil(25, "the entry screen never showed the typed words") {
+            entryTranscriptText(app)?.contains("filed") == true
+        }
+
+        XCTAssertFalse(app.buttons["detail.journalUnfiled"].firstMatch.exists,
+                       "an entry written from All Entries reads Unfiled")
+        let journalLink = app.buttons["detail.journalLink"].firstMatch
+        XCTAssertTrue(journalLink.waitForExistence(timeout: 10), "the entry names no journal")
+        XCTAssertEqual(journalLink.label, "In \(journalName)")
+    }
+
+    func testThePlusNamesItsJournal() {
+        let app = launchApp()
+        let journalName = defaultJournalName(app)
+        openPlace(app, "sidebar.allEntries")
+        let plus = app.buttons["library.newEntry"].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 15), "the library screen offers no New Entry")
+        press(plus)
+        XCTAssertTrue(app.staticTexts["New entry in \(journalName)"].firstMatch.waitForExistence(timeout: 10),
+                      "the menu does not say which journal the entry goes into\n\(app.debugDescription)")
     }
 
     // MARK: - Design §5: recording survives navigation
@@ -471,25 +513,23 @@ final class NavigationUITests: XCTestCase {
                       "the recording did not commit — no receipt")
     }
 
-    // MARK: - Task 7 (record-flow): option 1 end-to-end
+    // MARK: - Speak starts the recording
 
-    /// Option 1 (owner ruling 2026-08-29): the floating record button records. Before this
-    /// it preselected the journal and left you on capture's idle screen needing a second tap.
-    /// The tell is the primary control's label — "Record" while idle, "Stop" while recording.
-    func testLibraryRecordButtonArrivesAlreadyRecording() {
+    /// Speak records on arrival (owner ruling 2026-08-29): no second tap on the capture
+    /// screen. The tell is the primary control's label, "Record" while idle and "Stop" while
+    /// recording.
+    func testSpeakFromThePlusArrivesAlreadyRecording() {
         let app = launchApp()
         openPlace(app, "sidebar.allEntries")
-        let record = app.buttons["library.record"].firstMatch
-        XCTAssertTrue(record.waitForExistence(timeout: 15), "no floating record button on the library screen")
-        press(record)
+        chooseFromNewEntry(app, "library.newEntry.speak")
 
         let primary = recordButton(app)
         XCTAssertTrue(primary.waitForExistence(timeout: 15), "never landed on the capture screen")
-        waitUntil(10, "the floating record button reached capture but did not start recording") {
+        waitUntil(10, "Speak reached capture but did not start recording") {
             primary.label == "Stop"
         }
         // Deliberately ends here with the recording still in flight, unlike the other
-        // tests in this file — this one only needs to prove the button starts it, not
+        // tests in this file — this one only needs to prove Speak starts it, not
         // that a capture can finish. Harmless: RACONTE_UITEST_ID gives every test its own
         // throwaway container, so nothing leaks. Don't "fix" this by adding a stop.
     }

@@ -556,7 +556,7 @@ final class CaptureScreenModelTests: XCTestCase {
     // MARK: bootstrap is await-once (record-flow plan, Task 4)
 
     /// Two concurrent callers must both come back to a FINISHED bootstrap, not merely a
-    /// started one. `beginCapture` (the library's floating record button) awaits this before
+    /// started one. `beginCapture` (the library's New Entry > Speak) awaits this before
     /// it starts recording, and the thing it is waiting for is the launch-recovery scan: a
     /// second caller told "done" early would start a capture while recovery is still walking
     /// the same directory.
@@ -591,8 +591,8 @@ final class CaptureScreenModelTests: XCTestCase {
 
     // MARK: beginCapture (record-flow plan, Task 5)
 
-    /// Option 1, owner ruling 2026-08-29: the library's floating record button starts
-    /// recording on arrival. Two taps to make a recording was the complaint; this is the fix.
+    /// Owner ruling 2026-08-29: beginning a recording from the library starts recording on
+    /// arrival. Two taps to make a recording was the complaint; this is the fix.
     func testBeginCaptureStartsRecordingImmediately() async throws {
         let recorder = ModelFakeRecorder()
         let model = CaptureScreenModel(
@@ -636,7 +636,7 @@ final class CaptureScreenModelTests: XCTestCase {
 
         await waitUntil({ model.coordinator.phase == .recording }, "never started recording")
         XCTAssertEqual(model.selectedJournalID, target.id,
-                       "the capture must be filed in the journal the record button came from")
+                       "the capture must be filed in the journal it was begun from")
     }
 
     /// The safety property. A second tap — or arriving from the library while a reading is

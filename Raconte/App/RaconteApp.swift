@@ -60,8 +60,8 @@ final class AppServices {
         // attaches the library's stores after building the coordinator.
         if let sync { capture.attach(syncHooks: sync) }
         // #183 rule 1: sidebar/Home → journal makes that journal the capture journal, so
-        // the Capture row (and Home's "New entry", and All Entries' record button) file
-        // into the journal the owner was just looking at.
+        // the Capture row (and the New Entry menu on Home and All Entries) file into the
+        // journal the owner was just looking at.
         Self.wireJournalFollowing(router: router, capture: capture)
         // #194: each arrival at the Search place re-seeds its scope and focuses its field.
         Self.wireSearchArrival(router: router, searchScreen: searchScreen)

@@ -30,6 +30,8 @@ let paperScreenFiles = [
     "Raconte/App/AboutView.swift",
     "Raconte/App/SyncStatusSectionView.swift",
     "Raconte/Library/UI/LibraryView.swift",
+    "Raconte/Library/UI/NewEntryMenu.swift",
+    "Raconte/Library/UI/NewEntryCreator.swift",
     "Raconte/Library/UI/TrashView.swift",
     "Raconte/Library/UI/EntryDetailView.swift",
     "Raconte/Library/UI/EntryInfoSheet.swift",

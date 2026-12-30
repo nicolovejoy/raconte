@@ -706,6 +706,10 @@ final class LibraryScreenModel {
             return nil
         }
         await syncHooks?.noteLocalChange(.entry(captureID: captureID))
+        // The entry is filed in `journalID` now, so a default journal nothing had used yet
+        // has to be pushed with it. It stays pushed if the entry is then discarded untouched.
+        _ = await promoteProvisionalDefaultAfterEntrySave(
+            journalStore: journalStore, journalID: journalID, entryWriteSucceeded: true)
         await rescan()
         return captureID
     }

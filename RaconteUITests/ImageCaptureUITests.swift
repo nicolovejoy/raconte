@@ -60,8 +60,8 @@ final class ImageCaptureUITests: XCTestCase {
 
     // MARK: - New Entry
 
-    /// The + is a menu: Write above Photo.
-    func testTheNewEntryMenuOffersWriteThenPhoto() {
+    /// The + is a menu: Write, Photo, Speak, from the top.
+    func testTheNewEntryMenuOffersWriteThenPhotoThenSpeak() {
         let app = launchApp()
         openPlace(app, "sidebar.allEntries")
 
@@ -73,7 +73,10 @@ final class ImageCaptureUITests: XCTestCase {
         let photo = app.buttons["library.newEntry.photo"].firstMatch
         XCTAssertTrue(write.waitForExistence(timeout: 10), "the New Entry menu offers no Write")
         XCTAssertTrue(photo.waitForExistence(timeout: 10), "the New Entry menu offers no Photo")
+        let speak = app.buttons["library.newEntry.speak"].firstMatch
+        XCTAssertTrue(speak.waitForExistence(timeout: 10), "the New Entry menu offers no Speak")
         XCTAssertLessThan(write.frame.midY, photo.frame.midY, "Write must come above Photo")
+        XCTAssertLessThan(photo.frame.midY, speak.frame.midY, "Photo must come above Speak")
     }
 
     /// New Entry > Photo makes an entry and opens the image picker over its screen. Leaving
@@ -82,12 +85,7 @@ final class ImageCaptureUITests: XCTestCase {
         let app = launchApp()
         openPlace(app, "sidebar.allEntries")
 
-        let newEntry = app.buttons["library.newEntry"].firstMatch
-        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "the library screen offers no New Entry")
-        press(newEntry)
-        let photo = app.buttons["library.newEntry.photo"].firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 10), "the New Entry menu offers no Photo")
-        press(photo)
+        chooseFromNewEntry(app, "library.newEntry.photo")
 
         let choosePhoto = app.buttons["imageCapture.choosePhoto"].firstMatch
         XCTAssertTrue(choosePhoto.waitForExistence(timeout: 15),
@@ -96,6 +94,7 @@ final class ImageCaptureUITests: XCTestCase {
         XCTAssertTrue(cancel.waitForExistence(timeout: 15))
         press(cancel)
 
+        let newEntry = app.buttons["library.newEntry"].firstMatch
         waitUntil(25, "cancelling the picker did not land back on the list") {
             newEntry.exists && newEntry.isHittable
         }
@@ -112,12 +111,7 @@ final class ImageCaptureUITests: XCTestCase {
     /// on the entry's screen.
     private func openAKeptEntry(_ app: XCUIApplication) {
         openPlace(app, "sidebar.allEntries")
-        let newEntry = app.buttons["library.newEntry"].firstMatch
-        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "the library screen offers no New Entry")
-        press(newEntry)
-        let write = app.buttons["library.newEntry.write"].firstMatch
-        XCTAssertTrue(write.waitForExistence(timeout: 10), "the New Entry menu offers no Write")
-        press(write)
+        chooseFromNewEntry(app, "library.newEntry.write")
 
         let textView = app.textViews["editor.text"].firstMatch
         XCTAssertTrue(textView.waitForExistence(timeout: 15), "Write did not open the editor")

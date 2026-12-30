@@ -196,7 +196,8 @@ struct ContentView: View {
             HomeView(library: services.library,
                      capture: services.capture,
                      onOpenJournal: { services.router.select(.journal($0)) },
-                     onNewEntry: {
+                     onCreateEntry: { services.router.detailPath.append(.entry($0, start: $1)) },
+                     onSpeak: {
                          services.router.select(.capture)
                          Task { await services.capture.beginCapture() }
                      })
@@ -206,11 +207,12 @@ struct ContentView: View {
             CaptureView(model: services.capture)
                 .escapesFromRoot(services.router)
         case .allEntries:
-            // Not a journal (spec ruling 5) — the floating record button starts capture
-            // into whatever journal is already current, unchanged (Task 11 drift ruling).
-            LibraryView(model: services.library, title: "All Entries", journal: nil,
+            // Not a journal (spec ruling 5): a new entry goes into the last-used one, which
+            // is the capture journal, so Speak passes no journal of its own.
+            LibraryView(model: services.library, capture: services.capture,
+                        title: "All Entries", journal: nil,
                         onCreateEntry: { services.router.detailPath.append(.entry($0, start: $1)) },
-                        onRecord: {
+                        onSpeak: {
                             services.router.select(.capture)
                             Task { await services.capture.beginCapture() }
                         },
@@ -222,14 +224,15 @@ struct ContentView: View {
             // option 1): `beginCapture(inJournal:)` selects THIS journal through the
             // same `CaptureScreenModel.selectJournal` call the capture screen's own
             // journal switcher (`JournalPickerSheet` via `CaptureView`) uses, so the
-            // floating record button and the capture-screen picker never disagree
-            // about how a journal gets chosen — then starts recording.
+            // menu's Speak and the capture-screen picker never disagree about how a
+            // journal gets chosen — then starts recording.
             LibraryView(model: services.library,
+                        capture: services.capture,
                         title: libraryTitle,
                         journal: services.library.journals.first { $0.id == id },
                         onEditJournal: { services.router.detailPath.append(.journalEditor($0)) },
                         onCreateEntry: { services.router.detailPath.append(.entry($0, start: $1)) },
-                        onRecord: {
+                        onSpeak: {
                             services.router.select(.capture)
                             Task { await services.capture.beginCapture(inJournal: id) }
                         },

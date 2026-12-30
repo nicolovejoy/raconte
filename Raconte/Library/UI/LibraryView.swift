@@ -20,6 +20,8 @@ enum LibraryDestination: Hashable {
 /// `effectiveDate` descending, one quiet row each. Trashed entries are never shown here, except a swiped row that lingers for its undo window (#83).
 struct LibraryView: View {
     let model: LibraryScreenModel
+    /// Read for the last-used journal, where a new entry goes when this list is All Entries.
+    let capture: CaptureScreenModel
     /// From the PLACE that routed here (`ContentView.libraryTitle`) — "All Entries" for
     /// the cross-journal scope, a journal's own name for a scoped one.
     let title: String
@@ -33,12 +35,10 @@ struct LibraryView: View {
     /// blank entry (the New Entry toolbar menu's Write and Photo), with how its
     /// screen begins — same no-op-default-for-previews shape as `onEditJournal` above.
     var onCreateEntry: (String, EntryStart) -> Void = { _, _ in }
-    /// The floating record button (Task 11, #117): selects this journal as current and
-    /// routes to capture. Wired in `ContentView` — for a scoped journal, selects it via
-    /// `CaptureScreenModel.selectJournal` first; for All Entries (not a journal), records
-    /// into whatever journal is already current. Same no-op-default-for-previews shape as
-    /// `onEditJournal`/`onCreateEntry` above.
-    var onRecord: () -> Void = {}
+    /// The New Entry menu's Speak: shows Capture and starts recording. Wired in `ContentView`
+    /// — a scoped journal records into itself; All Entries (not a journal) into the last-used
+    /// one. Same no-op-default-for-previews shape as `onEditJournal`/`onCreateEntry` above.
+    var onSpeak: () -> Void = {}
     /// What Esc does on this list: `ContentView` passes it only while the list is the screen
     /// on top, so nil means Esc is not this screen's to take.
     var onEscape: (() -> Void)? = nil
@@ -70,7 +70,7 @@ struct LibraryView: View {
     private var isPresenting: Bool {
         let choosingJournal = moveRequest != nil || pendingMove != nil || pendingNewJournalPrompt
             || showingNewJournalPrompt || createJournalFailed
-        let alerting = moveFailed || trashFailed || createEntryFailed || bulkFailure != nil
+        let alerting = moveFailed || trashFailed || newEntryCreator.failed || bulkFailure != nil
         return choosingJournal || alerting || confirmingBulkTrash
     }
 
@@ -97,9 +97,7 @@ struct LibraryView: View {
     /// `EntryDetailView`/`TrashView`.
     @State private var trashFailed = false
     @State private var moveFailed = false
-    /// `BlankEntryMinter` write failure surfaced to the owner — one more instance of the
-    /// `trashFailed`/`moveFailed` family (image capture plan Task 7).
-    @State private var createEntryFailed = false
+    @State private var newEntryCreator = NewEntryCreator()
 
     var body: some View {
         // Split into `screenStack` + three dialog-group functions + `toolbarContent`
@@ -137,12 +135,6 @@ struct LibraryView: View {
             #endif
         }
         .background(InkTone.paper.color)
-        .overlay(alignment: .bottomTrailing) {
-            // Hidden in select mode: the selection bar owns the bottom edge, and a
-            // record button floating over "n selected · Move · Trash" would sit on
-            // top of the very controls the mode exists for.
-            if !selection.isActive { floatingRecordButton }
-        }
         .safeAreaInset(edge: .bottom) {
             if selection.isActive { selectionBar }
         }
@@ -169,33 +161,24 @@ struct LibraryView: View {
                     .accessibilityIdentifier("library.select")
             }
             ToolbarItem {
-                // An SF Symbol only in this label: a macOS `Menu` label paints any other
-                // image at its intrinsic size.
-                Menu {
-                    Button { createEntry(.writing) } label: {
-                        Label("Write", systemImage: "square.and.pencil")
-                    }
-                    .accessibilityIdentifier("library.newEntry.write")
-                    Button { createEntry(.addingPhoto) } label: {
-                        Label("Photo", systemImage: "photo")
-                    }
-                    .accessibilityIdentifier("library.newEntry.photo")
-                } label: {
-                    Label("New Entry", systemImage: "plus")
-                }
-                .accessibilityIdentifier("library.newEntry")
+                NewEntryMenu(target: newEntryTarget,
+                             idPrefix: "library",
+                             onWrite: { createEntry(.writing) },
+                             onPhoto: { createEntry(.addingPhoto) },
+                             onSpeak: onSpeak)
             }
         }
     }
 
-    /// Makes a blank entry in this journal and opens it with `start`.
+    /// Computed on every read, never stored, so a renamed or deleted journal is seen at once.
+    private var newEntryTarget: NewEntryTarget {
+        NewEntryTarget.resolve(scopeJournal: journal, lastUsedJournalID: capture.selectedJournalID,
+                               journals: model.journals)
+    }
+
     private func createEntry(_ start: EntryStart) {
-        Task {
-            if let captureID = await model.createBlankEntry(journalID: journal?.id) {
-                onCreateEntry(captureID, start)
-            } else {
-                createEntryFailed = true
-            }
+        newEntryCreator.create(scopeJournal: journal, library: model, capture: capture) {
+            onCreateEntry($0, start)
         }
     }
 
@@ -294,11 +277,7 @@ struct LibraryView: View {
         } message: {
             Text("The change didn’t save. Try again.")
         }
-        .alert("Couldn’t create a new entry", isPresented: $createEntryFailed) {
-            Button("OK") { createEntryFailed = false }
-        } message: {
-            Text("The change didn’t save. Try again.")
-        }
+        .newEntryFailureAlert(newEntryCreator)
     }
 
     /// #128 bulk trash confirmation and the partial-failure alert — same outer-view
@@ -436,26 +415,6 @@ struct LibraryView: View {
         }
     }
 
-    /// 60 pt, bottom-trailing, `InkTone.record.color` — starts capture into this journal
-    /// (Task 11). Shown for both a scoped journal and All Entries (spec: "for the All
-    /// Entries scope it records into the current journal unchanged" — the button itself
-    /// doesn't disappear, only what `onRecord` does behind it differs, and that decision
-    /// is made by the caller, not this view).
-    private var floatingRecordButton: some View {
-        Button(action: onRecord) {
-            Image(systemName: "mic.fill")
-                .font(.system(size: TypeScale.libraryRecordGlyph, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 60, height: 60)
-                .background(InkTone.record.color, in: Circle())
-                .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
-        }
-        .buttonStyle(.plain)
-        .padding(20)
-        .accessibilityIdentifier("library.record")
-        .accessibilityLabel("Record")
-    }
-
     @ViewBuilder
     private var content: some View {
         if model.items.isEmpty {
@@ -508,11 +467,6 @@ struct LibraryView: View {
             .scrollContentBackground(.hidden)
             .background(InkTone.paper.color)
             .accessibilityIdentifier("library.list")
-            // Final-review finding 3: the floating record button (60 pt + 20 pt
-            // padding) overlays the list, and a `List` can't scroll past its own
-            // content — without this the last row's trailing side sits permanently
-            // under the button. Clearance, not decoration.
-            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 84) }
         }
     }
 

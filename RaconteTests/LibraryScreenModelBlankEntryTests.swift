@@ -85,6 +85,41 @@ final class LibraryScreenModelBlankEntryTests: XCTestCase {
         XCTAssertTrue(deleted.isEmpty)
     }
 
+    /// The auto-made default journal is not pushed until something is filed in it. A blank
+    /// entry is filed in it, so the journal has to be pushed too.
+    func testCreateBlankEntryInAProvisionalDefaultPromotesAndPushesIt() async throws {
+        let model = model()
+        let hooks = DeletionRecordingSyncHooks()
+        model.attach(syncHooks: hooks)
+        await model.journalStore.attach(syncHooks: hooks)
+        let journal = try await model.journalStore.createProvisionalDefault(name: "Journal")
+
+        let minted = await model.createBlankEntry(journalID: journal.id)
+        let captureID = try XCTUnwrap(minted)
+
+        let changed = await hooks.changedNames
+        XCTAssertEqual(Set(changed), [.entry(captureID: captureID), .journal(id: journal.id)])
+        let stored = try await model.journalStore.journal(id: journal.id)
+        XCTAssertEqual(stored?.provisionalDefault, false)
+    }
+
+    /// An Unfiled entry uses no journal, so the default stays unpushed.
+    func testCreateBlankEntryUnfiledLeavesAProvisionalDefaultAlone() async throws {
+        let model = model()
+        let hooks = DeletionRecordingSyncHooks()
+        model.attach(syncHooks: hooks)
+        await model.journalStore.attach(syncHooks: hooks)
+        let journal = try await model.journalStore.createProvisionalDefault(name: "Journal")
+
+        let minted = await model.createBlankEntry(journalID: nil)
+        let captureID = try XCTUnwrap(minted)
+
+        let changed = await hooks.changedNames
+        XCTAssertEqual(changed, [.entry(captureID: captureID)])
+        let stored = try await model.journalStore.journal(id: journal.id)
+        XCTAssertEqual(stored?.provisionalDefault, true)
+    }
+
     /// A failed mint wrote nothing, so there is nothing to push.
     func testCreateBlankEntryFiresNoHookWhenTheMintFails() async throws {
         let blockedContainerRoot = FileManager.default.temporaryDirectory

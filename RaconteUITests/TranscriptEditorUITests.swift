@@ -33,15 +33,6 @@ final class TranscriptEditorUITests: XCTestCase {
         #endif
     }
 
-    /// New Entry is a menu: pick one of its items once it has opened.
-    private func chooseFromNewEntry(_ app: XCUIApplication, _ identifier: String,
-                                    file: StaticString = #filePath, line: UInt = #line) {
-        let item = app.buttons[identifier].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "the New Entry menu has no \(identifier)",
-                      file: file, line: line)
-        press(item)
-    }
-
     private func waitUntil(_ timeout: TimeInterval = 20, _ message: String,
                            file: StaticString = #filePath, line: UInt = #line,
                            _ predicate: () -> Bool) {
@@ -111,9 +102,6 @@ final class TranscriptEditorUITests: XCTestCase {
         let app = launchApp(seedEntry: false)
         openPlace(app, "sidebar.allEntries")
 
-        let newEntry = app.buttons["library.newEntry"].firstMatch
-        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "no New Entry button")
-        press(newEntry)
         chooseFromNewEntry(app, "library.newEntry.write")
 
         let textView = app.textViews["editor.text"].firstMatch
@@ -148,9 +136,6 @@ final class TranscriptEditorUITests: XCTestCase {
         let app = launchApp(seedEntry: false)
         openPlace(app, "sidebar.allEntries")
 
-        let newEntry = app.buttons["library.newEntry"].firstMatch
-        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "no New Entry button")
-        press(newEntry)
         chooseFromNewEntry(app, "library.newEntry.write")
 
         let prompt = app.staticTexts["editor.startPrompt"].firstMatch
@@ -171,9 +156,6 @@ final class TranscriptEditorUITests: XCTestCase {
         let app = launchApp(seedEntry: false)
         openPlace(app, "sidebar.allEntries")
 
-        let newEntry = app.buttons["library.newEntry"].firstMatch
-        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "no New Entry button")
-        press(newEntry)
         chooseFromNewEntry(app, "library.newEntry.write")
 
         let textView = app.textViews["editor.text"].firstMatch
@@ -182,6 +164,7 @@ final class TranscriptEditorUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button")
         press(done)
 
+        let newEntry = app.buttons["library.newEntry"].firstMatch
         waitUntil(25, "an empty Done did not land back on the list") {
             newEntry.exists && newEntry.isHittable
         }
@@ -207,9 +190,6 @@ final class TranscriptEditorUITests: XCTestCase {
         let app = launchApp(seedEntry: false)
         openPlace(app, "sidebar.allEntries")
 
-        let newEntry = app.buttons["library.newEntry"].firstMatch
-        XCTAssertTrue(newEntry.waitForExistence(timeout: 15), "no New Entry button")
-        press(newEntry)
         chooseFromNewEntry(app, "library.newEntry.write")
 
         let textView = app.textViews["editor.text"].firstMatch

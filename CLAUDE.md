@@ -7,11 +7,10 @@ smoke steps.
 
 ## State (2026-12-30)
 
-- `main` is at build 50: build 49 plus the environment detection fix (PR #247) and CI's
-  wait for the simulator (PR #248), plus navigation rules 2 and 1 (PRs #250, #252,
-  merged 2026-12-30), which no cut build holds yet. Build 51 is not cut.
-- `/Applications/Raconte.app` is build 50, locally signed, launched 2026-12-27 on a fresh
-  `Raconte` library folder; its log reads `environment tag written (development)`. The
+- `main` is at build 51: build 50 plus navigation rules 2 and 1 (PRs #250, #252, merged
+  2026-12-30). The bump commit was local and unpushed at the end of the 2026-12-30 session.
+- `/Applications/Raconte.app` is build 51 (dylib UUID `6F0A84BA-984E-328D-B1A3-7518F1F9DB4B`),
+  locally signed, on the `Raconte` library folder started fresh on 2026-12-27 (Development). The
   old Development library is `Raconte-development-backup-2026-12-27` beside it.
 - **`/Applications/Raconte 2.app` is the TestFlight Mac build 48 (Production). Do not
   launch it**: it would push the Development folder's entries into the phone's journal.
@@ -41,7 +40,9 @@ smoke steps.
 - A Mac build can be smoked without the owner's library: launch the app's binary with
   `RACONTE_UITEST_ID` and act on accessibility identifiers through System Events (no
   clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte` folder.
-  It cannot send Esc, type, or read list row labels.
+  It cannot send Esc, type, or read list row labels. Quit the owner's app first: with both
+  running, a System Events script keyed on the test copy's pid read the owner's window
+  (2026-12-30; nothing was pressed).
 - The unit suite runs on the iPhone simulator too (`-scheme Raconte -destination
   'platform=iOS Simulator,name=iPhone 17'`), which does not quit the owner's running Mac app.
 - CI: the UI job fails intermittently in two minutes with `Unable to find a device
@@ -61,10 +62,11 @@ smoke steps.
    close #244.
 2. **A library folder per environment (#249)**, then the TestFlight Mac build. Production
    keeps the name `Raconte`, so the phone needs no migration.
-3. **Cut build 51 and smoke it** (next session, owner asked to be walked through it,
-   one step at a time): bump `CFBundleVersion`, append `docs/builds.md`, build signed,
-   `ditto` to `/Applications/Raconte.app`. Then PR #250's Mac smoke, then PR #252's.
-   Close #251 if rule 1's smoke passes.
+3. **Finish the build 51 smoke** (owner, Mac, handed over two steps at a time). PR #250's
+   steps 1 to 8 passed on 2026-12-30; steps 9, 10 and 11 are owed, with the question of
+   whether the Select bar's picker should state the count. Then PR #252's 11 steps; close
+   #251 if they pass. Finding, not filed: the New Journal name field has no caret when the
+   alert opens from the journal picker, so it costs a click.
 4. **Navigation rule 3**: not planned.
 5. **Owner smokes owed**, steps in each PR's body: New Entry on the phone (PR #245,
    TestFlight build 48); editor Find and metadata (PR #235), then typed breaks (PR #233),

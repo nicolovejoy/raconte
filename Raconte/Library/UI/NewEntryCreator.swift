@@ -20,10 +20,12 @@ final class NewEntryCreator {
         Task {
             defer { isCreating = false }
             let target = await NewEntryTarget.settled(
-                current: {
-                    NewEntryTarget.resolve(scopeJournal: scopeJournal,
-                                           lastUsedJournalID: capture.selectedJournalID,
-                                           journals: library.journals)
+                scopeJournal: scopeJournal,
+                journals: {
+                    NewEntryTarget.Journals(lastUsedJournalID: capture.selectedJournalID,
+                                            library: library.journals,
+                                            libraryUnreadable: library.journalsUnreadable,
+                                            capture: capture.journals)
                 },
                 bootstrap: { await capture.bootstrap() })
             if let captureID = await library.createBlankEntry(journalID: target.journalID) {

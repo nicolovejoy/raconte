@@ -57,40 +57,93 @@ final class NewEntryTargetTests: XCTestCase {
 
     // MARK: - Filing early in a launch
 
+    /// Runs `settled` outside a journal over `before`, which bootstrap turns into `after`.
+    @MainActor
+    private func settle(_ before: NewEntryTarget.Journals, after: NewEntryTarget.Journals? = nil)
+        async -> (target: NewEntryTarget, bootstraps: Int) {
+        var current = before
+        var bootstraps = 0
+        let target = await NewEntryTarget.settled(scopeJournal: nil, journals: { current }, bootstrap: {
+            bootstraps += 1
+            if let after { current = after }
+        })
+        return (target, bootstraps)
+    }
+
+    private let nothingLoaded = NewEntryTarget.Journals(
+        lastUsedJournalID: nil, library: [], libraryUnreadable: false, capture: [])
+
     @MainActor
     func testATargetThatNamesAJournalIsUsedWithoutWaiting() async {
-        let garden = NewEntryTarget(journalID: ULID.make(), journalName: "Garden")
-        var bootstraps = 0
+        let garden = journal("Garden")
 
-        let target = await NewEntryTarget.settled(current: { garden }, bootstrap: { bootstraps += 1 })
+        let result = await settle(.init(lastUsedJournalID: garden.id, library: [garden],
+                                        libraryUnreadable: false, capture: [garden]))
 
-        XCTAssertEqual(target, garden)
-        XCTAssertEqual(bootstraps, 0, "waited although a journal was already named")
+        XCTAssertEqual(result.target.journalID, garden.id)
+        XCTAssertEqual(result.bootstraps, 0, "waited although a journal was already named")
     }
 
     @MainActor
     func testATargetThatNamesNothingWaitsForTheJournalsAndIsReadAgain() async {
-        let garden = NewEntryTarget(journalID: ULID.make(), journalName: "Garden")
-        var current = NewEntryTarget(journalID: nil, journalName: nil)
-        var bootstraps = 0
+        let garden = journal("Garden")
 
-        let target = await NewEntryTarget.settled(current: { current }, bootstrap: {
-            bootstraps += 1
-            current = garden
-        })
+        let result = await settle(nothingLoaded, after: .init(
+            lastUsedJournalID: garden.id, library: [garden], libraryUnreadable: false, capture: []))
 
-        XCTAssertEqual(target, garden)
-        XCTAssertEqual(bootstraps, 1)
+        XCTAssertEqual(result.target.journalID, garden.id)
+        XCTAssertEqual(result.bootstraps, 1)
     }
 
     @MainActor
     func testATargetThatStillNamesNothingAfterTheWaitIsUnfiled() async {
-        var bootstraps = 0
+        let result = await settle(nothingLoaded)
 
-        let target = await NewEntryTarget.settled(
-            current: { NewEntryTarget(journalID: nil, journalName: nil) }, bootstrap: { bootstraps += 1 })
+        XCTAssertNil(result.target.journalID)
+        XCTAssertEqual(result.bootstraps, 1, "gave up without waiting")
+    }
 
-        XCTAssertNil(target.journalID)
-        XCTAssertEqual(bootstraps, 1, "gave up without waiting")
+    /// Bootstrap's rescan was overtaken by another, so the library's list is still empty.
+    @MainActor
+    func testAfterTheWaitAnEmptyLibraryListGivesWayToTheCaptureList() async {
+        let garden = journal("Garden")
+
+        let result = await settle(nothingLoaded, after: .init(
+            lastUsedJournalID: garden.id, library: [], libraryUnreadable: false, capture: [garden]))
+
+        XCTAssertEqual(result.target.journalID, garden.id)
+    }
+
+    /// The capture list is ready first, while launch recovery is still running.
+    @MainActor
+    func testTheCaptureListDoesNotCutTheWaitShort() async {
+        let garden = journal("Garden")
+
+        let result = await settle(.init(lastUsedJournalID: garden.id, library: [],
+                                        libraryUnreadable: false, capture: [garden]))
+
+        XCTAssertEqual(result.bootstraps, 1, "filed before bootstrap had finished")
+    }
+
+    @MainActor
+    func testAnUnreadableRegistryIsUnfiledWhateverTheCaptureListHolds() async {
+        let garden = journal("Garden")
+
+        let result = await settle(nothingLoaded, after: .init(
+            lastUsedJournalID: garden.id, library: [], libraryUnreadable: true, capture: [garden]))
+
+        XCTAssertNil(result.target.journalID)
+    }
+
+    @MainActor
+    func testALoadedLibraryListIsUsedOverTheCaptureList() async {
+        let garden = journal("Garden")
+        let deleted = journal("Deleted")
+
+        let result = await settle(nothingLoaded, after: .init(
+            lastUsedJournalID: deleted.id, library: [garden], libraryUnreadable: false,
+            capture: [garden, deleted]))
+
+        XCTAssertNil(result.target.journalID)
     }
 }

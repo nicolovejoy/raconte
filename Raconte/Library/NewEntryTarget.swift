@@ -15,15 +15,33 @@ struct NewEntryTarget: Equatable, Sendable {
         return NewEntryTarget(journalID: journal?.id, journalName: journal?.name)
     }
 
-    /// The target to file into. Early in a launch the journals are not loaded yet and
-    /// `current` names none; then this waits for `bootstrap`, which loads them, and reads
-    /// `current` again. A target that still names no journal means an Unfiled entry.
+    /// What `settled` reads: the library's journal list, which may not be loaded, and the
+    /// capture model's, which `bootstrap` fills from the registry in its first step.
+    struct Journals {
+        var lastUsedJournalID: String?
+        var library: [Journal]
+        var libraryUnreadable: Bool
+        var capture: [Journal]
+    }
+
+    /// The target to file into. Early in a launch the library's journals are not loaded yet
+    /// and name none; then this waits for `bootstrap` and reads `journals` again. That does
+    /// not guarantee the library's list: bootstrap ends with a rescan, and one overtaken by
+    /// another rescan publishes nothing. So after the wait an empty list that is not marked
+    /// unreadable gives way to the capture model's. Before the wait it does not, because an
+    /// entry must not be made while launch recovery runs. A target that still names no
+    /// journal means an Unfiled entry.
     @MainActor
-    static func settled(current: @MainActor () -> NewEntryTarget,
+    static func settled(scopeJournal: Journal?, journals: @MainActor () -> Journals,
                         bootstrap: @MainActor () async -> Void) async -> NewEntryTarget {
-        let target = current()
+        let before = journals()
+        let target = resolve(scopeJournal: scopeJournal, lastUsedJournalID: before.lastUsedJournalID,
+                             journals: before.library)
         guard target.journalID == nil else { return target }
         await bootstrap()
-        return current()
+        let after = journals()
+        let useCapture = after.library.isEmpty && !after.libraryUnreadable
+        return resolve(scopeJournal: scopeJournal, lastUsedJournalID: after.lastUsedJournalID,
+                       journals: useCapture ? after.capture : after.library)
     }
 }

@@ -442,8 +442,8 @@ final class CaptureScreenModel {
         }
     }
 
-    /// Start a reading from outside the capture screen — the library's New Entry > Speak and
-    /// Home's "New entry".
+    /// Start a reading from outside the capture screen — New Entry > Speak, in the library
+    /// or on Home.
     ///
     /// Owner ruling 2026-08-29: this records on arrival. Stopping at capture's IDLE screen
     /// needed a second tap.

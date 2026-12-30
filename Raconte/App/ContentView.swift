@@ -196,7 +196,8 @@ struct ContentView: View {
             HomeView(library: services.library,
                      capture: services.capture,
                      onOpenJournal: { services.router.select(.journal($0)) },
-                     onNewEntry: {
+                     onCreateEntry: { services.router.detailPath.append(.entry($0, start: $1)) },
+                     onSpeak: {
                          services.router.select(.capture)
                          Task { await services.capture.beginCapture() }
                      })

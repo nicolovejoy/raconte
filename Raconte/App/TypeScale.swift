@@ -92,7 +92,6 @@ enum TypeScale {
     #if os(macOS)
     static let homeRelativeTime: CGFloat = 14
     static let homeChevron: CGFloat = 15
-    static let homeNewEntryButton: CGFloat = 19
     static let homeEmptyTitle: CGFloat = 28
     static let homeEmptyBody: CGFloat = 17
     static let libraryRowMeta: CGFloat = 15
@@ -102,7 +101,6 @@ enum TypeScale {
     #else
     static let homeRelativeTime: CGFloat = 14
     static let homeChevron: CGFloat = 13
-    static let homeNewEntryButton: CGFloat = 17
     static let homeEmptyTitle: CGFloat = 24
     static let homeEmptyBody: CGFloat = 15
     static let libraryRowMeta: CGFloat = 13
@@ -117,7 +115,6 @@ enum TypeScale {
     static let namedSizes: [(name: String, size: CGFloat, iOSSize: CGFloat)] = [
         ("homeRelativeTime", homeRelativeTime, 14),
         ("homeChevron", homeChevron, 13),
-        ("homeNewEntryButton", homeNewEntryButton, 17),
         ("homeEmptyTitle", homeEmptyTitle, 24),
         ("homeEmptyBody", homeEmptyBody, 15),
         ("libraryRowMeta", libraryRowMeta, 13),

@@ -80,10 +80,8 @@ final class TypeScaleTests: XCTestCase {
         XCTAssertEqual(TypeScale.detailPlayGlyph, 36)
         #if os(macOS)
         XCTAssertEqual(TypeScale.libraryRowMeta, 15)
-        XCTAssertEqual(TypeScale.homeNewEntryButton, 19)
         #else
         XCTAssertEqual(TypeScale.libraryRowMeta, 13)
-        XCTAssertEqual(TypeScale.homeNewEntryButton, 17)
         #endif
     }
 

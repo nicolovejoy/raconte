@@ -609,7 +609,7 @@ final class TranscriptEditorModel {
         }
         switch storeError {
         case .trashedCapture:
-            return "This entry is in the trash, so edits can’t be saved to it. Restore it first."
+            return "This entry is in the Trash, so edits can’t be saved to it. Restore it first."
         case .captureMissing:
             return "This entry’s files are no longer on this device."
         case .revisionUnreadable(let file):
@@ -666,7 +666,7 @@ final class TranscriptEditorModel {
             return "This entry can’t be edited: its revision folder could not be read "
                 + "(\(reason)). Editing it now would silently drop whatever the folder holds."
         case .readOnlyTrashed:
-            return "This entry is in the trash. Restore it first, then edit it."
+            return "This entry is in the Trash. Restore it first, then edit it."
         case .readOnlyNoTranscript:
             return "There’s nothing transcribed in this entry to edit yet."
         case .readOnlyMetadataUnreadable(let reason):

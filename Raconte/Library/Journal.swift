@@ -273,8 +273,8 @@ struct JournalRegistry: Codable, Sendable, Equatable {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// A name `insert` and `rename` refuse with `emptyName`. The New Journal alerts
-    /// disable Create on it (#234), so the refusal is never reached by a press.
+    /// A name `insert` and `rename` refuse with `emptyName`. The New Journal alert
+    /// disables Create on it (#234), so the refusal is never reached by a press.
     static func isBlankName(_ name: String) -> Bool {
         normalized(name).isEmpty
     }

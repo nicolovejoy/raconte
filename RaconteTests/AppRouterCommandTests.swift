@@ -54,7 +54,7 @@ final class AppRouterCommandTests: XCTestCase {
         router.requestNewJournal()
         XCTAssertTrue(router.showingNewJournalPrompt,
                       "⌘N must work from any place, so the flag lives on the router, not "
-                      + "inside JournalHeaderView's private @State")
+                      + "in CaptureView's private @State")
     }
 
     /// #194: ⌘F asks the Search screen to focus its field, in the Search place only, and only

@@ -558,7 +558,7 @@ struct TrashEntryRow: View {
     /// render — a restore landing mid-frame. The row says the honest thing rather than
     /// inventing a countdown.
     private var remainingText: String {
-        guard let trashedAt = item.trashedAt else { return "No longer in the trash." }
+        guard let trashedAt = item.trashedAt else { return "No longer in the Trash." }
         let days = TrashPolicy.daysRemaining(trashedAt: trashedAt, now: now)
         let deleted = trashedAt.formatted(date: .abbreviated, time: .omitted)
         switch days {

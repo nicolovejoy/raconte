@@ -683,7 +683,7 @@ final class SearchScreenModelTests: XCTestCase {
         let fake = FakeSearching()
         let model = model(searching: fake, library: library)
         await paint(model, fake, [liveID])
-        XCTAssertTrue(model.results.isEmpty, "fixture sanity: an entry in the trash is not listed")
+        XCTAssertTrue(model.results.isEmpty, "fixture sanity: an entry in the Trash is not listed")
 
         let restored = await library.restoreEntry(liveID)
         XCTAssertTrue(restored)

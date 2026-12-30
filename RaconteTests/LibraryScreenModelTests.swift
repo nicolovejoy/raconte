@@ -482,9 +482,9 @@ final class LibraryScreenModelTests: XCTestCase {
         let model = model()
         await model.rescan()
         let trashed = await model.trashEntry(idA)
-        XCTAssertTrue(trashed, "fixture sanity: the trash write succeeded")
+        XCTAssertTrue(trashed, "fixture sanity: the Trash write succeeded")
         XCTAssertTrue(model.trashed.contains { $0.captureID == idA },
-                     "fixture sanity: the entry is really in the trash list")
+                     "fixture sanity: the entry is really in the Trash list")
         XCTAssertFalse(model.allEntries.contains { $0.captureID == idA },
                       "fixture sanity: a trashed entry is not also a live one")
 

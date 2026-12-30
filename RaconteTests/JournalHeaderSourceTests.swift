@@ -47,7 +47,7 @@ final class JournalHeaderSourceTests: XCTestCase {
     func testCapturePickerStillOffersSelectionAndCreation() throws {
         let source = try captureViewSource
         XCTAssertTrue(source.contains("selectJournal"))
-        XCTAssertTrue(source.contains("New Journal"))
+        XCTAssertTrue(source.contains(".newJournalPrompt("))
     }
 
     /// Task 4 fix round 1, Important: the picker's `menuTitle` used to format

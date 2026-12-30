@@ -236,7 +236,7 @@ struct EntryDetailView: View {
                     Button {
                         showingEditor = true
                     } label: {
-                        Label("Edit Transcript", systemImage: "pencil")
+                        Label(EntryAction.edit.title, systemImage: EntryAction.edit.systemImage)
                     }
                     .accessibilityIdentifier("detail.toolbarEdit")
                 }
@@ -377,16 +377,16 @@ struct EntryDetailView: View {
         #else
         .sheet(isPresented: $showingImageViewer) { imageViewer }
         #endif
-        .confirmationDialog("Move this entry to the trash?",
+        .confirmationDialog(EntryAction.trashConfirmationOne,
                             isPresented: $showingTrashConfirmation,
                             titleVisibility: .visible) {
-            Button("Move to Trash", role: .destructive) { moveToTrash() }
+            Button(EntryAction.moveToTrash.title, role: .destructive) { moveToTrash() }
                 .accessibilityIdentifier("detail.confirmTrash")
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("You can restore it from the Trash for \(TrashPolicy.retentionDays) days.")
         }
-        .alert("Couldn’t move this entry to the trash", isPresented: $trashFailed) {
+        .alert(EntryAction.trashFailedOne, isPresented: $trashFailed) {
             Button("OK") { trashFailed = false }
         } message: {
             Text("The change didn’t save. Try again.")

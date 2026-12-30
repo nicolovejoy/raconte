@@ -88,6 +88,8 @@ struct EntryMetadataSheets: ViewModifier {
                     dateLine: { model.dateLine(forJournal: $0) },
                     entryCount: { model.entryCount(forJournal: $0) },
                     onSelect: { journalID in
+                        // Choosing the entry's own journal closes the sheet and writes nothing.
+                        guard journalID != item.journalID else { return }
                         Task {
                             if !(await model.moveEntry(item.captureID, toJournal: journalID)) {
                                 presenter.moveFailed = true
@@ -99,22 +101,18 @@ struct EntryMetadataSheets: ViewModifier {
             }
             // Creates through `model.journalStore` directly, then `model.rescan()` before
             // moving the entry so the new journal is durable first — the same ordering
-            // `CaptureScreenModel.createJournal` uses.
-            .alert("New Journal", isPresented: $presenter.showingNewJournalPrompt) {
-                TextField("Journal name", text: $presenter.draftJournalName)
-                    .accessibilityIdentifier("\(idPrefix).newJournalNameField")
-                Button("Create") {
-                    Task {
-                        guard let created = await presenter.createDraftJournal(in: model.journalStore) else { return }
-                        await model.rescan()
-                        if !(await model.moveEntry(item.captureID, toJournal: created.id)) {
-                            presenter.moveFailed = true
-                        }
-                        await onChanged()
+            // `CaptureScreenModel.createJournal` uses. The name handed in is unused: the
+            // presenter reads its own `draftJournalName`, which the prompt's field edits.
+            .newJournalPrompt(isPresented: $presenter.showingNewJournalPrompt,
+                              name: $presenter.draftJournalName, idPrefix: idPrefix) { _ in
+                Task {
+                    guard let created = await presenter.createDraftJournal(in: model.journalStore) else { return }
+                    await model.rescan()
+                    if !(await model.moveEntry(item.captureID, toJournal: created.id)) {
+                        presenter.moveFailed = true
                     }
+                    await onChanged()
                 }
-                .disabled(JournalRegistry.isBlankName(presenter.draftJournalName))
-                Button("Cancel", role: .cancel) {}
             }
             .sheet(isPresented: $presenter.showingBackdatePicker) { backdateSheet }
             .alert("Couldn’t create the journal", isPresented: $presenter.createFailed) {

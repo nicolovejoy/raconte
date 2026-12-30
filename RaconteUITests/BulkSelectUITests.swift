@@ -4,6 +4,8 @@ import XCTest
 /// select two of the marker seed's three entries, bulk-trash them (confirming the
 /// count-named dialog), verify both are gone from the list and present in Trash, then
 /// bulk-restore them from Trash's own select mode and verify the library is whole again.
+/// Two more tests move entries through the journal picker: one from a row's swipe, and two
+/// from the Select bar.
 ///
 /// Screens are reached with `openPlace` only — never a hard-coded navigation tap.
 /// Row selection is POSITION-based (boundBy), never content-based, same discipline as
@@ -104,5 +106,115 @@ final class BulkSelectUITests: XCTestCase {
         waitUntil(20, "all three entries must be back after the bulk restore") {
             entryLinks.element(boundBy: 2).exists
         }
+    }
+
+    /// Selects the top two rows of the list on screen and taps the bar's Move.
+    private func moveTopTwoRows(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        element(app, "library.select").tap()
+        let selectRows = elements(app, "library.selectRow")
+        XCTAssertTrue(selectRows.element(boundBy: 1).waitForExistence(timeout: 10),
+                      "fewer than two rows to select", file: file, line: line)
+        selectRows.element(boundBy: 0).tap()
+        selectRows.element(boundBy: 1).tap()
+        waitUntil(10, "the bar must count exactly the two selected rows", file: file, line: line) {
+            self.element(app, "library.selectionCount").label == "2 selected"
+        }
+        element(app, "library.bulkMove").tap()
+        XCTAssertTrue(element(app, "journalPicker.sheet").waitForExistence(timeout: 10),
+                      "Move must open the journal picker", file: file, line: line)
+    }
+
+    /// Types a name into the New Journal alert and creates it. The field is the only one on
+    /// screen; an identifier on an alert's text field does not reach XCUITest.
+    private func createJournal(_ app: XCUIApplication, named name: String) {
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "the New Journal prompt never appeared")
+        field.tap()
+        field.typeText(name)
+        app.buttons["Create"].firstMatch.tap()
+    }
+
+    /// Makes the journal "Green heron 2027" through the sidebar. It opens in its editor.
+    private func createDestinationJournal(_ app: XCUIApplication) {
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 20), "the app never appeared")
+        revealSidebar(app)
+        let newJournal = app.buttons["sidebar.newJournal"].firstMatch
+        XCTAssertTrue(newJournal.waitForExistence(timeout: 15), "the sidebar has no New Journal button")
+        newJournal.tap()
+        createJournal(app, named: "Green heron 2027")
+        XCTAssertTrue(app.textFields["journalEditor.name"].firstMatch.waitForExistence(timeout: 15),
+                      "creating from the sidebar did not open the new journal's editor")
+    }
+
+    /// One row's Move, from its swipe: the picker opens and the row that was swiped, no
+    /// other, takes the chosen journal. All Entries keeps every row in place and captions
+    /// each with its journal.
+    func testSwipeMoveOpensTheJournalPickerAndMovesThatRow() {
+        let app = launchApp()
+        createDestinationJournal(app)
+        openPlace(app, "sidebar.allEntries")
+        let rows = elements(app, "library.entryLink")
+        XCTAssertTrue(rows.element(boundBy: 2).waitForExistence(timeout: 20),
+                      "the marker seed provides three entries; fewer means the seed changed")
+        let moved = rows.matching(NSPredicate(format: "label CONTAINS 'Green heron 2027'"))
+        XCTAssertEqual(moved.count, 0, "no entry may be in the destination before the move")
+
+        rows.element(boundBy: 0).swipeLeft()
+        let move = app.buttons["library.row.moveSwipe"].firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 5), "swipe revealed no Move action")
+        move.tap()
+        XCTAssertTrue(element(app, "journalPicker.sheet").waitForExistence(timeout: 10),
+                      "a row's Move must open the journal picker")
+        let destination = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'journalPicker.row.' AND label BEGINSWITH 'Green heron 2027'")).firstMatch
+        XCTAssertTrue(destination.waitForExistence(timeout: 10), "the picker does not list the other journal")
+        destination.tap()
+
+        waitUntil(20, "the swiped row never took the chosen journal") {
+            rows.element(boundBy: 0).exists
+                && rows.element(boundBy: 0).label.contains("Green heron 2027")
+        }
+        XCTAssertEqual(moved.count, 1, "only the swiped row may move")
+    }
+
+    /// The seed's entries are unfiled, so the picker's New Journal row files two of them
+    /// first; then the same two move from that journal's list to a second journal.
+    func testBulkMoveOpensTheJournalPickerAndMovesTheSelection() {
+        let app = launchApp()
+        createDestinationJournal(app)
+
+        // New Journal from the picker: the two selected entries go into it, the third stays.
+        openPlace(app, "sidebar.allEntries")
+        XCTAssertTrue(elements(app, "library.entryLink").element(boundBy: 2).waitForExistence(timeout: 20),
+                      "the marker seed provides three entries; fewer means the seed changed")
+        moveTopTwoRows(app)
+        element(app, "journalPicker.new").tap()
+        createJournal(app, named: "Blue rabbit 2027")
+        waitUntil(20, "a finished move must leave select mode") {
+            !self.element(app, "library.selectionCount").exists
+        }
+
+        // From that journal's own list to the other journal.
+        let source = journalRow(app, named: "Blue rabbit 2027")
+        XCTAssertTrue(source.waitForExistence(timeout: 15), "the picker's New Journal made no journal")
+        source.tap()
+        let entryLinks = elements(app, "library.entryLink")
+        waitUntil(20, "the new journal must hold exactly the two moved entries") { entryLinks.count == 2 }
+        moveTopTwoRows(app)
+        let destination = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'journalPicker.row.' AND label BEGINSWITH 'Green heron 2027'")).firstMatch
+        XCTAssertTrue(destination.waitForExistence(timeout: 10), "the picker does not list the other journal")
+        destination.tap()
+
+        waitUntil(20, "a finished move must leave select mode") {
+            !self.element(app, "library.selectionCount").exists
+        }
+        XCTAssertTrue(element(app, "library.empty").waitForExistence(timeout: 20),
+                      "both rows must leave the journal they moved out of")
+
+        let target = journalRow(app, named: "Green heron 2027")
+        XCTAssertTrue(target.waitForExistence(timeout: 15))
+        target.tap()
+        waitUntil(20, "both entries must be in the journal they moved to") { entryLinks.count == 2 }
     }
 }

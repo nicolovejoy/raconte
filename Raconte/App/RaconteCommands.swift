@@ -10,8 +10,8 @@ import SwiftUI
 ///   responder chain). ⌘[ is the only Back binding.
 /// - **Fixed-place digits only.** ⌘1-4 select `.capture`/`.allEntries`/`.trash`/`.debug`
 ///   — no per-journal digit shortcuts.
-/// - **⌘N presents a root-level alert**, not `JournalHeaderView`'s own — that one is
-///   reachable only from the capture screen's menu, which a Mac menu command must not
+/// - **⌘N presents a root-level alert**, not `CaptureView`'s own — that one is reachable
+///   only from the capture screen's journal picker, which a Mac menu command must not
 ///   require.
 ///
 /// `#if DEBUG` around the ⌘4 Debug item matches the `#if DEBUG` around the sidebar's
@@ -29,7 +29,7 @@ struct RaconteCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Journal…") { services.router.requestNewJournal() }
+            Button(EntryAction.newJournal.title) { services.router.requestNewJournal() }
                 .keyboardShortcut("n", modifiers: .command)
         }
         // #194: ⌘F focuses the search field, only while the Search screen itself is on top

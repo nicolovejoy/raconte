@@ -15,7 +15,7 @@ struct ContentView: View {
     let services: AppServices
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     /// Draft text for the root-level New Journal alert below (nav T8, ⌘N) — separate
-    /// from `JournalHeaderView`'s own `draftName`, which is that view's private `@State`
+    /// from `CaptureView`'s own `draftJournalName`, which is that view's private `@State`
     /// and unreachable from a Mac menu command.
     @State private var newJournalName = ""
 
@@ -151,46 +151,34 @@ struct ContentView: View {
         }
         // ⌘N (nav T8, `RaconteCommands`) must work from any place — All Entries, Trash,
         // a journal, not just Capture — so this alert lives on the outermost view rather
-        // than inside `JournalHeaderView`, which only mounts on the capture screen.
-        // `JournalHeaderView`'s own New Journal menu item and alert stay: the capture
-        // screen's journal picker is capture configuration, not navigation (design §3),
-        // and removing it would take the affordance away on iPhone, where there is no
-        // menu bar to reach this one.
-        .alert("New Journal", isPresented: $router.showingNewJournalPrompt) {
-            // `.foregroundStyle(Color.primary)` for the same reason JournalHeaderView's
-            // copy has it: an alert draws on the system's own light material, but its
-            // content is a builder nested inside a view tree that may set
-            // `.foregroundStyle(.white)` — owner smoke 2026-08-15, "white on white,
-            // can't read what I type".
-            TextField("Journal name", text: $newJournalName)
-                .foregroundStyle(Color.primary)
-                .accessibilityIdentifier("root.newJournalNameField")
-            Button("Create") {
-                let name = newJournalName
-                newJournalName = ""
-                Task {
-                    // Sidebar `+` (nav T9): push the new journal's editor once it exists.
-                    // `createJournal` awaits `library.rescan()` before returning, so the
-                    // journal is already in `services.library.journals` by the time this
-                    // continuation resumes — `router.select` and the JournalEditorView
-                    // lookup it drives cannot observe a not-yet-registered journal.
-                    //
-                    // The push itself is queued, not inline (`AppRouter.pendingEditorPush`
-                    // doc comment has the full story): a `NavigationStack` whose ROOT
-                    // content changes in the SAME synchronous update as a non-empty `path`
-                    // discards the path, so `select` immediately followed by
-                    // `detailPath.append` in one breath silently drops the push — confirmed
-                    // empirically with `os_log` traces before this queue replaced it.
-                    // `select` still runs first, since `pendingEditorPush` is consumed by
-                    // `.onChange(of: place)`, which only fires once `place` has actually
-                    // changed.
-                    guard let created = await services.capture.createJournal(name: name) else { return }
-                    services.router.pendingEditorPush = created.id
-                    services.router.select(.journal(created.id))
-                }
+        // than on `CaptureView`, which is only mounted while Capture is showing.
+        // The capture screen's journal picker keeps its own New Journal row and prompt:
+        // that picker is capture configuration, not navigation (design §3), and removing
+        // it would take the affordance away on iPhone, where there is no menu bar to
+        // reach this one.
+        .newJournalPrompt(isPresented: $router.showingNewJournalPrompt,
+                          name: $newJournalName, idPrefix: "root") { name in
+            newJournalName = ""
+            Task {
+                // Sidebar `+` (nav T9): push the new journal's editor once it exists.
+                // `createJournal` awaits `library.rescan()` before returning, so the
+                // journal is already in `services.library.journals` by the time this
+                // continuation resumes — `router.select` and the JournalEditorView
+                // lookup it drives cannot observe a not-yet-registered journal.
+                //
+                // The push itself is queued, not inline (`AppRouter.pendingEditorPush`
+                // doc comment has the full story): a `NavigationStack` whose ROOT
+                // content changes in the SAME synchronous update as a non-empty `path`
+                // discards the path, so `select` immediately followed by
+                // `detailPath.append` in one breath silently drops the push — confirmed
+                // empirically with `os_log` traces before this queue replaced it.
+                // `select` still runs first, since `pendingEditorPush` is consumed by
+                // `.onChange(of: place)`, which only fires once `place` has actually
+                // changed.
+                guard let created = await services.capture.createJournal(name: name) else { return }
+                services.router.pendingEditorPush = created.id
+                services.router.select(.journal(created.id))
             }
-            .disabled(JournalRegistry.isBlankName(newJournalName))
-            Button("Cancel", role: .cancel) { newJournalName = "" }
         }
         // #234: one alert for both callers of `createJournal`, this root prompt and the
         // capture screen's own. The flag lives on the model, so it is here on the outermost

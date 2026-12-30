@@ -42,7 +42,8 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "info sheet did not present")
 
         let edit = app.buttons["detail.editButton"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit transcript row missing from the info sheet")
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit row missing from the info sheet")
+        XCTAssertEqual(edit.label, "Edit")
         edit.tap()
 
         // The sheet's own dismissal must complete before the editor push begins (the
@@ -56,7 +57,7 @@ final class EntryDetailSheetUITests: XCTestCase {
 
     /// Voices are marked in the transcript editor (`LN:` / `BN:` at the start of a
     /// paragraph) and nowhere else: the info sheet carries no Mark voices row, and
-    /// still carries the Edit transcript row that replaces it.
+    /// still carries the Edit row that replaces it.
     func testInfoSheetOffersNoMarkVoicesRow() {
         let app = launchApp()
         openFirstEntry(app)
@@ -69,7 +70,7 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "info sheet did not present")
 
         let edit = app.buttons["detail.editButton"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit transcript row missing from the info sheet")
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Edit row missing from the info sheet")
         XCTAssertFalse(app.buttons["detail.markVoicesButton"].firstMatch.exists,
                        "the info sheet still offers a Mark voices row")
     }
@@ -80,6 +81,7 @@ final class EntryDetailSheetUITests: XCTestCase {
 
         let edit = app.buttons["detail.toolbarEdit"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 10), "no Edit button on the entry")
+        XCTAssertEqual(edit.label, "Edit")
         edit.tap()
 
         let editorDone = app.buttons["editor.done"].firstMatch
@@ -131,10 +133,13 @@ final class EntryDetailSheetUITests: XCTestCase {
 
         let trash = app.buttons["detail.trashButton"].firstMatch
         XCTAssertTrue(trash.waitForExistence(timeout: 10), "Move to Trash row missing from the info sheet")
+        XCTAssertEqual(app.buttons["detail.trashButton"].label, "Move to Trash")
         trash.tap()
 
         let confirm = app.buttons["detail.confirmTrash"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "trash confirmation dialog never appeared")
+        XCTAssertTrue(app.staticTexts["Move this entry to the Trash?"].waitForExistence(timeout: 5),
+                      "the confirmation does not name the Trash")
 
         // No explicit Cancel row to tap here (unrelated to this task): at this
         // window's size class the system renders this `confirmationDialog` as a
@@ -209,7 +214,8 @@ final class EntryDetailSheetUITests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 10))
         more.tap()
         let journalRow = app.buttons["detail.journalPicker"].firstMatch
-        XCTAssertTrue(journalRow.waitForExistence(timeout: 10), "no Journal row in the info sheet")
+        XCTAssertTrue(journalRow.waitForExistence(timeout: 10), "no Move to Journal row in the info sheet")
+        XCTAssertTrue(journalRow.label.hasPrefix("Move to Journal…"), "row label was: \(journalRow.label)")
         journalRow.tap()
         let picker = app.descendants(matching: .any).matching(identifier: "journalPicker.sheet").firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 15), "the journal picker never opened")
@@ -224,7 +230,7 @@ final class EntryDetailSheetUITests: XCTestCase {
 
     /// #148: the detail screen names its journal and the name opens that journal.
     /// The seed's entry starts unfiled, so the test files it first through the existing
-    /// info-sheet → Move → New Journal… flow, then reads the link that appears.
+    /// info-sheet → Move to Journal… → New Journal… flow, then reads the link that appears.
     func testJournalRowNamesTheJournalAndOpensIt() {
         let app = launchApp()
         openFirstEntry(app)

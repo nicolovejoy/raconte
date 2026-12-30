@@ -319,7 +319,7 @@ final class AppRouter {
     }
 
     /// ⌘N (nav T8): must work from any place, not just the capture screen, so the flag
-    /// lives here rather than inside `JournalHeaderView`'s private `@State`. The root
+    /// lives here rather than in `CaptureView`'s private `@State`. The root
     /// alert on `ContentView` observes `showingNewJournalPrompt` directly.
     func requestNewJournal() {
         showingNewJournalPrompt = true

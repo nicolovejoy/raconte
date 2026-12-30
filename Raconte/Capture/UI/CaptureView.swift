@@ -100,20 +100,9 @@ struct CaptureView: View {
                 onSelect: { model.selectJournal($0) },
                 onNewJournal: { pendingNewJournalPrompt = true })
         }
-        // `.foregroundStyle(Color.primary)` on the field: an alert draws on the
-        // SYSTEM's own light material, but its content is a SwiftUI builder nested
-        // inside `CaptureView`, which sets `.foregroundStyle(InkTone.studioInk.color)` for the
-        // near-black capture surface. That white is inherited straight into the text
-        // field — owner smoke, 2026-08-15: "the 'new folder' text field is white on
-        // white, can't read what I type. but it does work." Exactly that: the binding
-        // was fine, the text was invisible.
-        .alert("New Journal", isPresented: $showingNewJournalPrompt) {
-            TextField("Journal name", text: $draftJournalName)
-                .foregroundStyle(Color.primary)
-                .accessibilityIdentifier("capture.newJournalNameField")
-            Button("Create") { Task { await model.createJournal(name: draftJournalName) } }
-                .disabled(JournalRegistry.isBlankName(draftJournalName))
-            Button("Cancel", role: .cancel) {}
+        .newJournalPrompt(isPresented: $showingNewJournalPrompt,
+                          name: $draftJournalName, idPrefix: "capture") { name in
+            Task { await model.createJournal(name: name) }
         }
     }
 

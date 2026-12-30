@@ -195,7 +195,7 @@ final class RevisionHistoryModel {
         }
         switch storeError {
         case .trashedCapture:
-            return "This entry is in the trash, so it can’t be reverted. Restore it first."
+            return "This entry is in the Trash, so it can’t be reverted. Restore it first."
         case .captureMissing:
             return "This entry’s files are no longer on this device."
         case .revisionUnreadable(let file):

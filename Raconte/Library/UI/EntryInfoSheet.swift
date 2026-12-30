@@ -13,7 +13,7 @@ import SwiftUI
 /// never presents on iOS 26).
 ///
 /// Task 6 removed the old in-body sections this duplicated (journal/backdate/trash rows,
-/// the "Capture Image…"/"Edit transcript…"/"Revision history…" buttons) —
+/// the "Capture Image…", edit and "Revision history…" buttons) —
 /// this sheet is now their only home.
 struct EntryInfoSheet: View {
     let item: EntryListItem
@@ -145,7 +145,7 @@ struct EntryInfoSheet: View {
     private func listRow(_ entry: Row) -> some View {
         switch entry {
         case .journal:
-            row(systemImage: "book.closed", label: "Journal",
+            row(systemImage: EntryAction.moveToJournal.systemImage, label: EntryAction.moveToJournal.title,
                 trailingValue: item.journal?.name ?? "Unfiled",
                 identifier: "detail.journalPicker", action: onJournal)
         case .backdate:
@@ -157,7 +157,7 @@ struct EntryInfoSheet: View {
                 trailingValue: nil,
                 identifier: "entryDetail.images.captureButton", action: onAddImage)
         case .editTranscript:
-            row(systemImage: "pencil", label: "Edit transcript",
+            row(systemImage: EntryAction.edit.systemImage, label: EntryAction.edit.title,
                 trailingValue: nil,
                 identifier: "detail.editButton", action: onEditTranscript)
         case .copyTranscript:
@@ -208,9 +208,9 @@ struct EntryInfoSheet: View {
     private var trashRow: some View {
         Button(action: onTrash) {
             HStack(spacing: 12) {
-                Image(systemName: "trash")
+                Image(systemName: EntryAction.moveToTrash.systemImage)
                     .frame(width: 22)
-                Text("Move to Trash")
+                Text(EntryAction.moveToTrash.title)
                 Spacer()
             }
             .foregroundStyle(InkTone.record.color)

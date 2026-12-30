@@ -69,7 +69,8 @@ struct SidebarView: View {
                 Button {
                     services.router.requestNewJournal()
                 } label: {
-                    Label("New Journal", systemImage: "plus")
+                    Label(EntryAction.newJournal.shortTitle,
+                          systemImage: EntryAction.newJournal.systemImage)
                 }
                 .accessibilityIdentifier("sidebar.newJournal")
             }

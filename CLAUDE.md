@@ -8,7 +8,7 @@ smoke steps.
 ## State (2026-12-30)
 
 - `main` is at build 51: build 50 plus navigation rules 2 and 1 (PRs #250, #252, merged
-  2026-12-30). The bump commit was local and unpushed at the end of the 2026-12-30 session.
+  2026-12-30), pushed.
 - `/Applications/Raconte.app` is build 51 (dylib UUID `6F0A84BA-984E-328D-B1A3-7518F1F9DB4B`),
   locally signed, on the `Raconte` library folder started fresh on 2026-12-27 (Development). The
   old Development library is `Raconte-development-backup-2026-12-27` beside it.
@@ -31,12 +31,19 @@ smoke steps.
   actions, PR #250) and rule 1 (the + begins every entry: Write, Photo, Speak, headed by
   the journal, PR #252) are merged. The owner merged rules 2 and 1 on 2026-12-30; each
   PR body lists rulings made without him, known limits and a Mac smoke, none yet run.
-  The worktrees `.claude/worktrees/nav-actions` and `.claude/worktrees/nav-plus` and
-  their branches can go; #251 is still open.
+  Their worktrees and branches are removed; #251 is still open.
   Rule 3 is not planned; the proposal is untracked at `.superpowers/navigation-proposal-2026-12-24.md`,
   mocks at https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf. Owner, 2026-12-26: Restore
   stays on the Trash row only. Write from All Entries now files into the last-used
   journal.
+- A library folder per environment (#249) is built and waits in PR #254, branch
+  `feat/library-folder-per-environment`, worktree `.claude/worktrees/library-folder`:
+  `Raconte` for Production, `Raconte-development` for Development, `Raconte-local` for a
+  build that cannot sync, and a `Raconte` folder tagged Development is renamed at launch.
+  The PR body lists five rulings made without the owner, the known limits and a five-step
+  Mac smoke. The Mac `Raconte` folder was tagged Development with 42 captures on
+  2026-12-30, so the first signed launch of that build renames it. After the merge, a
+  nocloud build's `uitest-<id>` folder is under `Raconte-local`, not `Raconte`.
 - A Mac build can be smoked without the owner's library: launch the app's binary with
   `RACONTE_UITEST_ID` and act on accessibility identifiers through System Events (no
   clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte` folder.
@@ -45,6 +52,10 @@ smoke steps.
   (2026-12-30; nothing was pressed).
 - The unit suite runs on the iPhone simulator too (`-scheme Raconte -destination
   'platform=iOS Simulator,name=iPhone 17'`), which does not quit the owner's running Mac app.
+- CI: `LibraryTrashLingerUITests` failed twice on main's rule 1 run (2026-12-30, "no
+  lingering row after the swipe") on a slow runner, after passing on the PR's identical
+  tree an hour before. A re-run was started; its result is not recorded here. Unknown:
+  whether the app was slow or the swipe action's tap never registered.
 - CI: the UI job fails intermittently in two minutes with `Unable to find a device
   matching the provided destination` (PR #248's wait is unproven against it), one
   backdate test failed once with a `CancellationError`, and GitHub cancels a macOS job
@@ -60,13 +71,14 @@ smoke steps.
 1. **Build 50 smoke** (owner, Mac): About must show build 50 and Development. Whether
    the Development entries arrived from iCloud is not recorded. Then the 12 Mac smoke steps in PR #246's body; if step 3 passes,
    close #244.
-2. **A library folder per environment (#249)**, then the TestFlight Mac build. Production
-   keeps the name `Raconte`, so the phone needs no migration.
+2. **A library folder per environment (#249)**: review PR #254 and its five rulings, merge,
+   cut build 52 from main and run the PR's five-step Mac smoke. Then the TestFlight Mac
+   build.
 3. **Finish the build 51 smoke** (owner, Mac, handed over two steps at a time). PR #250's
    steps 1 to 8 passed on 2026-12-30; steps 9, 10 and 11 are owed, with the question of
    whether the Select bar's picker should state the count. Then PR #252's 11 steps; close
-   #251 if they pass. Finding, not filed: the New Journal name field has no caret when the
-   alert opens from the journal picker, so it costs a click.
+   #251 if they pass. The New Journal name field has no caret when the alert opens from
+   the journal picker (#253, undiagnosed).
 4. **Navigation rule 3**: not planned.
 5. **Owner smokes owed**, steps in each PR's body: New Entry on the phone (PR #245,
    TestFlight build 48); editor Find and metadata (PR #235), then typed breaks (PR #233),
@@ -87,8 +99,7 @@ smoke steps.
     container aside, relaunch, let sync settle, export, verify, compare counts with the
     phone); and #189 (one capture with live transcription on an OS 27 device; the unit
     suite no longer crashes on macOS 27).
-12. **Code comments** on 12 lines cite design docs deleted on 2026-12-27
-    (`git grep 'docs/plans/' Raconte RaconteTests`). Drop them with the next code change.
+12. **Code comments** citing design docs deleted on 2026-12-27 are dropped in PR #254.
 
 ## What Raconte is
 

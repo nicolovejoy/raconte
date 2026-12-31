@@ -43,7 +43,7 @@ struct LibraryView: View {
     /// on top, so nil means Esc is not this screen's to take.
     var onEscape: (() -> Void)? = nil
 
-    /// What the journal picker is moving, for a row's Move and the Select bar's alike.
+    /// What the journal picker is moving, for a row's Move and the Select strip's alike.
     /// Held here rather than per-row `@State` because one sheet serves every row. Trash has
     /// no pending state: a swipe trashes at once and lingers (#83).
     @State private var moveRequest: LibraryMoveRequest?
@@ -181,7 +181,7 @@ struct LibraryView: View {
         }
     }
 
-    /// The journal picker for a row's Move and the Select bar's, with the New Journal
+    /// The journal picker for a row's Move and the Select strip's, with the New Journal
     /// prompt that can follow it. Both the prompt and the move wait for the sheet to go.
     private func withMovePicker(_ base: some View) -> some View {
         base
@@ -238,7 +238,7 @@ struct LibraryView: View {
             finishBulkAction(await model.bulkMove(request.captureIDs, toJournal: journalID),
                              failureTitle: "Some entries couldn’t be moved")
         } else if await model.moveEntry(request.captureIDs[0], toJournal: journalID) {
-            // One entry can also come from the Select bar, which a finished move leaves.
+            // One entry can also come from the Select strip, which a finished move leaves.
             if selection.isActive { selection = BulkSelection() }
         } else {
             moveFailed = true

@@ -70,8 +70,10 @@ smoke steps.
    yet decided: whether to upload a new build for iOS and the Mac or launch build 48
    (`Raconte 2.app`), which predates the split and would open a fresh `Raconte` folder.
 3. **Finish the navigation smoke on build 52** (owner, Mac, handed over two steps at a time). PR #250's
-   steps 1 to 8 passed on 2026-12-30; steps 9, 10 and 11 are owed, with the question of
-   whether the Select bar's picker should state the count. Then PR #252's 11 steps; close
+   steps 1 to 8 passed on 2026-12-30; steps 9, 10 and 11 are owed. A bulk move's
+   picker is already titled `Move N entries` (the PR's question about a count is
+   settled: the owner wants it, and it is there). Entry counts on the sidebar's journals
+   and on Home are filed as #255, not planned. Then PR #252's 11 steps; close
    #251 if they pass. The New Journal name field has no caret when the alert opens from
    the journal picker (#253, undiagnosed).
 4. **Navigation rule 3**: not planned.

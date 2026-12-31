@@ -202,6 +202,8 @@ final class BulkSelectUITests: XCTestCase {
 
         XCTAssertTrue(selectionCountText(app, 0).waitForExistence(timeout: 10), "no count with nothing selected")
         XCTAssertFalse(restore.isEnabled)
+        XCTAssertFalse(deleteNow.isEnabled)
+        XCTAssertTrue(selectAll.isEnabled)
 
         selectAll.tap()
         XCTAssertTrue(selectionCountText(app, 2).waitForExistence(timeout: 10))
@@ -209,6 +211,7 @@ final class BulkSelectUITests: XCTestCase {
             XCTAssertEqual(trashSelectRows.element(boundBy: index).value as? String, "selected")
         }
         XCTAssertTrue(restore.isEnabled)
+        XCTAssertTrue(deleteNow.isEnabled)
 
         restore.tap()
         XCTAssertTrue(element(app, "trash.empty").waitForExistence(timeout: 20),

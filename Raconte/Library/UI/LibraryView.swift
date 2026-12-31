@@ -113,6 +113,9 @@ struct LibraryView: View {
                 }
             }
             .sensoryFeedback(.success, trigger: model.trashCompletions)
+            // Two journals share one view identity, so the selection would follow a
+            // sidebar switch and name entries of the journal left behind.
+            .onChange(of: journal?.id) { selection = BulkSelection() }
             .navigationTitle(title)
             .navigationSubtitle(selection.isActive ? selection.countLabel : "")
             .toolbar { toolbarContent }

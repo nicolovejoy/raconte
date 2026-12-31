@@ -259,6 +259,58 @@ final class BulkSelectUITests: XCTestCase {
         XCTAssertFalse(selectionCountText(app, 2).exists, "the count still names deleted entries")
     }
 
+    /// A selection belongs to the list it was made in: opening another journal from the
+    /// sidebar must not carry Select mode, or the selected ids, across.
+    func testSwitchingJournalsLeavesSelectMode() {
+        let app = launchApp()
+        createDestinationJournal(app)
+
+        // Two entries into one new journal, the third into the other.
+        openPlace(app, "sidebar.allEntries")
+        let entryLinks = elements(app, "library.entryLink")
+        XCTAssertTrue(entryLinks.element(boundBy: 2).waitForExistence(timeout: 20),
+                      "the marker seed provides three entries; fewer means the seed changed")
+        moveTopTwoRows(app)
+        element(app, "journalPicker.new").tap()
+        createJournal(app, named: "Blue rabbit 2027")
+        waitUntil(20, "a finished move must leave select mode") {
+            !self.element(app, "library.selectAll").exists
+        }
+        entryLinks.element(boundBy: 2).swipeLeft()
+        let move = app.buttons["library.row.moveSwipe"].firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 5), "swipe revealed no Move action")
+        move.tap()
+        let destination = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'journalPicker.row.' AND label BEGINSWITH 'Green heron 2027'")).firstMatch
+        XCTAssertTrue(destination.waitForExistence(timeout: 10), "the picker does not list the other journal")
+        destination.tap()
+        waitUntil(20, "the swiped row never took the chosen journal") {
+            entryLinks.element(boundBy: 2).exists
+                && entryLinks.element(boundBy: 2).label.contains("Green heron 2027")
+        }
+
+        let source = journalRow(app, named: "Blue rabbit 2027")
+        XCTAssertTrue(source.waitForExistence(timeout: 15), "the picker's New Journal made no journal")
+        source.tap()
+        waitUntil(20, "the first journal must hold two entries") { entryLinks.count == 2 }
+        element(app, "library.select").tap()
+        let selectRows = elements(app, "library.selectRow")
+        XCTAssertTrue(selectRows.element(boundBy: 1).waitForExistence(timeout: 10))
+        selectRows.element(boundBy: 0).tap()
+        XCTAssertTrue(selectionCountText(app, 1).waitForExistence(timeout: 10))
+
+        let target = journalRow(app, named: "Green heron 2027")
+        XCTAssertTrue(target.waitForExistence(timeout: 15))
+        target.tap()
+        waitUntil(20, "the second journal's one entry never appeared") {
+            entryLinks.count == 1 || selectRows.count == 1
+        }
+        XCTAssertFalse(element(app, "library.selectAll").exists,
+                       "Select mode followed into another journal")
+        XCTAssertFalse(selectionCountText(app, 1).exists,
+                       "the count names an entry of the journal left behind")
+    }
+
     /// Selects the top two rows of the list on screen and taps the strip's Move.
     private func moveTopTwoRows(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         element(app, "library.select").tap()

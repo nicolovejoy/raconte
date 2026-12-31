@@ -27,7 +27,7 @@ struct SelectionStrip: View {
                 Spacer()
                 ForEach(actions) { button($0) }
             }
-            .font(.system(size: TypeScale.selectionBarText))
+            .font(.system(size: TypeScale.selectionStripText))
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             Divider()

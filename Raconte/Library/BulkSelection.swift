@@ -46,3 +46,8 @@ struct BulkSelection: Equatable {
     /// same ids in the same order.
     var sortedIDs: [String] { ids.sorted() }
 }
+
+extension BulkSelection {
+    /// What Select mode shows under the title.
+    var countLabel: String { "\(count) selected" }
+}

@@ -85,6 +85,16 @@ final class BulkSelectionTests: XCTestCase {
         XCTAssertTrue(selection.isActive)
     }
 
+    func testCountLabelNamesTheCount() {
+        var selection = BulkSelection()
+        XCTAssertEqual(selection.countLabel, "0 selected")
+        selection.toggle("a")
+        selection.toggle("b")
+        XCTAssertEqual(selection.countLabel, "2 selected")
+        selection.toggle("a")
+        XCTAssertEqual(selection.countLabel, "1 selected")
+    }
+
     func testSortedIdsExposesTheSelectionDeterministically() {
         var selection = BulkSelection()
         selection.toggle(idB)

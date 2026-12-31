@@ -16,8 +16,8 @@ smoke steps.
   `Raconte-development-backup-2026-12-27` beside it.
 - `/Applications/Raconte 2.app` is the TestFlight Mac build 48 (Production). It predates
   the folder split and opens `Raconte`, which no longer exists, so a launch would start a
-  fresh Production library. Leave it unlaunched until the build 52 smoke passes; whether
-  to delete it is the owner's call, not yet asked. TestFlight has build 48 for iOS and
+  fresh Production library. Whether to launch, replace or delete it is the owner's
+  call, not yet asked. TestFlight has build 48 for iOS and
   the Mac.
 - Owner, 2026-12-27: Raconte is no longer audio-first. Recording, typing and a photo are
   equal ways to begin an entry. On `main` Home's New entry button still starts a
@@ -37,8 +37,8 @@ smoke steps.
 - A library folder per environment (#249, PR #254): `Raconte` for Production,
   `Raconte-development` for Development, `Raconte-local` for a build that cannot sync
   (nocloud, the Mac test host, CI). A `Raconte` folder tagged Development is renamed at
-  launch; nothing is deleted. The owner accepted the PR's five rulings on 2026-12-30.
-  #249 stays open until the PR's five-step Mac smoke passes.
+  launch; nothing is deleted. The owner accepted the PR's five rulings and passed its
+  five-step Mac smoke on build 52 on 2026-12-30; #249 is closed.
 - A Mac build can be smoked without the owner's library: launch the app's binary with
   `RACONTE_UITEST_ID` and act on accessibility identifiers through System Events (no
   clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte-local` folder.
@@ -66,8 +66,9 @@ smoke steps.
 1. **Build 50 smoke** (owner, Mac): About must show build 50 and Development. Whether
    the Development entries arrived from iCloud is not recorded. Then the 12 Mac smoke steps in PR #246's body; if step 3 passes,
    close #244.
-2. **Build 52 smoke** (owner, Mac, two steps at a time): the five steps in PR #254's
-   body. If they pass, close #249. Then the TestFlight Mac build.
+2. **The TestFlight Mac build**: the folder split it waited for is in and smoked. Not
+   yet decided: whether to upload a new build for iOS and the Mac or launch build 48
+   (`Raconte 2.app`), which predates the split and would open a fresh `Raconte` folder.
 3. **Finish the navigation smoke on build 52** (owner, Mac, handed over two steps at a time). PR #250's
    steps 1 to 8 passed on 2026-12-30; steps 9, 10 and 11 are owed, with the question of
    whether the Select bar's picker should state the count. Then PR #252's 11 steps; close

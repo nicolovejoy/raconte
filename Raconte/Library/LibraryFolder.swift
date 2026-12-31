@@ -30,6 +30,22 @@ enum LibraryFolder: String, CaseIterable, Sendable {
         }
     }
 
+    /// What a build that is not Production shows so it cannot be mistaken for the
+    /// owner's journal: a strip across the window, and on the Mac a stamp on the Dock icon.
+    struct Marker: Equatable, Sendable {
+        let banner: String
+        let dock: String
+    }
+
+    /// Nil for Production: the real journal shows nothing extra.
+    var marker: Marker? {
+        switch self {
+        case .production: nil
+        case .development: Marker(banner: "DEVELOPMENT · test library", dock: "DEV")
+        case .local: Marker(banner: "LOCAL · test library, no sync", dock: "LOCAL")
+        }
+    }
+
     enum Plan: Equatable, Sendable {
         /// Open this build's folder as it is.
         case open

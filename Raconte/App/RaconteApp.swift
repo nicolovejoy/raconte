@@ -131,6 +131,7 @@ struct RaconteApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(services: services)
+                .environmentMarker()
         }
         #if os(macOS)
         .commands { RaconteCommands(services: services) }

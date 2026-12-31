@@ -63,6 +63,7 @@ struct SidebarView: View {
                     .accessibilityIdentifier(row.accessibilityIdentifier)
             }
         }
+        .markerClearance()
         .navigationTitle("Raconte")
         .toolbar {
             ToolbarItem {

@@ -29,6 +29,29 @@ final class LibraryFolderTests: XCTestCase {
         XCTAssertEqual(Set(LibraryFolder.allCases.map(\.rawValue)).count, 3)
     }
 
+    // MARK: The marker
+
+    func testAProductionBuildCarriesNoMarker() {
+        XCTAssertNil(LibraryFolder.production.marker,
+                     "the owner's real journal shows nothing extra")
+    }
+
+    func testADevelopmentBuildIsMarked() {
+        XCTAssertEqual(LibraryFolder.development.marker,
+                       LibraryFolder.Marker(banner: "DEVELOPMENT · test library", dock: "DEV"))
+    }
+
+    func testABuildThatCannotSyncIsMarked() {
+        XCTAssertEqual(LibraryFolder.local.marker,
+                       LibraryFolder.Marker(banner: "LOCAL · test library, no sync", dock: "LOCAL"))
+    }
+
+    func testEveryFolderButProductionIsMarked() {
+        for kind in LibraryFolder.allCases where kind != .production {
+            XCTAssertNotNil(kind.marker, "\(kind) opens a test library and must say so")
+        }
+    }
+
     // MARK: The plan
 
     private let aside = "Raconte-development-set-aside-X"

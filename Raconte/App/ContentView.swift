@@ -64,6 +64,7 @@ struct ContentView: View {
                         }
                     }
             }
+            .markerClearance()
         }
         // Sync boots once, alongside the UI, and is never awaited by anything the owner
         // is waiting on. A `.task` on the root rather than `CaptureScreenModel.bootstrap`

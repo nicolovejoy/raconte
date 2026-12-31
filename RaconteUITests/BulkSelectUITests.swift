@@ -115,6 +115,7 @@ final class BulkSelectUITests: XCTestCase {
         openPlace(app, "sidebar.allEntries")
         XCTAssertTrue(elements(app, "library.entryLink").element(boundBy: 2).waitForExistence(timeout: 20),
                       "the marker seed provides three entries; fewer means the seed changed")
+        XCTAssertFalse(selectionCountText(app, 0).exists, "no count outside Select mode")
 
         element(app, "library.select").tap()
         let selectRows = elements(app, "library.selectRow")
@@ -155,7 +156,7 @@ final class BulkSelectUITests: XCTestCase {
 
         element(app, "library.selectDone").tap()
         waitUntil(10, "Done must take the count and the strip away") {
-            !selectionCountText(app, 3).exists && !selectAll.exists
+            !selectionCountText(app, 3).exists && !selectionCountText(app, 0).exists && !selectAll.exists
         }
     }
 

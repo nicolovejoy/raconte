@@ -25,16 +25,15 @@ smoke steps.
 - Unfiled: Production's About Account row prints a raw CKRecordID dump; Development's
   says unknown.
 - Owner, 2026-12-27: Raconte is no longer audio-first. Recording, typing and a photo are
-  equal ways to begin an entry. On `main` Home's New entry button still starts a
-  recording; PR #252 replaces it with the + menu.
+  equal ways to begin an entry.
 - Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
   photos can be added to any entry later, a recording cannot. Esc always pops one level.
 - The navigation rework has four rules, built in the order rule 4, rule 2, rule 1,
   rule 3. Rule 4 (ways back, PR #246), rule 2 (one name, icon and picker for the entry
   actions, PR #250) and rule 1 (the + begins every entry: Write, Photo, Speak, headed by
   the journal, PR #252) are merged. The owner merged rules 2 and 1 on 2026-12-30; each
-  PR body lists rulings made without him, known limits and a Mac smoke, none yet run.
-  Their worktrees and branches are removed; #251 is still open.
+  PR body lists rulings made without him, known limits and a Mac smoke (next step 3).
+  #251 is still open.
   Rule 3 is not planned; the proposal is untracked at `.superpowers/navigation-proposal-2026-12-24.md`,
   mocks at https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf. Owner, 2026-12-26: Restore
   stays on the Trash row only. Write from All Entries now files into the last-used
@@ -63,17 +62,17 @@ smoke steps.
 
 **Next steps:**
 
-1. **Build 50 smoke** (owner, Mac): About must show build 50 and Development. Whether
-   the Development entries arrived from iCloud is not recorded. Then the 12 Mac smoke steps in PR #246's body; if step 3 passes,
-   close #244.
-2. **Select mode's controls (#256)**: in brainstorm. Owner's picks so far: every
-   control at the top, in a strip under the toolbar, the same on every device; icon
-   beside the word. His concerns: `3 selected` was too prominent and maybe misplaced,
-   and `Select All` must look like `Move` and `Trash`. Mocks D1 to D3 answer that at
-   https://claude.ai/artifact/3gspyoY8rGC7iq2c5zuMVy. Next: his pick, a short design
-   doc, his approval, the plan. Entry counts on the sidebar's journals and on Home
-   (#255, "maybe both") can ride along or follow.
-3. **Finish the navigation smoke on build 52** (owner, Mac, handed over two steps at a time). PR #250's
+1. **Ways back smoke** (owner, Mac, any build from 50 on): the 12 Mac smoke steps in
+   PR #246's body; if step 3 passes, close #244.
+2. **Select mode's controls (#256)**: plan of record, owner 2026-12-31, is mock D1 at
+   https://claude.ai/artifact/3gspyoY8rGC7iq2c5zuMVy. Every control at the top, in a
+   strip under the toolbar, the same on every device: `Select All` at the left, `Move`
+   and `Trash` at the right, all three drawn alike (icon beside the word). A small grey
+   `3 selected` sits under the title in the toolbar. Not built. Next: a short design
+   doc, his approval, the plan, then build. Unsettled: the Mac's toolbar has no
+   subtitle mock, and entry counts on the sidebar and Home (#255, "maybe both") can
+   ride along or follow.
+3. **Finish the navigation smoke** (owner, Mac, build 52 or later, two steps at a time). PR #250's
    steps 1 to 10 passed on 2026-12-30; step 11 is owed. A bulk move's
    picker is already titled `Move N entries` (the PR's question about a count is
    settled: the owner wants it, and it is there). Entry counts on the sidebar's journals

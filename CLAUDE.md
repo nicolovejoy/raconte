@@ -7,20 +7,18 @@ smoke steps.
 
 ## State (2026-12-30)
 
-- `main` is at build 51: build 50 plus navigation rules 2 and 1 (PRs #250, #252, merged
+- `main` is at build 52: build 51 plus a library folder per environment (PR #254, merged
   2026-12-30), pushed.
-- `/Applications/Raconte.app` is build 51 (dylib UUID `6F0A84BA-984E-328D-B1A3-7518F1F9DB4B`),
-  locally signed, on the `Raconte` library folder started fresh on 2026-12-27 (Development). The
-  old Development library is `Raconte-development-backup-2026-12-27` beside it.
-- **`/Applications/Raconte 2.app` is the TestFlight Mac build 48 (Production). Do not
-  launch it**: it would push the Development folder's entries into the phone's journal.
-  Whether to delete it is the owner's call, not yet asked. TestFlight has build 48 for
-  iOS and the Mac.
-- Owner, 2026-12-27: the local build goes in first and starts a fresh Development
-  library. The TestFlight Mac build waits for a library folder per environment (#249):
-  both environments use one `Raconte` folder and the gate wipes bookkeeping only, so a
-  TestFlight launch over a Development folder would push test entries into the phone's
-  journal.
+- `/Applications/Raconte.app` is build 52 (dylib UUID `CF21A10C-2BCD-35D4-89DB-7F22B07EC0A5`),
+  locally signed. Its first launch on 2026-12-30 renamed the Mac's `Raconte` folder to
+  `Raconte-development` (42 captures, tagged Development; the log line was read). No
+  `Raconte` folder exists on the Mac now. The older Development library is
+  `Raconte-development-backup-2026-12-27` beside it.
+- `/Applications/Raconte 2.app` is the TestFlight Mac build 48 (Production). It predates
+  the folder split and opens `Raconte`, which no longer exists, so a launch would start a
+  fresh Production library. Leave it unlaunched until the build 52 smoke passes; whether
+  to delete it is the owner's call, not yet asked. TestFlight has build 48 for iOS and
+  the Mac.
 - Owner, 2026-12-27: Raconte is no longer audio-first. Recording, typing and a photo are
   equal ways to begin an entry. On `main` Home's New entry button still starts a
   recording; PR #252 replaces it with the + menu.
@@ -36,17 +34,14 @@ smoke steps.
   mocks at https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf. Owner, 2026-12-26: Restore
   stays on the Trash row only. Write from All Entries now files into the last-used
   journal.
-- A library folder per environment (#249) is built and waits in PR #254, branch
-  `feat/library-folder-per-environment`, worktree `.claude/worktrees/library-folder`:
-  `Raconte` for Production, `Raconte-development` for Development, `Raconte-local` for a
-  build that cannot sync, and a `Raconte` folder tagged Development is renamed at launch.
-  The PR body lists five rulings made without the owner, the known limits and a five-step
-  Mac smoke. The Mac `Raconte` folder was tagged Development with 42 captures on
-  2026-12-30, so the first signed launch of that build renames it. After the merge, a
-  nocloud build's `uitest-<id>` folder is under `Raconte-local`, not `Raconte`.
+- A library folder per environment (#249, PR #254): `Raconte` for Production,
+  `Raconte-development` for Development, `Raconte-local` for a build that cannot sync
+  (nocloud, the Mac test host, CI). A `Raconte` folder tagged Development is renamed at
+  launch; nothing is deleted. The owner accepted the PR's five rulings on 2026-12-30.
+  #249 stays open until the PR's five-step Mac smoke passes.
 - A Mac build can be smoked without the owner's library: launch the app's binary with
   `RACONTE_UITEST_ID` and act on accessibility identifiers through System Events (no
-  clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte` folder.
+  clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte-local` folder.
   It cannot send Esc, type, or read list row labels. Quit the owner's app first: with both
   running, a System Events script keyed on the test copy's pid read the owner's window
   (2026-12-30; nothing was pressed).
@@ -71,10 +66,9 @@ smoke steps.
 1. **Build 50 smoke** (owner, Mac): About must show build 50 and Development. Whether
    the Development entries arrived from iCloud is not recorded. Then the 12 Mac smoke steps in PR #246's body; if step 3 passes,
    close #244.
-2. **A library folder per environment (#249)**: review PR #254 and its five rulings, merge,
-   cut build 52 from main and run the PR's five-step Mac smoke. Then the TestFlight Mac
-   build.
-3. **Finish the build 51 smoke** (owner, Mac, handed over two steps at a time). PR #250's
+2. **Build 52 smoke** (owner, Mac, two steps at a time): the five steps in PR #254's
+   body. If they pass, close #249. Then the TestFlight Mac build.
+3. **Finish the navigation smoke on build 52** (owner, Mac, handed over two steps at a time). PR #250's
    steps 1 to 8 passed on 2026-12-30; steps 9, 10 and 11 are owed, with the question of
    whether the Select bar's picker should state the count. Then PR #252's 11 steps; close
    #251 if they pass. The New Journal name field has no caret when the alert opens from
@@ -99,7 +93,6 @@ smoke steps.
     container aside, relaunch, let sync settle, export, verify, compare counts with the
     phone); and #189 (one capture with live transcription on an OS 27 device; the unit
     suite no longer crashes on macOS 27).
-12. **Code comments** citing design docs deleted on 2026-12-27 are dropped in PR #254.
 
 ## What Raconte is
 

@@ -7,8 +7,14 @@ smoke steps.
 
 ## State (2026-12-30)
 
-- `main` is at build 52: build 51 plus a library folder per environment (PR #254, merged
-  2026-12-30), pushed.
+- `main` is at build 53: the same code as build 52 (build 51 plus a library folder per
+  environment, PR #254, merged 2026-12-30), bumped for a TestFlight upload, pushed.
+- **Build 53's TestFlight upload was not confirmed.** At handoff on 2026-12-30 a
+  background job was waiting for main's CI on the merge (unit job green, UI job still
+  running) before running `scripts/upload_testflight.sh ios`, then `macos`. Check
+  `~/Library/Developer/Xcode/Archives/raconte-cli/` for `Raconte-ios-build53` and
+  `Raconte-macos-build53`, and App Store Connect, before saying it is up. The script
+  skips an archive that exists, so re-running it is safe.
 - `/Applications/Raconte.app` is build 52 (dylib UUID `CF21A10C-2BCD-35D4-89DB-7F22B07EC0A5`),
   locally signed. Its first launch on 2026-12-30 renamed the Mac's `Raconte` folder to
   `Raconte-development` (42 captures, tagged Development; the log line was read). No
@@ -66,17 +72,22 @@ smoke steps.
 1. **Build 50 smoke** (owner, Mac): About must show build 50 and Development. Whether
    the Development entries arrived from iCloud is not recorded. Then the 12 Mac smoke steps in PR #246's body; if step 3 passes,
    close #244.
-2. **The TestFlight Mac build**: the folder split it waited for is in and smoked. Not
-   yet decided: whether to upload a new build for iOS and the Mac or launch build 48
-   (`Raconte 2.app`), which predates the split and would open a fresh `Raconte` folder.
-3. **Finish the navigation smoke on build 52** (owner, Mac, handed over two steps at a time). PR #250's
-   steps 1 to 8 passed on 2026-12-30; steps 9, 10 and 11 are owed. A bulk move's
+2. **TestFlight build 53**: confirm the upload for iOS and the Mac (see State), or run
+   it. Then the owner installs it on the Mac, where it opens a fresh `Raconte` folder
+   beside `Raconte-development` and should show the phone's library; `Raconte 2.app`
+   (build 48) is then his to delete. No smoke steps are written for this yet.
+3. **Select mode's controls (#256)**: the owner's pick for the next session. On a large
+   Mac window Select is at the top and `Move` / `Trash` at the bottom, and he could not
+   find them. He asked for one coherent place, or both places in a big window: "make it
+   clean". Brainstorm, then plan. Entry counts on the sidebar's journals and on Home
+   (#255, "maybe both") can ride along or follow.
+4. **Finish the navigation smoke on build 52** (owner, Mac, handed over two steps at a time). PR #250's
+   steps 1 to 10 passed on 2026-12-30; step 11 is owed. A bulk move's
    picker is already titled `Move N entries` (the PR's question about a count is
    settled: the owner wants it, and it is there). Entry counts on the sidebar's journals
    and on Home are filed as #255, not planned. Then PR #252's 11 steps; close
    #251 if they pass. The New Journal name field has no caret when the alert opens from
    the journal picker (#253, undiagnosed).
-4. **Navigation rule 3**: not planned.
 5. **Owner smokes owed**, steps in each PR's body: New Entry on the phone (PR #245,
    TestFlight build 48); editor Find and metadata (PR #235), then typed breaks (PR #233),
    then close #230; the Mac file chooser (PR #214), then close #210; the multi-shot

@@ -3,7 +3,7 @@ import Foundation
 /// #101: which way a page turn moves through the entry list.
 /// The list is newest-first (`EntryListItem.sortedByEffectiveDate`), so
 /// `.previous` moves toward newer (up, index-1) and `.next` toward older
-/// (down, index+1). Design: docs/plans/2026-08-26-101-entry-paging-design.md.
+/// (down, index+1).
 enum PagingDirection: Sendable {
     case previous
     case next

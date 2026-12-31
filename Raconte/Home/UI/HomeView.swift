@@ -2,7 +2,6 @@ import SwiftUI
 
 /// The launch landing (#108): journals as a bookshelf — face-out covers ranked by
 /// capture activity, the rest as quiet spines — with the shared + in the toolbar.
-/// Design doc: docs/plans/2026-08-29-home-bookshelf-design.md.
 struct HomeView: View {
     let library: LibraryScreenModel
     let capture: CaptureScreenModel

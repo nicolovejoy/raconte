@@ -72,6 +72,10 @@ struct AboutView: View {
                     .accessibilityIdentifier("about.buildStamp")
                 LabeledContent("CloudKit", value: environment.map { $0.rawValue.capitalized } ?? "…")
                     .accessibilityIdentifier("about.environment")
+                // #249: the folder this launch opened, which follows the environment.
+                // Already settled at launch, so this reads a constant.
+                LabeledContent("Library", value: AppContainer.libraryFolder.folderName)
+                    .accessibilityIdentifier("about.libraryFolder")
             }
             SyncStatusSectionView(sync: sync, idPrefix: "about")
 

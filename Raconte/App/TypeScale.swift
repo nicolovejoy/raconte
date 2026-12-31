@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// #162: the app's type-size decisions, in points, per platform (owner rulings 2026-09-08,
-/// spec docs/plans/2026-09-08-design-system-type-and-ink.md).
+/// #162: the app's type-size decisions, in points, per platform (owner rulings 2026-09-08).
 ///
 /// `.dynamicTypeSize` and `@ScaledMetric` are inert on macOS 26 (measured 2026-09-08 in a
 /// standalone harness), so macOS sizes are stated in points. iOS keeps Apple's semantic styles so

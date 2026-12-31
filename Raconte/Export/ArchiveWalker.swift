@@ -9,7 +9,7 @@ import Foundation
 /// their own data would want copied — each gets a warning recorded, never silence and
 /// never exclusion.
 ///
-/// Package layout (`docs/plans/2026-09-06-overnight-hardening-export-plan.md` "PR 4"):
+/// Package layout:
 ///
 ///     journals.json
 ///     journals/<journalID>/cover.jpg

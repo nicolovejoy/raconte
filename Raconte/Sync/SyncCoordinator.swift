@@ -338,6 +338,9 @@ extension SyncCoordinator {
     @MainActor static func live(library: LibraryScreenModel) -> SyncCoordinator? {
         guard shouldSync(hostedByTestRunner: isHostedByTestRunner,
                          hasCloudKitEntitlement: hasCloudKitEntitlement) else { return nil }
+        // #249: a Production build that could not move a Development library out of
+        // `Raconte` opens it in place, and must not push it.
+        guard AppContainer.libraryFolder.syncAllowed else { return nil }
 
         let containerRoot = AppContainer.root()
         let bookkeeping = SyncBookkeepingStore(root: AppContainer.syncRoot(containerRoot: containerRoot))

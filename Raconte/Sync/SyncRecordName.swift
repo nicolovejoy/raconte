@@ -1,7 +1,7 @@
 import Foundation
 
-/// A CloudKit `recordName`, typed (M4 §2, `docs/plans/2026-08-17-m4-sync-implementation-plan.md`
-/// "Locked decisions"). Every shape is prefixed and parseable — this amends the design
+/// A CloudKit `recordName`, typed (M4 §2, a locked
+/// decision). Every shape is prefixed and parseable — this amends the design
 /// doc's original bare-ULID column for `Journal`/`Entry` (semantics unchanged, only the
 /// wire name), because a bare ULID cannot be told apart from any other record's id by
 /// `init?(rawValue:)` alone. Six shapes, one Crockford-base32 ULID or two per shape,

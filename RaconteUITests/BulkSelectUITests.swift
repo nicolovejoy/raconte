@@ -160,6 +160,61 @@ final class BulkSelectUITests: XCTestCase {
         }
     }
 
+    /// Trash's Select mode uses the same strip, with Restore and Delete Now at the
+    /// right, and Select All takes every deleted entry.
+    func testTrashSelectControlsSitInOneStripAndSelectAllTakesEveryRow() {
+        let app = launchApp()
+        openPlace(app, "sidebar.allEntries")
+        XCTAssertTrue(elements(app, "library.entryLink").element(boundBy: 2).waitForExistence(timeout: 20),
+                      "the marker seed provides three entries; fewer means the seed changed")
+        element(app, "library.select").tap()
+        let selectRows = elements(app, "library.selectRow")
+        XCTAssertTrue(selectRows.element(boundBy: 1).waitForExistence(timeout: 10),
+                      "select mode must re-render every row as a toggling row")
+        selectRows.element(boundBy: 0).tap()
+        selectRows.element(boundBy: 1).tap()
+        element(app, "library.bulkTrash").tap()
+        let confirm = element(app, "library.confirmBulkTrash")
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10),
+                      "the bulk trash confirmation must present")
+        confirm.tap()
+
+        openPlace(app, "sidebar.trash")
+        XCTAssertTrue(elements(app, "trash.row.remaining").element(boundBy: 1).waitForExistence(timeout: 20),
+                      "both bulk-trashed entries must appear in Trash")
+        XCTAssertFalse(selectionCountText(app, 0).exists, "no count outside Select mode")
+
+        element(app, "trash.select").tap()
+        let trashSelectRows = elements(app, "trash.selectRow")
+        XCTAssertTrue(trashSelectRows.element(boundBy: 1).waitForExistence(timeout: 10),
+                      "Trash select mode must re-render every row as a toggling row")
+
+        let selectAll = element(app, "trash.selectAll")
+        let restore = element(app, "trash.bulkRestore")
+        let deleteNow = element(app, "trash.bulkDeleteNow")
+        let firstRowTop = trashSelectRows.element(boundBy: 0).frame.minY
+        for button in [selectAll, restore, deleteNow] {
+            XCTAssertTrue(button.exists, "a strip button is missing")
+            XCTAssertLessThanOrEqual(button.frame.maxY, firstRowTop, "\(button.identifier) is not above the list")
+        }
+        XCTAssertLessThanOrEqual(selectAll.frame.maxX, restore.frame.minX)
+        XCTAssertLessThanOrEqual(restore.frame.maxX, deleteNow.frame.minX)
+
+        XCTAssertTrue(selectionCountText(app, 0).waitForExistence(timeout: 10), "no count with nothing selected")
+        XCTAssertFalse(restore.isEnabled)
+
+        selectAll.tap()
+        XCTAssertTrue(selectionCountText(app, 2).waitForExistence(timeout: 10))
+        for index in 0..<2 {
+            XCTAssertEqual(trashSelectRows.element(boundBy: index).value as? String, "selected")
+        }
+        XCTAssertTrue(restore.isEnabled)
+
+        restore.tap()
+        XCTAssertTrue(element(app, "trash.empty").waitForExistence(timeout: 20),
+                      "restoring every entry must leave the Trash empty")
+    }
+
     /// Selects the top two rows of the list on screen and taps the strip's Move.
     private func moveTopTwoRows(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         element(app, "library.select").tap()

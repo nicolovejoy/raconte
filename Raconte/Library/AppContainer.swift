@@ -26,9 +26,13 @@ enum AppContainer {
     /// (`LibraryFolder.resolve`), and every later path must agree with that answer.
     static let libraryFolder: LibraryFolder.Resolution = LibraryFolder.resolve(
         base: applicationSupport(),
-        kind: LibraryFolder.kind(environment: CloudKitEnvironment.detectFromBundle(),
-                                 canSync: SyncCoordinator.hasCloudKitEntitlement),
+        kind: libraryKind,
         setAsideName: LibraryFolder.setAsideName())
+    /// What this build is, whatever folder the launch ended up opening: the marker
+    /// follows the build, so a Development build that opened `Raconte` in place is
+    /// still marked.
+    static let libraryKind = LibraryFolder.kind(environment: CloudKitEnvironment.detectFromBundle(),
+                                                canSync: SyncCoordinator.hasCloudKitEntitlement)
     static let capturesDirectoryName = "captures"
     static let journalsFileName = "journals.json"
     /// Not the same name as `journalsFileName` — a directory named `journals` sitting

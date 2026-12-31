@@ -218,6 +218,47 @@ final class BulkSelectUITests: XCTestCase {
                       "restoring every entry must leave the Trash empty")
     }
 
+    /// Empty Trash takes every entry, so it takes the selection and the mode with it:
+    /// nothing may still name or act on an entry that no longer exists.
+    func testEmptyTrashLeavesSelectMode() {
+        let app = launchApp()
+        openPlace(app, "sidebar.allEntries")
+        XCTAssertTrue(elements(app, "library.entryLink").element(boundBy: 2).waitForExistence(timeout: 20),
+                      "the marker seed provides three entries; fewer means the seed changed")
+        element(app, "library.select").tap()
+        let selectRows = elements(app, "library.selectRow")
+        XCTAssertTrue(selectRows.element(boundBy: 1).waitForExistence(timeout: 10),
+                      "select mode must re-render every row as a toggling row")
+        selectRows.element(boundBy: 0).tap()
+        selectRows.element(boundBy: 1).tap()
+        element(app, "library.bulkTrash").tap()
+        let confirm = element(app, "library.confirmBulkTrash")
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10),
+                      "the bulk trash confirmation must present")
+        confirm.tap()
+
+        openPlace(app, "sidebar.trash")
+        XCTAssertTrue(elements(app, "trash.row.remaining").element(boundBy: 1).waitForExistence(timeout: 20),
+                      "both bulk-trashed entries must appear in Trash")
+        element(app, "trash.select").tap()
+        let selectAll = element(app, "trash.selectAll")
+        XCTAssertTrue(selectAll.waitForExistence(timeout: 10), "no Select All in Trash's Select mode")
+        selectAll.tap()
+        XCTAssertTrue(selectionCountText(app, 2).waitForExistence(timeout: 10))
+
+        let emptyAll = app.buttons["trash.emptyAll"].firstMatch
+        XCTAssertTrue(emptyAll.waitForExistence(timeout: 10), "no Empty Trash button")
+        emptyAll.tap()
+        let confirmEmptyAll = app.buttons["trash.confirmEmptyAll"].firstMatch
+        XCTAssertTrue(confirmEmptyAll.waitForExistence(timeout: 10), "no Empty Trash confirmation")
+        confirmEmptyAll.tap()
+
+        XCTAssertTrue(element(app, "trash.empty").waitForExistence(timeout: 20),
+                      "Empty Trash must leave the Trash empty")
+        waitUntil(10, "Empty Trash must take the strip away") { !selectAll.exists }
+        XCTAssertFalse(selectionCountText(app, 2).exists, "the count still names deleted entries")
+    }
+
     /// Selects the top two rows of the list on screen and taps the strip's Move.
     private func moveTopTwoRows(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         element(app, "library.select").tap()

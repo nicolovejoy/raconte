@@ -395,6 +395,9 @@ struct TrashView: View {
                 showingEmptyTrashConfirmation = false
                 Task {
                     let result = await model.emptyTrash()
+                    // Leave Select mode: the selection would name deleted entries. The
+                    // result carries counts, not ids, so failures can't be re-selected.
+                    selection = BulkSelection()
                     if result.failed > 0 { emptyTrashFailedCount = result.failed }
                 }
             }

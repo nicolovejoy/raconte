@@ -22,6 +22,9 @@ smoke steps.
 - The two Mac apps share one bundle id, so one preferences file: the last-used journal
   is overwritten by whichever ran last. What Production does when that names a journal
   it lacks is untested.
+- Raconte Dev holds the owner's edits to two 1993 entries ("He sort of thought it was
+  sick…", "Starting a new life…") that Production lacks. He will redo them in
+  Production by hand (2026-12-31); the rest of Dev is his to delete.
 - Unfiled: Production's About Account row prints a raw CKRecordID dump; Development's
   says unknown.
 - Owner, 2026-12-27: Raconte is no longer audio-first. Recording, typing and a photo are
@@ -72,13 +75,10 @@ smoke steps.
    doc, his approval, the plan, then build. Unsettled: the Mac's toolbar has no
    subtitle mock, and entry counts on the sidebar and Home (#255, "maybe both") can
    ride along or follow.
-3. **Finish the navigation smoke** (owner, Mac, build 52 or later, two steps at a time). PR #250's
-   steps 1 to 10 passed on 2026-12-30; step 11 is owed. A bulk move's
-   picker is already titled `Move N entries` (the PR's question about a count is
-   settled: the owner wants it, and it is there). Entry counts on the sidebar's journals
-   and on Home are filed as #255, not planned. Then PR #252's 11 steps; close
-   #251 if they pass. The New Journal name field has no caret when the alert opens from
-   the journal picker (#253, undiagnosed).
+3. **The + menu smoke** (owner, Mac, Raconte Dev, two steps at a time): PR #252's 11
+   steps; close #251 if they pass. PR #250's smoke is done: all 11 steps passed, the
+   last on 2026-12-31. The New Journal name field has no caret when the alert opens
+   from the journal picker (#253, undiagnosed).
 4. **Owner smokes owed**, steps in each PR's body: New Entry on the phone (PR #245,
    TestFlight build 48); editor Find and metadata (PR #235), then typed breaks (PR #233),
    then close #230; the Mac file chooser (PR #214), then close #210; the multi-shot

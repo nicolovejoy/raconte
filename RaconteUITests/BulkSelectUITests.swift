@@ -5,7 +5,7 @@ import XCTest
 /// count-named dialog), verify both are gone from the list and present in Trash, then
 /// bulk-restore them from Trash's own select mode and verify the library is whole again.
 /// Two more tests move entries through the journal picker: one from a row's swipe, and two
-/// from the Select bar.
+/// from the Select strip.
 ///
 /// Screens are reached with `openPlace` only — never a hard-coded navigation tap.
 /// Row selection is POSITION-based (boundBy), never content-based, same discipline as
@@ -64,8 +64,8 @@ final class BulkSelectUITests: XCTestCase {
                       "select mode must re-render every row as a toggling row")
         selectRows.element(boundBy: 0).tap()
         selectRows.element(boundBy: 1).tap()
-        waitUntil(10, "the bar must count exactly the two selected rows") {
-            self.element(app, "library.selectionCount").label == "2 selected"
+        waitUntil(10, "the count must name exactly the two selected rows") {
+            selectionCountText(app, 2).exists
         }
 
         // Bulk trash, through the count-naming confirmation.
@@ -108,7 +108,58 @@ final class BulkSelectUITests: XCTestCase {
         }
     }
 
-    /// Selects the top two rows of the list on screen and taps the bar's Move.
+    /// Every Select mode control sits in one strip above the list, with the count under
+    /// the title, above the strip.
+    func testSelectControlsSitInOneStripAboveTheList() {
+        let app = launchApp()
+        openPlace(app, "sidebar.allEntries")
+        XCTAssertTrue(elements(app, "library.entryLink").element(boundBy: 2).waitForExistence(timeout: 20),
+                      "the marker seed provides three entries; fewer means the seed changed")
+
+        element(app, "library.select").tap()
+        let selectRows = elements(app, "library.selectRow")
+        XCTAssertTrue(selectRows.element(boundBy: 2).waitForExistence(timeout: 10),
+                      "select mode must re-render every row as a toggling row")
+
+        let selectAll = element(app, "library.selectAll")
+        let bulkMove = element(app, "library.bulkMove")
+        let bulkTrash = element(app, "library.bulkTrash")
+        let firstRowTop = selectRows.element(boundBy: 0).frame.minY
+        for button in [selectAll, bulkMove, bulkTrash] {
+            XCTAssertTrue(button.exists, "a strip button is missing")
+            XCTAssertLessThanOrEqual(button.frame.maxY, firstRowTop, "\(button.identifier) is not above the list")
+        }
+        XCTAssertLessThanOrEqual(selectAll.frame.maxX, bulkMove.frame.minX)
+        XCTAssertLessThanOrEqual(bulkMove.frame.maxX, bulkTrash.frame.minX)
+        XCTAssertEqual(selectAll.frame.midY, bulkMove.frame.midY, accuracy: 2)
+        XCTAssertEqual(bulkMove.frame.midY, bulkTrash.frame.midY, accuracy: 2)
+        XCTAssertEqual(selectAll.frame.midY, bulkTrash.frame.midY, accuracy: 2)
+
+        XCTAssertTrue(selectionCountText(app, 0).waitForExistence(timeout: 10), "no count with nothing selected")
+        XCTAssertFalse(bulkMove.isEnabled)
+        XCTAssertFalse(bulkTrash.isEnabled)
+        XCTAssertTrue(selectAll.isEnabled)
+
+        selectRows.element(boundBy: 0).tap()
+        selectRows.element(boundBy: 1).tap()
+        XCTAssertTrue(selectionCountText(app, 2).waitForExistence(timeout: 10))
+        XCTAssertLessThanOrEqual(selectionCountText(app, 2).frame.maxY, selectAll.frame.minY,
+                                 "the count belongs in the toolbar, above the strip")
+        XCTAssertTrue(bulkMove.isEnabled)
+
+        selectAll.tap()
+        XCTAssertTrue(selectionCountText(app, 3).waitForExistence(timeout: 10))
+        for index in 0..<3 {
+            XCTAssertEqual(selectRows.element(boundBy: index).value as? String, "selected")
+        }
+
+        element(app, "library.selectDone").tap()
+        waitUntil(10, "Done must take the count and the strip away") {
+            !selectionCountText(app, 3).exists && !selectAll.exists
+        }
+    }
+
+    /// Selects the top two rows of the list on screen and taps the strip's Move.
     private func moveTopTwoRows(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         element(app, "library.select").tap()
         let selectRows = elements(app, "library.selectRow")
@@ -116,8 +167,8 @@ final class BulkSelectUITests: XCTestCase {
                       "fewer than two rows to select", file: file, line: line)
         selectRows.element(boundBy: 0).tap()
         selectRows.element(boundBy: 1).tap()
-        waitUntil(10, "the bar must count exactly the two selected rows", file: file, line: line) {
-            self.element(app, "library.selectionCount").label == "2 selected"
+        waitUntil(10, "the count must name exactly the two selected rows", file: file, line: line) {
+            selectionCountText(app, 2).exists
         }
         element(app, "library.bulkMove").tap()
         XCTAssertTrue(element(app, "journalPicker.sheet").waitForExistence(timeout: 10),
@@ -191,7 +242,7 @@ final class BulkSelectUITests: XCTestCase {
         element(app, "journalPicker.new").tap()
         createJournal(app, named: "Blue rabbit 2027")
         waitUntil(20, "a finished move must leave select mode") {
-            !self.element(app, "library.selectionCount").exists
+            !self.element(app, "library.selectAll").exists
         }
 
         // From that journal's own list to the other journal.
@@ -207,7 +258,7 @@ final class BulkSelectUITests: XCTestCase {
         destination.tap()
 
         waitUntil(20, "a finished move must leave select mode") {
-            !self.element(app, "library.selectionCount").exists
+            !self.element(app, "library.selectAll").exists
         }
         XCTAssertTrue(element(app, "library.empty").waitForExistence(timeout: 20),
                       "both rows must leave the journal they moved out of")

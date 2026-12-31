@@ -48,6 +48,11 @@ func openPlace(_ app: XCUIApplication,
     row.tap()
 }
 
+/// The static text "N selected" that Select mode shows under the title.
+func selectionCountText(_ app: XCUIApplication, _ count: Int) -> XCUIElement {
+    app.staticTexts["\(count) selected"].firstMatch
+}
+
 /// Back to the capture place from anywhere.
 func openCapture(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     openPlace(app, "sidebar.capture", file: file, line: line)

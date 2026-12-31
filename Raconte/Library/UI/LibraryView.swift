@@ -114,12 +114,14 @@ struct LibraryView: View {
             }
             .sensoryFeedback(.success, trigger: model.trashCompletions)
             .navigationTitle(title)
+            .navigationSubtitle(selection.isActive ? selection.countLabel : "")
             .toolbar { toolbarContent }
             .task { await model.rescan() }
     }
 
     private var screenStack: some View {
         VStack(spacing: 0) {
+            if selection.isActive { selectionStrip }
             if model.journalsUnreadable { registryBanner }
             // Above `content`, not inside the List's non-empty branch: a freshly
             // created journal has zero entries and would otherwise show `emptyState`
@@ -135,9 +137,6 @@ struct LibraryView: View {
             #endif
         }
         .background(InkTone.paper.color)
-        .safeAreaInset(edge: .bottom) {
-            if selection.isActive { selectionBar }
-        }
     }
 
     /// The toolbar, extracted (with the three dialog modifier groups below) because one
@@ -332,30 +331,24 @@ struct LibraryView: View {
         }
     }
 
-    /// The bottom action bar, present only in select mode. Explicit point sizes, not
-    /// text-style names — `.callout` is 16 pt on iOS but 12 pt on macOS, and this bar
-    /// renders on both platforms from this one file.
-    private var selectionBar: some View {
-        HStack(spacing: 16) {
-            Button("Select All") { selection.selectAll(model.items.filter { !model.isLingering($0.captureID) }.map(\.captureID)) }
-                .accessibilityIdentifier("library.selectAll")
-            Spacer()
-            Text("\(selection.count) selected")
-                .font(.system(size: TypeScale.libraryRowMeta).monospacedDigit())
-                .foregroundStyle(InkTone.inkSecondary.color)
-                .accessibilityIdentifier("library.selectionCount")
-            Spacer()
-            Button(EntryAction.moveToJournal.shortTitle) { requestMove(selection.sortedIDs) }
-                .disabled(selection.isEmpty)
-                .accessibilityIdentifier("library.bulkMove")
-            Button(EntryAction.moveToTrash.shortTitle, role: .destructive) { confirmingBulkTrash = true }
-                .disabled(selection.isEmpty)
-                .accessibilityIdentifier("library.bulkTrash")
-        }
-        .font(.system(size: TypeScale.selectionBarText))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(InkTone.paperInset.color)
+    /// Select mode's controls, under the toolbar.
+    private var selectionStrip: some View {
+        SelectionStrip(
+            selectAllIdentifier: "library.selectAll",
+            onSelectAll: { selection.selectAll(model.items.filter { !model.isLingering($0.captureID) }.map(\.captureID)) },
+            actions: [
+                SelectionStripAction(id: "library.bulkMove",
+                                     title: EntryAction.moveToJournal.shortTitle,
+                                     systemImage: EntryAction.moveToJournal.systemImage,
+                                     isDisabled: selection.isEmpty,
+                                     perform: { requestMove(selection.sortedIDs) }),
+                SelectionStripAction(id: "library.bulkTrash",
+                                     title: EntryAction.moveToTrash.shortTitle,
+                                     systemImage: EntryAction.moveToTrash.systemImage,
+                                     isDestructive: true,
+                                     isDisabled: selection.isEmpty,
+                                     perform: { confirmingBulkTrash = true }),
+            ])
     }
 
     /// The scan knew the registry was damaged and nothing said so. Calm and specific:

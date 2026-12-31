@@ -5,26 +5,34 @@ Current state, intent and conventions. The system is described in
 (`~/.claude/prompt-history.db`) hold the history; PR bodies hold each change's rulings and
 smoke steps.
 
-## State (2026-12-30)
+## State (2026-12-31)
 
-- `main` is at build 53: the same code as build 52 (build 51 plus a library folder per
-  environment, PR #254, merged 2026-12-30), bumped for a TestFlight upload, pushed.
-- **Build 53's TestFlight upload was not confirmed.** At handoff on 2026-12-30 a
-  background job was waiting for main's CI on the merge (unit job green, UI job still
-  running) before running `scripts/upload_testflight.sh ios`, then `macos`. Check
-  `~/Library/Developer/Xcode/Archives/raconte-cli/` for `Raconte-ios-build53` and
-  `Raconte-macos-build53`, and App Store Connect, before saying it is up. The script
-  skips an archive that exists, so re-running it is safe.
-- `/Applications/Raconte.app` is build 52 (dylib UUID `CF21A10C-2BCD-35D4-89DB-7F22B07EC0A5`),
-  locally signed. Its first launch on 2026-12-30 renamed the Mac's `Raconte` folder to
-  `Raconte-development` (42 captures, tagged Development; the log line was read). No
-  `Raconte` folder exists on the Mac now. The older Development library is
+- `main` is at build 54: build 53 plus the marker for a build that is not Production
+  (PR #257, merged 2026-12-31), pushed.
+- **Build 53 is uploaded to TestFlight for iOS and the Mac** (2026-12-30; both uploads
+  reported success). Processing on App Store Connect was not checked. Main's CI on the
+  library folder merge failed once on `LibraryTrashLingerUITests`; the class passed
+  locally on the same tree and the upload went ahead on that. The re-run's result is
+  not recorded here.
+- `/Applications/Raconte.app` is the TestFlight Mac build 53 (Production), installed by
+  the owner. Not yet launched as of 2026-12-31: no `Raconte` folder exists in the
+  container. Its first launch should create one and pull the phone's library.
+- `/Applications/Raconte Dev.app` is build 54 (dylib UUID
+  `129086B8-1E54-3C2F-8B42-3E70DC77CD04`), locally signed, Development, on
+  `Raconte-development` (44 captures). **Local builds install there from now on**; the
+  name `Raconte.app` belongs to TestFlight. The older Development library is
   `Raconte-development-backup-2026-12-27` beside it.
-- `/Applications/Raconte 2.app` is the TestFlight Mac build 48 (Production). It predates
-  the folder split and opens `Raconte`, which no longer exists, so a launch would start a
-  fresh Production library. Whether to launch, replace or delete it is the owner's
-  call, not yet asked. TestFlight has build 48 for iOS and
-  the Mac.
+- A build that is not Production shows an orange strip on every screen
+  (`DEVELOPMENT · test library`, or `LOCAL · test library, no sync`) and stamps its Dock
+  icon while it runs (PR #257). Seen only on Home (Mac, and an iPhone simulator with the
+  marker forced); pushed screens, capture, sheets, an iPad and the live Dock are
+  unchecked. The PR body lists three rulings made without the owner.
+- The two Mac apps share one bundle id, so one preferences file: the last-used journal
+  is overwritten by whichever ran last. What the Production app does when that names a
+  journal it lacks is untested.
+- The owner pasted a long Word document into the Development library by mistake
+  (capture `01MA8NDNPEQKRXJ4BFYJY4EF3B`, journal "Old Writings", 2026-12-19). He will
+  re-paste it into Production himself; nothing moves entries between the libraries.
 - Owner, 2026-12-27: Raconte is no longer audio-first. Recording, typing and a photo are
   equal ways to begin an entry. On `main` Home's New entry button still starts a
   recording; PR #252 replaces it with the + menu.
@@ -72,11 +80,11 @@ smoke steps.
 1. **Build 50 smoke** (owner, Mac): About must show build 50 and Development. Whether
    the Development entries arrived from iCloud is not recorded. Then the 12 Mac smoke steps in PR #246's body; if step 3 passes,
    close #244.
-2. **TestFlight build 53**: confirm the upload for iOS and the Mac (see State), or run
-   it. Then the owner installs it on the Mac, where it opens a fresh `Raconte` folder
-   beside `Raconte-development` and should show the phone's library; `Raconte 2.app`
-   (build 48) is then his to delete. No smoke steps are written for this yet.
-3. **Select mode's controls (#256)**: the owner's pick for the next session. On a large
+2. **Production on the Mac** (owner): launch `/Applications/Raconte.app`; About must
+   show build 53 and Production, and the phone's library should arrive. Then look at
+   `Raconte Dev.app`: About build 54, the orange strip on an entry, the editor and
+   capture, and DEV on its Dock icon. No smoke steps are written for either yet.
+3. **Select mode's controls (#256)**: the owner's pick, not started. On a large
    Mac window Select is at the top and `Move` / `Trash` at the bottom, and he could not
    find them. He asked for one coherent place, or both places in a big window: "make it
    clean". Brainstorm, then plan. Entry counts on the sidebar's journals and on Home
@@ -179,14 +187,14 @@ xcodebuild -project Raconte.xcodeproj -scheme Raconte -destination 'platform=mac
   -derivedDataPath /tmp/raconte-smoke -allowProvisioningUpdates build
 ```
 
-Hand the result over with `ditto` to **`/Applications/Raconte.app`** (the one place Spotlight
-resolves "Raconte" to; never a Desktop copy, never bare `cp -R`), and verify identity with
+Hand the result over with `ditto` to **`/Applications/Raconte Dev.app`** (since 2026-12-31;
+`/Applications/Raconte.app` is the TestFlight build; never a Desktop copy, never bare `cp -R`), and verify identity with
 `dwarfdump --uuid` on `Raconte.debug.dylib` (never pick a build by newest mtime in DerivedData).
 
 **Then delete every other macOS `Raconte.app` on the machine, every time** (owner, 2026-09-25,
 after Spotlight handed him build 21 with build 23 sitting in `/Applications`). Every local
 test run and compile check leaves a same-named bundle behind, and Spotlight ranks them
-alongside the real one; there were seventeen. Confirm the only hit is `/Applications`, then
+alongside the real one; there were seventeen. Confirm the only hits are the two in `/Applications`, then
 launch it for him so his first look never goes through Spotlight:
 
 📋 **COPY THE BELOW**:
@@ -194,7 +202,7 @@ launch it for him so his first look never goes through Spotlight:
 ```
 rm -rf ~/Library/Developer/Xcode/DerivedData/Raconte-*/Build/Products/Debug/Raconte.app /tmp/raconte-*/Build/Products/Debug/Raconte.app
 mdfind "kMDItemCFBundleIdentifier == 'org.pianohouseproject.raconte'" | grep -v iphone
-open /Applications/Raconte.app
+open "/Applications/Raconte Dev.app"
 ```
 
 - iOS compile check: `xcodebuild -project Raconte.xcodeproj -scheme Raconte -destination 'generic/platform=iOS' CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build`

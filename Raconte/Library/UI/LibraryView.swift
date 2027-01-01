@@ -116,6 +116,8 @@ struct LibraryView: View {
             // Two journals share one view identity, so the selection would follow a
             // sidebar switch and name entries of the journal left behind.
             .onChange(of: journal?.id) { selection = BulkSelection() }
+            // A rescan can take a selected row away (an inbound sync change, #260).
+            .onChange(of: selectableIDs) { pruneSelection() }
             .navigationTitle(title)
             .navigationSubtitle(selection.isActive ? selection.countLabel : "")
             .toolbar { toolbarContent }
@@ -334,11 +336,26 @@ struct LibraryView: View {
         }
     }
 
+    /// The ids Select All selects: every listed row that is not lingering in its undo
+    /// window (a lingering row is already in Trash and draws no checkbox).
+    private var selectableIDs: [String] {
+        model.items.filter { !model.isLingering($0.captureID) }.map(\.captureID)
+    }
+
+    /// Drops the selected ids that no longer have a selectable row (#260). Reads the
+    /// model when it runs, so it prunes against the newest list. A partial failure's
+    /// re-selection (`finishBulkAction`) survives it: a bulk operation returns after its
+    /// own rescan, and an entry whose write failed is still listed.
+    private func pruneSelection() {
+        guard !selection.isEmpty else { return }
+        selection.keep(only: selectableIDs)
+    }
+
     /// Select mode's controls, under the toolbar.
     private var selectionStrip: some View {
         SelectionStrip(
             selectAllIdentifier: "library.selectAll",
-            onSelectAll: { selection.selectAll(model.items.filter { !model.isLingering($0.captureID) }.map(\.captureID)) },
+            onSelectAll: { selection.selectAll(selectableIDs) },
             actions: [
                 SelectionStripAction(id: "library.bulkMove",
                                      title: EntryAction.moveToJournal.shortTitle,

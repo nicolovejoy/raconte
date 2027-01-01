@@ -35,6 +35,13 @@ struct BulkSelection: Equatable {
         ids.removeAll()
     }
 
+    /// Drops every selected id that is not in `listedIDs` (#260). A rescan can take a row
+    /// off the screen while its id stays here, so the view calls this when what it lists
+    /// changes. Only ever removes, and leaves `isActive` alone, as `clear()` does.
+    mutating func keep(only listedIDs: some Sequence<String>) {
+        ids.formIntersection(listedIDs)
+    }
+
     func isSelected(_ id: String) -> Bool { ids.contains(id) }
 
     var count: Int { ids.count }

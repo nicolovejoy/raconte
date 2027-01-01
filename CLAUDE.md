@@ -7,52 +7,40 @@ smoke steps.
 
 ## State (2026-12-31)
 
-- `main` is at build 54: build 53 plus the marker for a build that is not Production
-  (PR #257, merged 2026-12-31), pushed.
-- **Build 53 is uploaded to TestFlight for iOS and the Mac** (2026-12-30; both uploads
-  reported success). Processing on App Store Connect was not checked. Main's CI on the
-  library folder merge failed once on `LibraryTrashLingerUITests`; the class passed
-  locally on the same tree and the upload went ahead on that. The re-run's result is
-  not recorded here.
-- `/Applications/Raconte.app` is the TestFlight Mac build 53 (Production), installed by
-  the owner. Not yet launched as of 2026-12-31: no `Raconte` folder exists in the
-  container. Its first launch should create one and pull the phone's library.
-- `/Applications/Raconte Dev.app` is build 54 (dylib UUID
-  `129086B8-1E54-3C2F-8B42-3E70DC77CD04`), locally signed, Development, on
-  `Raconte-development` (44 captures). **Local builds install there from now on**; the
-  name `Raconte.app` belongs to TestFlight. The older Development library is
-  `Raconte-development-backup-2026-12-27` beside it.
-- A build that is not Production shows an orange strip on every screen
-  (`DEVELOPMENT · test library`, or `LOCAL · test library, no sync`) and stamps its Dock
-  icon while it runs (PR #257). Seen only on Home (Mac, and an iPhone simulator with the
-  marker forced); pushed screens, capture, sheets, an iPad and the live Dock are
-  unchecked. The PR body lists three rulings made without the owner.
+- `main` is at build 54. Build 53 is on TestFlight for iOS and the Mac.
+- Two apps on the Mac, each with its own library folder; they run side by side and
+  nothing moves entries between them (overview, section 10):
+  - `/Applications/Raconte.app`: TestFlight, Production, folder `Raconte`. Launched
+    2026-12-31; the phone's 58 entries arrived in 30 s.
+  - `/Applications/Raconte Dev.app`: local builds, Development, folder
+    `Raconte-development`. Build 54. The owner treats it as test data and deletes
+    freely. **Local builds install here**, never as `Raconte.app`.
+  - `Raconte-local`: a build that cannot sync (nocloud, the Mac test host, CI).
+- A build that is not Production shows an orange strip on every screen and stamps its
+  Dock icon (PR #257). The owner used it on the Mac and accepted it, 2026-12-31. An
+  iPad is unchecked.
 - The two Mac apps share one bundle id, so one preferences file: the last-used journal
-  is overwritten by whichever ran last. What the Production app does when that names a
-  journal it lacks is untested.
-- The owner pasted a long Word document into the Development library by mistake
-  (capture `01MA8NDNPEQKRXJ4BFYJY4EF3B`, journal "Old Writings", 2026-12-19). He will
-  re-paste it into Production himself; nothing moves entries between the libraries.
+  is overwritten by whichever ran last. What Production does when that names a journal
+  it lacks is untested.
+- Raconte Dev holds the owner's edits to two 1993 entries ("He sort of thought it was
+  sick…", "Starting a new life…") that Production lacks. He will redo them in
+  Production by hand (2026-12-31); the rest of Dev is his to delete.
+- Unfiled: Production's About Account row prints a raw CKRecordID dump; Development's
+  says unknown.
 - Owner, 2026-12-27: Raconte is no longer audio-first. Recording, typing and a photo are
-  equal ways to begin an entry. On `main` Home's New entry button still starts a
-  recording; PR #252 replaces it with the + menu.
+  equal ways to begin an entry.
 - Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
   photos can be added to any entry later, a recording cannot. Esc always pops one level.
 - The navigation rework has four rules, built in the order rule 4, rule 2, rule 1,
   rule 3. Rule 4 (ways back, PR #246), rule 2 (one name, icon and picker for the entry
   actions, PR #250) and rule 1 (the + begins every entry: Write, Photo, Speak, headed by
   the journal, PR #252) are merged. The owner merged rules 2 and 1 on 2026-12-30; each
-  PR body lists rulings made without him, known limits and a Mac smoke, none yet run.
-  Their worktrees and branches are removed; #251 is still open.
+  PR body lists rulings made without him, known limits and a Mac smoke (next step 3).
+  #251 is still open.
   Rule 3 is not planned; the proposal is untracked at `.superpowers/navigation-proposal-2026-12-24.md`,
   mocks at https://claude.ai/artifact/C8J7ddavwm9fPykcj3fFFf. Owner, 2026-12-26: Restore
   stays on the Trash row only. Write from All Entries now files into the last-used
   journal.
-- A library folder per environment (#249, PR #254): `Raconte` for Production,
-  `Raconte-development` for Development, `Raconte-local` for a build that cannot sync
-  (nocloud, the Mac test host, CI). A `Raconte` folder tagged Development is renamed at
-  launch; nothing is deleted. The owner accepted the PR's five rulings and passed its
-  five-step Mac smoke on build 52 on 2026-12-30; #249 is closed.
 - A Mac build can be smoked without the owner's library: launch the app's binary with
   `RACONTE_UITEST_ID` and act on accessibility identifiers through System Events (no
   clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte-local` folder.
@@ -77,41 +65,36 @@ smoke steps.
 
 **Next steps:**
 
-1. **Build 50 smoke** (owner, Mac): About must show build 50 and Development. Whether
-   the Development entries arrived from iCloud is not recorded. Then the 12 Mac smoke steps in PR #246's body; if step 3 passes,
-   close #244.
-2. **Production on the Mac** (owner): launch `/Applications/Raconte.app`; About must
-   show build 53 and Production, and the phone's library should arrive. Then look at
-   `Raconte Dev.app`: About build 54, the orange strip on an entry, the editor and
-   capture, and DEV on its Dock icon. No smoke steps are written for either yet.
-3. **Select mode's controls (#256)**: the owner's pick, not started. On a large
-   Mac window Select is at the top and `Move` / `Trash` at the bottom, and he could not
-   find them. He asked for one coherent place, or both places in a big window: "make it
-   clean". Brainstorm, then plan. Entry counts on the sidebar's journals and on Home
-   (#255, "maybe both") can ride along or follow.
-4. **Finish the navigation smoke on build 52** (owner, Mac, handed over two steps at a time). PR #250's
-   steps 1 to 10 passed on 2026-12-30; step 11 is owed. A bulk move's
-   picker is already titled `Move N entries` (the PR's question about a count is
-   settled: the owner wants it, and it is there). Entry counts on the sidebar's journals
-   and on Home are filed as #255, not planned. Then PR #252's 11 steps; close
-   #251 if they pass. The New Journal name field has no caret when the alert opens from
-   the journal picker (#253, undiagnosed).
-5. **Owner smokes owed**, steps in each PR's body: New Entry on the phone (PR #245,
+1. **Ways back smoke** (owner, Mac, any build from 50 on): the 12 Mac smoke steps in
+   PR #246's body; if step 3 passes, close #244.
+2. **Select mode's controls (#256)**: plan of record, owner 2026-12-31, is mock D1 at
+   https://claude.ai/artifact/3gspyoY8rGC7iq2c5zuMVy. Every control at the top, in a
+   strip under the toolbar, the same on every device: `Select All` at the left, `Move`
+   and `Trash` at the right, all three drawn alike (icon beside the word). A small grey
+   `3 selected` sits under the title in the toolbar. Not built. Next: a short design
+   doc, his approval, the plan, then build. Unsettled: the Mac's toolbar has no
+   subtitle mock, and entry counts on the sidebar and Home (#255, "maybe both") can
+   ride along or follow.
+3. **The + menu smoke** (owner, Mac, Raconte Dev, two steps at a time): PR #252's 11
+   steps; close #251 if they pass. PR #250's smoke is done: all 11 steps passed, the
+   last on 2026-12-31. The New Journal name field has no caret when the alert opens
+   from the journal picker (#253, undiagnosed).
+4. **Owner smokes owed**, steps in each PR's body: New Entry on the phone (PR #245,
    TestFlight build 48); editor Find and metadata (PR #235), then typed breaks (PR #233),
    then close #230; the Mac file chooser (PR #214), then close #210; the multi-shot
    camera (PR #223), then close #195; both photo columns on an iPad.
-6. **Typed entries, the rest (#232):** importing typed files, an origin filter, a stored
+5. **Typed entries, the rest (#232):** importing typed files, an origin filter, a stored
    origin. #107 can fold into it: what is left is a title field.
-7. **Editor:** old text beside the edit
+6. **Editor:** old text beside the edit
    (`docs/plans/2026-12-16-side-by-side-editor-plan.md`, part 2; decide after using
    part 1). PR #237's body lists eight things left for the owner; item 2 (what merge
    accept does to a flagged revision) has no production caller. #208 is undiagnosed.
-8. **Voice recognition (#38):** a diff of 15 edited entries (1,801 machine words) found
+7. **Voice recognition (#38):** a diff of 15 edited entries (1,801 machine words) found
    1.4% changed, nearly all names and labels (LN heard as "ellen"). Lead: a name list fed
    to the recognizer. Unchecked: whether `SpeechTranscriber` accepts contextual strings.
-9. **Final transcription pass (T8)** before editing, with #51 and #2.
-10. **Design sweep:** #173, #55, #86.
-11. **Owner-only, any time:** #187, the sync acceptance gate, never run (move the app
+8. **Final transcription pass (T8)** before editing, with #51 and #2.
+9. **Design sweep:** #173, #55, #86.
+10. **Owner-only, any time:** #187, the sync acceptance gate, never run (move the app
     container aside, relaunch, let sync settle, export, verify, compare counts with the
     phone); and #189 (one capture with live transcription on an OS 27 device; the unit
     suite no longer crashes on macOS 27).

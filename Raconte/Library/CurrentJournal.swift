@@ -36,7 +36,19 @@ struct UserDefaultsJournalPreferenceStore: JournalPreferenceStore, @unchecked Se
 /// yet), and a dangling id must degrade to "no current journal" instead of filing entries
 /// under a journal that does not exist.
 struct CurrentJournal: Sendable {
-    static let defaultsKey = "org.pianohouseproject.raconte.currentJournalID"
+    /// The key for the library folder this launch opened.
+    static let defaultsKey = defaultsKey(forLibraryFolder: AppContainer.libraryFolder.folderName)
+
+    /// One key per library folder. Two builds on one Mac share a bundle id, so one
+    /// preferences file, and each has its own journals: under one key each launch found
+    /// the other build's journal id, fell back to its first journal and wrote that over
+    /// the other's choice. Production keeps the key it always had, so nothing already
+    /// installed loses its choice.
+    static func defaultsKey(forLibraryFolder folderName: String) -> String {
+        let productionKey = "org.pianohouseproject.raconte.currentJournalID"
+        return folderName == LibraryFolder.production.rawValue
+            ? productionKey : "\(productionKey).\(folderName)"
+    }
 
     private let store: any JournalPreferenceStore
     private let key: String

@@ -178,7 +178,12 @@ whole archive.
   `sync/parked.json` and re-fetched at launch and on return to the foreground.
 - Trash is a synced flag. Only permanent deletion removes the record.
 - A locally signed build talks to the Development database; TestFlight talks to
-  Production. Both use one library folder today (#249).
+  Production. Each has its own library folder in the container: `Raconte` for
+  Production, `Raconte-development` for Development, `Raconte-local` for a build
+  that cannot sync. Nothing moves entries between them.
+- A build that is not Production shows an orange strip on every screen and
+  stamps its Dock icon. On the Mac the two installs are `Raconte.app`
+  (TestFlight) and `Raconte Dev.app` (local); they can run side by side.
 - About shows the account, last push and pull, pending changes, the last error
   and the parked list.
 

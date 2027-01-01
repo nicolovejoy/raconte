@@ -587,13 +587,13 @@ actor CloudKitEngineControl: CloudEngineControl, CKSyncEngineDelegate {
         case .accountChange(let change):
             // Signing out/in is not an error and never touches `captures/`; the engine
             // itself stops or resumes. Tasks 5+ decide whether anything local reacts.
-            log.notice("sync: account change \(String(describing: change.changeType), privacy: .public)")
-            // M4 T12: recorded for the Debug screen only — nothing here changes any
-            // sync DECISION, which stays entirely `CKSyncEngine`'s to make. The raw
-            // `String(describing:)` (rather than switching over the enum's cases by
-            // name) is deliberate: this is a debug label, not a decision input, and it
-            // stays correct across any future case CloudKit adds to `ChangeType`.
-            accountState = String(describing: change.changeType)
+            // Plain words, never `String(describing:)`: the change carries the user's
+            // record id, and this text is About's Account row and a public log line.
+            let words = SyncAccountWords.words(for: change.changeType)
+            log.notice("sync: account change \(words, privacy: .public)")
+            // Shown in About only. Nothing here changes any sync decision, which stays
+            // entirely `CKSyncEngine`'s to make.
+            accountState = words
         case .fetchedRecordZoneChanges(let fetched):
             for modification in fetched.modifications {
                 await exchange.acceptRemote(modification.record)

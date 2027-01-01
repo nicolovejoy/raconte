@@ -7,26 +7,33 @@ smoke steps.
 
 ## State (2026-12-31)
 
-- `main` is at build 54. Build 53 is on TestFlight for iOS and the Mac.
+- `main` is at build 56. Build 53 is on TestFlight for iOS and the Mac.
 - Two apps on the Mac, each with its own library folder; they run side by side and
   nothing moves entries between them (overview, section 10):
   - `/Applications/Raconte.app`: TestFlight, Production, folder `Raconte`. Launched
     2026-12-31; the phone's 58 entries arrived in 30 s.
   - `/Applications/Raconte Dev.app`: local builds, Development, folder
-    `Raconte-development`. Build 54. The owner treats it as test data and deletes
-    freely. **Local builds install here**, never as `Raconte.app`.
+    `Raconte-development`. Build 56, made from the Select strip's branch before PRs
+    #258 and #259 merged, so it lacks both. The owner treats it as test data and
+    deletes freely. **Local builds install here**, never as `Raconte.app`.
   - `Raconte-local`: a build that cannot sync (nocloud, the Mac test host, CI).
 - A build that is not Production shows an orange strip on every screen and stamps its
   Dock icon (PR #257). The owner used it on the Mac and accepted it, 2026-12-31. An
   iPad is unchecked.
-- The two Mac apps share one bundle id, so one preferences file: the last-used journal
-  is overwritten by whichever ran last. What Production does when that names a journal
-  it lacks is untested.
+- The two Mac apps share one bundle id, so one preferences file. Each library folder
+  now keeps its own last-used journal (PR #258, merged 2026-12-31); its smoke, in the
+  PR body, is not done and needs a build from main (57 or later). The window's size
+  is still shared.
 - Raconte Dev holds the owner's edits to two 1993 entries ("He sort of thought it was
   sick…", "Starting a new life…") that Production lacks. He will redo them in
   Production by hand (2026-12-31); the rest of Dev is his to delete.
-- Unfiled: Production's About Account row prints a raw CKRecordID dump; Development's
-  says unknown.
+- About's Account row says what changed in plain words (PR #259, merged 2026-12-31).
+  Its smoke, in the PR body, is not done; Production shows it only after a TestFlight
+  upload.
+- Select mode's controls sit in one strip under the toolbar, with the count under the
+  title, in entry lists and in Trash (PR #261, merged 2026-12-31; the PR body lists 11
+  rulings made without the owner). The owner approved the look from simulator
+  screenshots and on the Mac.
 - Owner, 2026-12-27: Raconte is no longer audio-first. Recording, typing and a photo are
   equal ways to begin an entry.
 - Owner rulings, 2026-12-24: an entry has audio only if it began as a recording; words and
@@ -43,8 +50,11 @@ smoke steps.
   journal.
 - A Mac build can be smoked without the owner's library: launch the app's binary with
   `RACONTE_UITEST_ID` and act on accessibility identifiers through System Events (no
-  clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte-local` folder.
-  It cannot send Esc, type, or read list row labels. Quit the owner's app first: with both
+  clicks, no keystrokes), then delete `uitest-<id>` from the container's `Raconte-local` folder
+  (a signed build, Raconte Dev included, puts it in `Raconte-development`).
+  It cannot send Esc, type, drag, or read list row labels. A sidebar row does not take
+  AXPress: set `selected` of the outline's row. `screencapture -R` over the window
+  shows colour, but only when no other window covers it. Quit the owner's app first: with both
   running, a System Events script keyed on the test copy's pid read the owner's window
   (2026-12-30; nothing was pressed).
 - The unit suite runs on the iPhone simulator too (`-scheme Raconte -destination
@@ -67,14 +77,14 @@ smoke steps.
 
 1. **Ways back smoke** (owner, Mac, any build from 50 on): the 12 Mac smoke steps in
    PR #246's body; if step 3 passes, close #244.
-2. **Select mode's controls (#256)**: plan of record, owner 2026-12-31, is mock D1 at
-   https://claude.ai/artifact/3gspyoY8rGC7iq2c5zuMVy. Every control at the top, in a
-   strip under the toolbar, the same on every device: `Select All` at the left, `Move`
-   and `Trash` at the right, all three drawn alike (icon beside the word). A small grey
-   `3 selected` sits under the title in the toolbar. Not built. Next: a short design
-   doc, his approval, the plan, then build. Unsettled: the Mac's toolbar has no
-   subtitle mock, and entry counts on the sidebar and Home (#255, "maybe both") can
-   ride along or follow.
+2. **Select mode's strip, what is left (#256, open)**: PR #261's body has the Mac
+   smoke results. Not done: its step 8 with the sidebar dragged wide (does the Trash
+   strip spill), and the iPhone step (the title does not shift when the count comes
+   and goes), which needs a TestFlight build. Not ruled on: at a narrow window the Mac
+   folds the count into the title bar as `Trash – 2 selected`. The Mac's red for Trash
+   and Delete Now has no test. Follow-ups: a selection that sync removes stays counted
+   (#260); entry counts on the sidebar and Home (#255). Then a build 57 from main for
+   the smokes of PRs #258 and #259.
 3. **The + menu smoke** (owner, Mac, Raconte Dev, two steps at a time): PR #252's 11
    steps; close #251 if they pass. PR #250's smoke is done: all 11 steps passed, the
    last on 2026-12-31. The New Journal name field has no caret when the alert opens

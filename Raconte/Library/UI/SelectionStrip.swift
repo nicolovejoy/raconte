@@ -47,7 +47,26 @@ struct SelectionStrip: View {
                 #endif
         }
         .buttonStyle(.borderless)
+        .modifier(DestructiveTint(isDestructive: action.isDestructive))
         .disabled(action.isDisabled)
         .accessibilityIdentifier(action.id)
+    }
+}
+
+/// The Mac does not colour a borderless button by its destructive role; iOS does. A
+/// button that is not destructive is left alone, so it keeps the tint it inherits.
+private struct DestructiveTint: ViewModifier {
+    let isDestructive: Bool
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        if isDestructive {
+            content.tint(.red)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }

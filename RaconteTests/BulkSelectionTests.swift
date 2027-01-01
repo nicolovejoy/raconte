@@ -85,6 +85,62 @@ final class BulkSelectionTests: XCTestCase {
         XCTAssertTrue(selection.isActive)
     }
 
+    // MARK: - keep(only:) (#260)
+
+    /// A rescan can take a listed row away (an inbound sync change). What stays selected
+    /// is the intersection: the listed id that was selected, not the unlisted one, and
+    /// not a listed id nobody selected.
+    func testKeepOnlyKeepsTheIntersectionWithTheListedIds() {
+        var selection = BulkSelection()
+        selection.selectAll([idA, idB])
+        selection.keep(only: [idB, idC])
+        XCTAssertFalse(selection.isSelected(idA), "A is no longer listed")
+        XCTAssertTrue(selection.isSelected(idB))
+        XCTAssertFalse(selection.isSelected(idC), "keep(only:) must never add")
+        XCTAssertEqual(selection.count, 1)
+    }
+
+    func testKeepOnlyIsANoOpWhenEverySelectedIdIsListed() {
+        var selection = BulkSelection()
+        selection.selectAll([idA, idB])
+        let before = selection
+        selection.keep(only: [idA, idB, idC])
+        XCTAssertEqual(selection, before)
+        XCTAssertEqual(selection.sortedIDs, [idA, idB])
+    }
+
+    func testKeepOnlyEmptiesTheSelectionWhenNoSelectedIdIsListed() {
+        var selection = BulkSelection()
+        selection.selectAll([idA, idB])
+        selection.keep(only: [idC])
+        XCTAssertTrue(selection.isEmpty)
+        XCTAssertEqual(selection.count, 0)
+
+        selection.selectAll([idA, idB])
+        selection.keep(only: [String]())
+        XCTAssertTrue(selection.isEmpty, "an empty list keeps nothing")
+    }
+
+    /// Like `clear()`: pruning what is selected never enters or leaves select mode,
+    /// whether or not anything was dropped.
+    func testKeepOnlyLeavesTheModeFlagAlone() {
+        var active = BulkSelection()
+        active.isActive = true
+        active.selectAll([idA, idB])
+        active.keep(only: [idA, idB])
+        XCTAssertTrue(active.isActive, "nothing dropped")
+        active.keep(only: [idA])
+        XCTAssertTrue(active.isActive, "one dropped")
+        active.keep(only: [idC])
+        XCTAssertTrue(active.isActive, "all dropped")
+
+        var inactive = BulkSelection()
+        inactive.selectAll([idA, idB])
+        inactive.keep(only: [idA])
+        XCTAssertFalse(inactive.isActive, "pruning must not turn the mode on")
+        XCTAssertEqual(inactive.sortedIDs, [idA])
+    }
+
     func testCountLabelNamesTheCount() {
         var selection = BulkSelection()
         XCTAssertEqual(selection.countLabel, "0 selected")

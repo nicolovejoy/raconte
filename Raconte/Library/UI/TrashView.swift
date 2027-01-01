@@ -76,6 +76,8 @@ struct TrashView: View {
             }
             .navigationTitle("Trash")
             .navigationSubtitle(selection.isActive ? selection.countLabel : "")
+            // A rescan can take a selected row away (an inbound sync change, #260).
+            .onChange(of: selectableIDs) { pruneSelection() }
             .task { await model.rescan() }
             .toolbar { toolbarContent }
     }
@@ -318,11 +320,22 @@ struct TrashView: View {
         }
     }
 
+    /// The ids Select All selects: every row in Trash.
+    private var selectableIDs: [String] { model.trashed.map(\.captureID) }
+
+    /// Same as `LibraryView.pruneSelection` (#260): drops the selected ids that no longer
+    /// have a row, against the newest list. A partial failure's re-selection survives it,
+    /// because an entry that could not be restored or deleted is still in Trash.
+    private func pruneSelection() {
+        guard !selection.isEmpty else { return }
+        selection.keep(only: selectableIDs)
+    }
+
     /// Select mode's controls, under the toolbar.
     private var selectionStrip: some View {
         SelectionStrip(
             selectAllIdentifier: "trash.selectAll",
-            onSelectAll: { selection.selectAll(model.trashed.map(\.captureID)) },
+            onSelectAll: { selection.selectAll(selectableIDs) },
             actions: [
                 SelectionStripAction(id: "trash.bulkRestore",
                                      title: "Restore",

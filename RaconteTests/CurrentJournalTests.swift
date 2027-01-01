@@ -57,4 +57,32 @@ final class CurrentJournalTests: XCTestCase {
         current.select(nil)
         XCTAssertNil(defaults.string(forKey: CurrentJournal.defaultsKey))
     }
+
+    /// Two builds on one Mac share a preferences file. Production keeps the key it always
+    /// had, so a phone keeps its choice; every other library folder has a key of its own.
+    func testEachLibraryFolderHasItsOwnKey() {
+        XCTAssertEqual(CurrentJournal.defaultsKey(forLibraryFolder: "Raconte"),
+                       "org.pianohouseproject.raconte.currentJournalID")
+        XCTAssertEqual(CurrentJournal.defaultsKey(forLibraryFolder: "Raconte-development"),
+                       "org.pianohouseproject.raconte.currentJournalID.Raconte-development")
+        XCTAssertEqual(CurrentJournal.defaultsKey(forLibraryFolder: "Raconte-local"),
+                       "org.pianohouseproject.raconte.currentJournalID.Raconte-local")
+    }
+
+    func testAChoiceInOneLibraryIsNotSeenFromAnother() {
+        let prefs = InMemoryJournalPreferenceStore()
+        let production = CurrentJournal(store: prefs,
+                                        key: CurrentJournal.defaultsKey(forLibraryFolder: "Raconte"))
+        let development = CurrentJournal(
+            store: prefs, key: CurrentJournal.defaultsKey(forLibraryFolder: "Raconte-development"))
+        production.select("P")
+        development.select("D")
+        XCTAssertEqual(production.storedID, "P")
+        XCTAssertEqual(development.storedID, "D")
+    }
+
+    func testTheRunningBuildUsesItsOwnLibrarysKey() {
+        XCTAssertEqual(CurrentJournal.defaultsKey,
+                       CurrentJournal.defaultsKey(forLibraryFolder: AppContainer.libraryFolder.folderName))
+    }
 }

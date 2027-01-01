@@ -75,61 +75,62 @@ struct TrashView: View {
                 }
             }
             .navigationTitle("Trash")
+            .navigationSubtitle(selection.isActive ? selection.countLabel : "")
             .task { await model.rescan() }
             .toolbar { toolbarContent }
     }
 
     private var screenBody: some View {
-        Group {
-            // The unreadable-entries section (#81) must render whenever there is
-            // something in it, whether or not `trashed` is — an archive can have a
-            // corrupt sidecar and an otherwise-empty trash at the same time, and the
-            // owner needs a way out of that state without a developer. So the plain
-            // centered `trash.empty` placeholder only wins when BOTH are empty; any
-            // other combination goes through the `List` below.
-            if model.trashed.isEmpty && model.unreadableEntries.isEmpty {
-                emptyState
-            } else {
-                List {
-                    unreadableSection
-                    Section {
-                        if model.trashed.isEmpty {
-                            Text("Trash is empty")
-                                .foregroundStyle(InkTone.inkSecondary.color)
-                        } else {
-                            ForEach(model.trashed) { item in
-                                if selection.isActive {
-                                    selectableRow(item)
-                                } else {
-                                    TrashEntryRow(item: item,
-                                                  onRestore: {
-                                                      Task {
-                                                          if !(await model.restoreEntry(item.captureID)) {
-                                                              restoreFailed = true
+        VStack(spacing: 0) {
+            if selection.isActive { selectionStrip }
+            Group {
+                // The unreadable-entries section (#81) must render whenever there is
+                // something in it, whether or not `trashed` is — an archive can have a
+                // corrupt sidecar and an otherwise-empty trash at the same time, and the
+                // owner needs a way out of that state without a developer. So the plain
+                // centered `trash.empty` placeholder only wins when BOTH are empty; any
+                // other combination goes through the `List` below.
+                if model.trashed.isEmpty && model.unreadableEntries.isEmpty {
+                    emptyState
+                } else {
+                    List {
+                        unreadableSection
+                        Section {
+                            if model.trashed.isEmpty {
+                                Text("Trash is empty")
+                                    .foregroundStyle(InkTone.inkSecondary.color)
+                            } else {
+                                ForEach(model.trashed) { item in
+                                    if selection.isActive {
+                                        selectableRow(item)
+                                    } else {
+                                        TrashEntryRow(item: item,
+                                                      onRestore: {
+                                                          Task {
+                                                              if !(await model.restoreEntry(item.captureID)) {
+                                                                  restoreFailed = true
+                                                              }
                                                           }
-                                                      }
-                                                  },
-                                                  onDeleteNow: { pendingPermanentDelete = item },
-                                                  onOpen: { onOpenEntry(item.captureID) })
+                                                      },
+                                                      onDeleteNow: { pendingPermanentDelete = item },
+                                                      onOpen: { onOpenEntry(item.captureID) })
+                                    }
                                 }
                             }
+                        } header: {
+                            // #168: the deleted rows had no header, so they read as a
+                            // continuation of the unreadable block. Same style as
+                            // `unreadableSection`'s header; the identifier goes on the Text,
+                            // never the Section (see the note there).
+                            Text("Deleted entries · \(model.trashed.count) · "
+                                 + "kept \(TrashPolicy.retentionDays) days")
+                                .accessibilityIdentifier("trash.deleted.section")
                         }
-                    } header: {
-                        // #168: the deleted rows had no header, so they read as a
-                        // continuation of the unreadable block. Same style as
-                        // `unreadableSection`'s header; the identifier goes on the Text,
-                        // never the Section (see the note there).
-                        Text("Deleted entries · \(model.trashed.count) · "
-                             + "kept \(TrashPolicy.retentionDays) days")
-                            .accessibilityIdentifier("trash.deleted.section")
                     }
+                    .listStyle(.plain)
+                    .accessibilityIdentifier("trash.list")
                 }
-                .listStyle(.plain)
-                .accessibilityIdentifier("trash.list")
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if selection.isActive { selectionBar }
         }
     }
 
@@ -283,7 +284,7 @@ struct TrashView: View {
                         ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(selection.isSelected(item.captureID)
                         ? InkTone.accent.color : InkTone.inkSecondary.color)
-                // Per-row Restore/Delete Now are hidden in this mode — the bottom bar
+                // Per-row Restore/Delete Now are hidden in this mode — the Select strip
                 // owns both actions, and a live button inside the toggle target would
                 // fire alongside the toggle.
                 TrashEntryRow(item: item, showsActions: false,
@@ -317,32 +318,30 @@ struct TrashView: View {
         }
     }
 
-    /// Explicit point sizes, not text-style names — this bar renders on macOS too,
-    /// where `.callout` drops to 12 pt (`LibraryView.selectionBar`'s rule).
-    private var selectionBar: some View {
-        HStack(spacing: 16) {
-            Text("\(selection.count) selected")
-                .font(.system(size: TypeScale.libraryRowMeta).monospacedDigit())
-                .foregroundStyle(InkTone.inkSecondary.color)
-                .accessibilityIdentifier("trash.selectionCount")
-            Spacer()
-            Button("Restore") {
-                let ids = selection.sortedIDs
-                Task {
-                    finishBulkAction(await model.bulkRestore(ids),
-                                     failureTitle: "Some entries couldn’t be restored")
-                }
-            }
-            .disabled(selection.isEmpty)
-            .accessibilityIdentifier("trash.bulkRestore")
-            Button("Delete Now", role: .destructive) { confirmingBulkDeleteNow = true }
-                .disabled(selection.isEmpty)
-                .accessibilityIdentifier("trash.bulkDeleteNow")
-        }
-        .font(.system(size: TypeScale.selectionBarText))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(InkTone.paperInset.color)
+    /// Select mode's controls, under the toolbar.
+    private var selectionStrip: some View {
+        SelectionStrip(
+            selectAllIdentifier: "trash.selectAll",
+            onSelectAll: { selection.selectAll(model.trashed.map(\.captureID)) },
+            actions: [
+                SelectionStripAction(id: "trash.bulkRestore",
+                                     title: "Restore",
+                                     systemImage: "arrow.uturn.backward",
+                                     isDisabled: selection.isEmpty,
+                                     perform: {
+                                         let ids = selection.sortedIDs
+                                         Task {
+                                             finishBulkAction(await model.bulkRestore(ids),
+                                                              failureTitle: "Some entries couldn’t be restored")
+                                         }
+                                     }),
+                SelectionStripAction(id: "trash.bulkDeleteNow",
+                                     title: "Delete Now",
+                                     systemImage: "trash.slash",
+                                     isDestructive: true,
+                                     isDisabled: selection.isEmpty,
+                                     perform: { confirmingBulkDeleteNow = true }),
+            ])
     }
 
     /// #128's bulk Delete Now confirmation (naming the count — not recoverable) and
@@ -396,6 +395,9 @@ struct TrashView: View {
                 showingEmptyTrashConfirmation = false
                 Task {
                     let result = await model.emptyTrash()
+                    // Leave Select mode: the selection would name deleted entries. The
+                    // result carries counts, not ids, so failures can't be re-selected.
+                    selection = BulkSelection()
                     if result.failed > 0 { emptyTrashFailedCount = result.failed }
                 }
             }
@@ -470,7 +472,7 @@ struct TrashView: View {
 /// two ways out.
 struct TrashEntryRow: View {
     let item: EntryListItem
-    /// `false` in select mode (#128): the bottom bar owns Restore/Delete Now there,
+    /// `false` in select mode (#128): the Select strip owns Restore/Delete Now there,
     /// and a live button inside the row-as-toggle-target would fire alongside the
     /// toggle. Default `true` keeps every pre-#128 call site unchanged.
     var showsActions: Bool = true

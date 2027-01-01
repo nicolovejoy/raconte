@@ -43,7 +43,7 @@ struct LibraryView: View {
     /// on top, so nil means Esc is not this screen's to take.
     var onEscape: (() -> Void)? = nil
 
-    /// What the journal picker is moving, for a row's Move and the Select bar's alike.
+    /// What the journal picker is moving, for a row's Move and the Select strip's alike.
     /// Held here rather than per-row `@State` because one sheet serves every row. Trash has
     /// no pending state: a swipe trashes at once and lingers (#83).
     @State private var moveRequest: LibraryMoveRequest?
@@ -113,13 +113,18 @@ struct LibraryView: View {
                 }
             }
             .sensoryFeedback(.success, trigger: model.trashCompletions)
+            // Two journals share one view identity, so the selection would follow a
+            // sidebar switch and name entries of the journal left behind.
+            .onChange(of: journal?.id) { selection = BulkSelection() }
             .navigationTitle(title)
+            .navigationSubtitle(selection.isActive ? selection.countLabel : "")
             .toolbar { toolbarContent }
             .task { await model.rescan() }
     }
 
     private var screenStack: some View {
         VStack(spacing: 0) {
+            if selection.isActive { selectionStrip }
             if model.journalsUnreadable { registryBanner }
             // Above `content`, not inside the List's non-empty branch: a freshly
             // created journal has zero entries and would otherwise show `emptyState`
@@ -135,9 +140,6 @@ struct LibraryView: View {
             #endif
         }
         .background(InkTone.paper.color)
-        .safeAreaInset(edge: .bottom) {
-            if selection.isActive { selectionBar }
-        }
     }
 
     /// The toolbar, extracted (with the three dialog modifier groups below) because one
@@ -182,7 +184,7 @@ struct LibraryView: View {
         }
     }
 
-    /// The journal picker for a row's Move and the Select bar's, with the New Journal
+    /// The journal picker for a row's Move and the Select strip's, with the New Journal
     /// prompt that can follow it. Both the prompt and the move wait for the sheet to go.
     private func withMovePicker(_ base: some View) -> some View {
         base
@@ -239,7 +241,7 @@ struct LibraryView: View {
             finishBulkAction(await model.bulkMove(request.captureIDs, toJournal: journalID),
                              failureTitle: "Some entries couldn’t be moved")
         } else if await model.moveEntry(request.captureIDs[0], toJournal: journalID) {
-            // One entry can also come from the Select bar, which a finished move leaves.
+            // One entry can also come from the Select strip, which a finished move leaves.
             if selection.isActive { selection = BulkSelection() }
         } else {
             moveFailed = true
@@ -332,30 +334,24 @@ struct LibraryView: View {
         }
     }
 
-    /// The bottom action bar, present only in select mode. Explicit point sizes, not
-    /// text-style names — `.callout` is 16 pt on iOS but 12 pt on macOS, and this bar
-    /// renders on both platforms from this one file.
-    private var selectionBar: some View {
-        HStack(spacing: 16) {
-            Button("Select All") { selection.selectAll(model.items.filter { !model.isLingering($0.captureID) }.map(\.captureID)) }
-                .accessibilityIdentifier("library.selectAll")
-            Spacer()
-            Text("\(selection.count) selected")
-                .font(.system(size: TypeScale.libraryRowMeta).monospacedDigit())
-                .foregroundStyle(InkTone.inkSecondary.color)
-                .accessibilityIdentifier("library.selectionCount")
-            Spacer()
-            Button(EntryAction.moveToJournal.shortTitle) { requestMove(selection.sortedIDs) }
-                .disabled(selection.isEmpty)
-                .accessibilityIdentifier("library.bulkMove")
-            Button(EntryAction.moveToTrash.shortTitle, role: .destructive) { confirmingBulkTrash = true }
-                .disabled(selection.isEmpty)
-                .accessibilityIdentifier("library.bulkTrash")
-        }
-        .font(.system(size: TypeScale.selectionBarText))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(InkTone.paperInset.color)
+    /// Select mode's controls, under the toolbar.
+    private var selectionStrip: some View {
+        SelectionStrip(
+            selectAllIdentifier: "library.selectAll",
+            onSelectAll: { selection.selectAll(model.items.filter { !model.isLingering($0.captureID) }.map(\.captureID)) },
+            actions: [
+                SelectionStripAction(id: "library.bulkMove",
+                                     title: EntryAction.moveToJournal.shortTitle,
+                                     systemImage: EntryAction.moveToJournal.systemImage,
+                                     isDisabled: selection.isEmpty,
+                                     perform: { requestMove(selection.sortedIDs) }),
+                SelectionStripAction(id: "library.bulkTrash",
+                                     title: EntryAction.moveToTrash.shortTitle,
+                                     systemImage: EntryAction.moveToTrash.systemImage,
+                                     isDestructive: true,
+                                     isDisabled: selection.isEmpty,
+                                     perform: { confirmingBulkTrash = true }),
+            ])
     }
 
     /// The scan knew the registry was damaged and nothing said so. Calm and specific:

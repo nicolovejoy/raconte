@@ -46,6 +46,9 @@ struct SidebarView: View {
                                cover: row.journalID.flatMap { services.library.journalCovers[$0] },
                                liveBadge: row.place == .capture && isCaptureLive
                                    ? CaptureLiveBadge(services: services) : nil)
+                    // #255: a journal's entry count, as the list's own trailing number.
+                    // 0 draws nothing, so the fixed rows and an empty journal show none.
+                    .badge(row.badgeCount)
                     // The `List` can drop a click on the row it already has selected (the
                     // Mac does), so that row hears it and returns to the place's list. The
                     // whole row width takes the click. The gesture is on only for the
@@ -110,10 +113,14 @@ struct SidebarView: View {
 
     private var rows: [PlaceRow] {
         var ranges: [String: String] = [:]
+        // #255: read here, in the body's own evaluation, so the sidebar observes
+        // `allEntries` and the counts follow every rescan.
+        var counts: [String: Int] = [:]
         for journal in services.library.journals {
             if let line = services.library.dateLine(forJournal: journal.id) {
                 ranges[journal.id] = line
             }
+            counts[journal.id] = services.library.entryCount(forJournal: journal.id)
         }
         #if DEBUG
         let includesDebug = true
@@ -122,6 +129,7 @@ struct SidebarView: View {
         #endif
         return SidebarModel.rows(journals: services.library.journals,
                                  dateRanges: ranges,
+                                 entryCounts: counts,
                                  includesDebug: includesDebug)
     }
 }
@@ -239,6 +247,9 @@ struct SidebarRowView: View {
                 .padding(.vertical, 2)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(row.subtitle.map { "\(row.title), \($0)" } ?? row.title)
+                // #255: the count is the row's VALUE, never part of its label, which
+                // `journalRow(_:named:)` and `HomeUITests` read.
+                .accessibilityValue(row.entryCountText ?? "")
         }
     }
 }

@@ -30,7 +30,13 @@ struct PlaceRow: Identifiable, Equatable, Sendable {
     var systemImage: String?       // nil for journal rows (they draw a cover thumbnail)
     var journalID: String?         // non-nil ⇒ draw JournalCoverThumbnail
     var accessibilityIdentifier: String
+    /// #255: the live entries filed under a journal, `nil` when the row shows no count
+    /// (every fixed row, and a journal with none). Set only by `SidebarModel.rows`.
+    var entryCount: Int? = nil
     var id: Place { place }
+
+    /// What `.badge` takes: SwiftUI draws no badge for 0.
+    var badgeCount: Int { entryCount ?? 0 }
 }
 
 enum SidebarModel {
@@ -45,8 +51,13 @@ enum SidebarModel {
     ///
     /// `dateRanges` is journalID → formatted range (or absent). Caller supplies it from
     /// `LibraryScreenModel.dateRange(forJournal:)` so this stays pure.
+    ///
+    /// `entryCounts` (#255) is journalID → `LibraryScreenModel.entryCount(forJournal:)`,
+    /// supplied the same way. A journal absent from it, or at 0, shows no count; no
+    /// other row shows one.
     static func rows(journals: [Journal],
                      dateRanges: [String: String],
+                     entryCounts: [String: Int] = [:],
                      includesDebug: Bool) -> [PlaceRow] {
         var rows: [PlaceRow] = [
             // "house", not "books.vertical.fill" (controller ruling, #108 task 2):
@@ -72,7 +83,8 @@ enum SidebarModel {
                                  subtitle: dateRanges[journal.id],
                                  systemImage: nil,
                                  journalID: journal.id,
-                                 accessibilityIdentifier: "sidebar.journal.\(journal.id)"))
+                                 accessibilityIdentifier: "sidebar.journal.\(journal.id)",
+                                 entryCount: entryCounts[journal.id].flatMap { $0 > 0 ? $0 : nil }))
         }
 
         rows.append(PlaceRow(place: .allEntries,

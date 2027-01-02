@@ -37,12 +37,6 @@ struct PlaceRow: Identifiable, Equatable, Sendable {
 
     /// What `.badge` takes: SwiftUI draws no badge for 0.
     var badgeCount: Int { entryCount ?? 0 }
-
-    /// The count as the row's accessibility value, in the journal picker's words
-    /// ("1 entry", "3 entries"). `nil` when the row shows no count.
-    var entryCountText: String? {
-        entryCount.map { $0 == 1 ? "1 entry" : "\($0) entries" }
-    }
 }
 
 enum SidebarModel {

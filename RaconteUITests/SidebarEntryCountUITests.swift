@@ -17,10 +17,11 @@ final class SidebarEntryCountUITests: XCTestCase {
         return app
     }
 
-    /// The row says nothing for an empty journal, then "1 entry", then "2 entries" as
+    /// The row says nothing for an empty journal, then "1", then "2" as
     /// entries are written into it. Three different answers on one row, so a fixed
     /// number, or one read once at launch, fails. The count is the row's accessibility
-    /// value; its label and identifier are what they were.
+    /// value, which is what the list's badge reports; its label and identifier are what
+    /// they were.
     func testAJournalRowCarriesItsEntryCountAndFollowsNewEntries() {
         let app = launchApp()
         let first = firstJournalRow(app)
@@ -28,39 +29,34 @@ final class SidebarEntryCountUITests: XCTestCase {
         let identifier = first.identifier
         let name = first.label
         XCTAssertTrue(identifier.hasPrefix("sidebar.journal."), "not a journal row: \(identifier)")
-        XCTAssertFalse(rowsSpeakingACount(app, identifier).firstMatch.exists,
+        XCTAssertEqual((first.value as? String) ?? "", "",
                        "an empty journal's row shows a count: \(describeRow(app, identifier))")
 
         openPlace(app, identifier)
         write("counted one", in: app)
         revealSidebar(app)
-        XCTAssertTrue(row(app, identifier, saying: "1 entry").waitForExistence(timeout: 20),
+        XCTAssertTrue(row(app, identifier, saying: "1").waitForExistence(timeout: 20),
                       "one entry written, and the row reads: \(describeRow(app, identifier))")
 
         openPlace(app, identifier)
         write("counted two", in: app)
         revealSidebar(app)
-        XCTAssertTrue(row(app, identifier, saying: "2 entries").waitForExistence(timeout: 20),
+        XCTAssertTrue(row(app, identifier, saying: "2").waitForExistence(timeout: 20),
                       "two entries written, and the row reads: \(describeRow(app, identifier))")
-        XCTAssertFalse(row(app, identifier, saying: "1 entry").exists,
-                       "the row still says 1 entry: \(describeRow(app, identifier))")
+        XCTAssertFalse(row(app, identifier, saying: "1").exists,
+                       "the row still says 1: \(describeRow(app, identifier))")
 
         let named = journalRow(app, named: name)
         XCTAssertTrue(named.waitForExistence(timeout: 10),
                       "the count changed the row's label: \(describeRow(app, identifier))")
         // With entries the label may also carry the journal's date line, so not an equality.
-        XCTAssertFalse(named.label.contains("entries"), "the count is in the row's label: \(named.label)")
+        XCTAssertFalse(named.label.hasSuffix(", 2"), "the count is in the row's label: \(named.label)")
     }
 
     private func row(_ app: XCUIApplication, _ identifier: String, saying value: String) -> XCUIElement {
         app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == %@ AND value == %@", identifier, value))
             .firstMatch
-    }
-
-    private func rowsSpeakingACount(_ app: XCUIApplication, _ identifier: String) -> XCUIElementQuery {
-        app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == %@ AND value CONTAINS 'entr'", identifier))
     }
 
     /// Every element carrying the row's identifier, with its label and value, for a

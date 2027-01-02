@@ -48,6 +48,9 @@ struct SidebarView: View {
                                    ? CaptureLiveBadge(services: services) : nil)
                     // #255: a journal's entry count, as the list's own trailing number.
                     // 0 draws nothing, so the fixed rows and an empty journal show none.
+                    // The badge is also the row's accessibility VALUE (the bare number,
+                    // measured on the iOS 26 simulator, where it overrides a value stated on
+                    // the row); the label, which `journalRow(_:named:)` reads, is unchanged.
                     .badge(row.badgeCount)
                     // The `List` can drop a click on the row it already has selected (the
                     // Mac does), so that row hears it and returns to the place's list. The
@@ -247,9 +250,6 @@ struct SidebarRowView: View {
                 .padding(.vertical, 2)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(row.subtitle.map { "\(row.title), \($0)" } ?? row.title)
-                // #255: the count is the row's VALUE, never part of its label, which
-                // `journalRow(_:named:)` and `HomeUITests` read.
-                .accessibilityValue(row.entryCountText ?? "")
         }
     }
 }

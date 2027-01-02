@@ -28,15 +28,12 @@ final class SidebarEntryCountTests: XCTestCase {
 
         XCTAssertNil(row("j0")?.entryCount, "a journal with no entries shows no number, not 0")
         XCTAssertEqual(row("j0")?.badgeCount, 0)
-        XCTAssertNil(row("j0")?.entryCountText)
 
         XCTAssertEqual(row("j1")?.entryCount, 1)
         XCTAssertEqual(row("j1")?.badgeCount, 1)
-        XCTAssertEqual(row("j1")?.entryCountText, "1 entry")
 
         XCTAssertEqual(row("j2")?.entryCount, 41)
         XCTAssertEqual(row("j2")?.badgeCount, 41)
-        XCTAssertEqual(row("j2")?.entryCountText, "41 entries")
 
         XCTAssertNil(row("j3")?.entryCount, "a journal the caller gave no count for shows none")
         XCTAssertEqual(row("j3")?.badgeCount, 0)
@@ -48,7 +45,6 @@ final class SidebarEntryCountTests: XCTestCase {
         for row in fixed {
             XCTAssertNil(row.entryCount, "\(row.title) shows a count")
             XCTAssertEqual(row.badgeCount, 0, "\(row.title) draws a badge")
-            XCTAssertNil(row.entryCountText, "\(row.title) speaks a count")
         }
     }
 
